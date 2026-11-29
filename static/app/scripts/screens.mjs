@@ -34,6 +34,8 @@ const paste = (log) => async (page) => {
   await page.getByTestId('check-result').waitFor();
 };
 
+const SETUP_ROWS = ['Add to your CI', 'Search in Rovo', 'AI titles and merging', 'Jira project and issue type', 'Sample data'];
+
 /** name: file name part. state: the mock ?state=. steps: what to do before the capture. */
 const SCENES = [
   { name: 'ready', state: '' },
@@ -48,9 +50,13 @@ const SCENES = [
   { name: 'paste-match', state: '', steps: [paste('npm run build\nsh: 1: tsc: command not found\nError: Process completed with exit code 127.')] },
   { name: 'paste-new', state: '', steps: [paste('Running tests\nError: connect ECONNREFUSED 127.0.0.1:5432\nexit code 1')] },
   { name: 'loading-week', state: 'empty', steps: [click('Load sample week'), async (p) => p.waitForTimeout(800)] },
-  { name: 'one-more', state: '', steps: [click('Send one more failure')] },
-  { name: 'remove-confirm', state: '', steps: [click('Remove sample data')] },
-  { name: 'secret-shown', state: '', steps: [click('Show secret')] },
+  // Setup rows start closed, so each of these opens its row first, as a person would.
+  { name: 'one-more', state: '', steps: [click('Sample data'), click('Send one more failure')] },
+  { name: 'remove-confirm', state: '', steps: [click('Sample data'), click('Remove sample data')] },
+  { name: 'secret-shown', state: '', steps: [click('Add to your CI'), click('Show secret')] },
+  // Everything a closed row or toggle hides, so its text is measured for contrast too.
+  { name: 'setup-open', state: '', steps: SETUP_ROWS.map(click) },
+  { name: 'proof-open', state: '', steps: [click('How we measured')] },
 ];
 
 /** Runs in the page: one entry per visible text run under the bar, plus elements whose text is cut off. */
@@ -101,12 +107,18 @@ function measure(bar) {
     const el = node.parentElement;
     if (!text || !el || ['SCRIPT', 'STYLE', 'TEXTAREA'].includes(el.tagName)) continue;
     if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    // Text clipped to a 1px box on purpose is for screen readers only (.sr-only): nobody sees it, so skip it.
+    const box = el.getBoundingClientRect();
+    if (box.width <= 1 && box.height <= 1) continue;
     range.selectNodeContents(node);
     if (![...range.getClientRects()].some((r) => r.width > 1 && r.height > 1)) continue;
     const cs = css(el);
     let opacity = 1;
     for (let n = el; n; n = n.parentElement) opacity *= parseFloat(css(n).opacity);
     const fg = parse(cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color ? cs.webkitTextFillColor : cs.color);
+    // Words set in a fully clear color and hidden from screen readers only size a loading placeholder bar (.sc-skel):
+    // they are not there to be read. Any text a person can see, however faint, is still measured.
+    if (fg[3] === 0 && el.closest('[aria-hidden="true"]')) continue;
     const bg = backgroundOf(el);
     const painted = over([fg[0], fg[1], fg[2], fg[3] * opacity], bg);
     const r = ratio(painted, bg);
@@ -144,8 +156,13 @@ try {
       page.on('pageerror', (e) => problems.push(String(e)));
       const url = `${base}${scene.state ? `?state=${scene.state}` : ''}`;
       await page.goto(url, { waitUntil: scene.loading ? 'domcontentloaded' : 'networkidle' });
-      if (scene.loading) await page.getByTestId('page-skeleton').waitFor();
-      else {
+      if (scene.loading) {
+        // A return visit: the first load leaves the page's shape in this browser, and the placeholder draws it
+        // (src/layoutMemory.ts), so this capture and the ready one line up.
+        await page.waitForFunction(() => globalThis.localStorage.getItem('why-red.layout'));
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.getByTestId('page-skeleton').waitFor();
+      } else {
         await page.waitForFunction(() => !globalThis.document.querySelector('[data-testid="page-skeleton"]'));
         await page.waitForTimeout(400);
       }
