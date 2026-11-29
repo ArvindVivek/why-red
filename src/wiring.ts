@@ -2,7 +2,7 @@
 // app page's AppDeps. Each function is small and names the package that owns it. What a later package adds
 // (seeding, rescore, the graph connection) stays absent here until it lands, and the page shows its themed
 // "not ready" state for it. Seeding, "Send one more failure" and rescore landed with WP-F8.
-import { asUser, getAppContext, route, webTrigger } from '@forge/api';
+import { asUser, route, webTrigger } from '@forge/api';
 import type { CauseAI, Store } from './contracts';
 import type { EvalView } from './resolverContracts';
 import { toEvalView, type EvalScore } from './eval/score';
@@ -81,14 +81,10 @@ async function overviewContext(): Promise<OverviewCtx> {
   };
 }
 
-function installId(): string {
-  return String(getAppContext().installationAri);
-}
-
 /** Design 3.3: `seed:{week}:{installId}`, plus the removal count so a load after "Remove sample data" runs again. */
 async function seedIdemKey(week: Week): Promise<string> {
   const gen = await seedGeneration(forgeSettingsKvs());
-  return `seed:${week}:${installId()}${gen > 0 ? `:${gen}` : ''}`;
+  return `seed:${week}:${kit().getInstallId()}${gen > 0 ? `:${gen}` : ''}`;
 }
 
 async function startSeed(week: Week, owner: string | null): Promise<{ jobId: string }> {

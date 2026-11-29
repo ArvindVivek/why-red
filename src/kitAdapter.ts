@@ -21,6 +21,7 @@ export interface KitRuntime {
   runInRovoAction: typeof Kit.runInRovoAction;
   registerMigrations: typeof Kit.registerMigrations;
   registerKitResolvers: typeof Kit.registerKitResolvers;
+  getInstallId: typeof Kit.getInstallId;
 }
 
 let runtime: Partial<KitRuntime> | null = null;
