@@ -12,7 +12,9 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "types": []
+    "types": [],
+    // Until the Dec 1 kit sync, @kit/ui is a local shim with the kit contract's props; then it points at src/kit/ui.
+    "paths": { "@kit/ui": ["./static/app/src/kitShim/ui.tsx"] }
   },
   "include": ["static/app/src/**/*.ts", "static/app/src/**/*.tsx", "src/frontend/**/*.tsx"],
   "exclude": ["node_modules", "static/app/node_modules", "static/app/dist"]
