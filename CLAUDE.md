@@ -1,0 +1,165 @@
+# Same Cause: build manual
+
+Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integration. A Forge app on Jira:
+- It tells a developer, on their own work item, whether a red CI build is their change, with proof.
+- It files one Jira issue per real cause.
+- It writes each cause into the Teamwork Graph.
+
+**`docs/build-plan.md` is the source of truth** for order, ownership and acceptance. `docs/design.md` is the source of truth for behavior, copy and contracts. `docs/research.md` holds the evidence. Read the part you need, not the whole file.
+
+**Related repos:**
+- Planning repo: `/Users/arvind/Documents/Hackathons/Codegeist 2026/codegeist-2026` (portfolio rules, `docs/10-final-ideas.md`).
+- Shared kit: `/Users/arvind/Documents/Hackathons/Codegeist 2026/forge-agent-kit` (its contract is `docs/contract.md`).
+
+## Status (keep this true)
+- **2026-11-28:** planning is done. There is no code yet.
+- **Next:** build-plan Wave 0 on Nov 29 (WP-00 scaffold and frozen contracts, then WP-D1, WP-E1, WP-C1 and WP-S in parallel).
+- **Go rule:**
+  - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
+  - Same Cause is the portfolio's first cut at the Dec 11 checkpoint.
+- **Blocked on the owner unlock:** all cloud steps (build-plan section 11). **Unlock deadline: Dec 1, 18:00.** If it is missed, G1 slips day for day, and the entry stops if SC1 has not passed by Dec 6.
+- **Week B:** captured Dec 6 18:00 to Dec 7; scored once on Dec 8 morning, before the deploy.
+- **Advisor review applied 2026-11-28** (build-plan section 13): honest data wording, hold-out disclosure, early Rovo shot, graph depth plus an optional read (design 6.7, WP-F9), plum accent.
+
+## Stack
+- **Runtime and Forge:**
+  - Forge on Jira, runtime `nodejs22.x` (Node 22 locally via `.nvmrc`; this Mac has Node 23.6.1).
+  - Modules: `webtrigger`, kit queue consumer, `scheduledTrigger`, `jira:issueContext` (UI Kit), `jira:globalPage` (Custom UI), `graph:connector`, `rovo:agent` and action.
+  - Storage: Forge SQL (tables `sc_*`, kit tables `kit_*`) and KVS.
+- **Code:** TypeScript everywhere. React, Atlaskit and Vite for `static/app`. Vitest and fast-check for tests.
+- **AI:** Claude through the kit only (`getLlm().generateJSON`), tier `fast` (`claude-haiku-5-5`). No direct SDK calls in app code.
+- **Teamwork Graph:** `@forge/teamwork-graph` 5.3.1 or later (`graph.setObjects`).
+
+## Layout
+```
+manifest.yml                 lead-owned; design 3.1
+src/contracts.ts             FROZEN app contract (design 11)
+src/resolverContracts.ts     FROZEN UI contract (build-plan 4.1)
+src/index.ts                 handler exports (build-plan 4.1 handler map), lead-owned
+src/kit/                     vendored forge-agent-kit; never edit (sync-kit --check enforces it)
+src/engine/                  pure rules: no Forge imports. redact, normalize, patterns, frames, signature, extract,
+                             workItemKey, junit, similarity, group, kinds, issueRules, nextStep, baseline, verdict,
+                             pipeline, replay, rulesHash, constants, index
+src/store/                   memoryStore (tests, eval), sqlStore (Forge), migrations
+src/ingest/                  webtrigger, validate, secret, ingestPayload (the single ingest path)
+src/jobs/                    registry (lead), processRun, flushComments, retention, evalOnSite
+src/jira/                    adf, issues (create guard), comments, baseUrl
+src/graph/                   connector (onConnectionChange), documents (cause → Document), sync (outbox),
+                             prOpened (optional graph read, design 6.7; a stub returning null unless WP-F9 ships)
+src/ai/                      prompts (data, in rules_hash), claudeCauseAi, rulesOnlyCauseAi, sanitize, caps
+src/resolvers/               verdictResolver, verdictDynamic, appResolver
+src/rovo/                    whyRed;  resources/agent/prompt.md
+src/seed/                    seedJob, rewriteKeys, unseed, oneMore
+src/frontend/verdict.tsx     the work item sidebar (UI Kit)
+static/app/                  the app page (Custom UI)
+seed/                        weekA/, weekB/ payloads, *.truth.json, FROZEN.json
+demo/                        sources/ (real failing repos), capture/, raw/, schedule.ts, scenarios.ts, build-seed.ts
+eval/results/                eval outputs (weekA.rules.json …)
+ci/                          same-cause-post.sh, github-actions.yml, bitbucket-pipelines.yml
+spikes/                      sc1-graph, sc2-lozenge, sc3-ingest, RESULTS.md
+test/                        mirrors src/; property tests in test/engine/verdict.property.test.ts
+docs/                        research, design, build-plan, video-script, submission-form, judge-guide (Dec 10)
+```
+
+## Commands
+All commands run from the repo root through `npm --prefix`. Never use a `cd … &&` chain.
+```
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run gate:local   # typecheck, lint, test, build, kit:check
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run gate         # gate:local + forge lint
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" test
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run eval -- --week A --ai rules
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run seed:build -- --week A
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run freeze       # lead only, Dec 6
+node "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/scripts/sync-kit.mjs" --check   # from Dec 1 only
+```
+- **Before the Dec 1 kit sync,** `scripts/sync-kit.mjs` does not exist and `gate:local` skips `kit:check`. Report "kit check skipped (pre-sync)". On Dec 1 the lead adds the script as a thin wrapper that calls the kit's own sync script, and puts `kit:check` back.
+- **Syncing the kit (lead, Dec 1):** follow the kit's CLAUDE.md, "Releasing a kit version", with tag `v0.1.0`.
+- **Cloud commands** (`forge login`, `register`, `deploy`, `install`, `variables set`, `webtrigger`) need the owner unlock. The exact list is in build-plan section 11.
+
+## The full gate (run it before claiming anything works)
+1. **typecheck:** `tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.ui.json`.
+2. **lint:** `eslint . --max-warnings 0`.
+3. **test:** `vitest run` (unit, property, store contract, handlers, UI).
+4. **build:** `npm --prefix static/app run build`.
+5. **kit:check:** `node scripts/sync-kit.mjs --check` (from Dec 1; skipped before the kit sync).
+6. **`forge lint`.** If it needs a login before the unlock, report "forge lint pending unlock".
+
+**Report real numbers,** for example "vitest 412/412, typecheck 0 errors, lint 0 warnings, build ok, kit check ok, forge lint 0 issues". Never just "tests pass".
+
+**Beyond the gate:**
+- UI work also needs light and dark screenshots from the running app, judged honestly.
+- Engine work also needs `npm run eval -- --week A --ai rules` with its numbers.
+
+## Rules that never bend
+1. **Contracts are frozen.** `src/contracts.ts` and `src/resolverContracts.ts` change only by the lead, who re-briefs every affected agent. `src/kit/` is never edited; a needed kit change goes to Main.
+2. **AI never decides** the verdict, the kind, issue creation or evidence. An AI-only join never counts as verdict evidence. Property 2 in build-plan 5.2 enforces this.
+3. **"Not your change" needs proof:** a run in the evidence table (design 4.4) with the **exact** signature. Otherwise the answer is "Possibly yours". Never red, never blame, never people's names.
+4. **Week B is sacred.**
+   - Nobody tuning the engine opens `seed/weekB*` or `demo/raw/weekB`.
+   - After `npm run freeze` (Dec 6), changing `rules_hash` is allowed only for a crash fix, and the page and `eval/results/history.json` must say so.
+   - `test/frozen.test.ts` enforces this.
+5. **Order-free, event-time rules.** Every rule is a pure function of stored rows using `started_at`. A shuffle test pins this.
+6. **One ingest path.** The web trigger, the seeder and "Send one more failure" all call `ingestPayload()`.
+7. **Redact before storing or sending.** Store at most 4 KB of redacted excerpt per failure. The 64 KB tail lives only in the queue event.
+8. **No scheduled or looping AI calls.** AI runs only inside `sc.processRun`, the seed job, or a person's paste.
+9. **Copy rules (design 1.4):**
+   - Plain English. Kinds use their plain names.
+   - "Flaky" only as "Fails at random (flaky)" in a tooltip.
+   - Evidence lines and next steps use the exact templates in design 4.4 and 4.5.
+   - US English, no emojis (use `@atlaskit/icon`).
+   - Sample data is "real failure logs from eight sample repos, replayed as one week" (Week A) and "a second set of real failure logs, with causes the rules had never seen" (Week B). Never "real builds" or "a real week" (design 7).
+   - Accent plum `#8B3A7E` light, `#D98CC9` dark (design 1.2). Never teal.
+10. **Users never see raw errors.** Use themed states from kit/ui; details go to the console.
+11. **Tuning constants** in `src/engine/constants.ts` each get a comment saying why that value.
+12. **Cut items stay cut** (build-plan section 1, last row).
+
+## Agent briefs
+- **Model tiers:**
+
+  | Tier | Use for |
+  |---|---|
+  | `fable` | Only the hero sidebar and the collapse (WP-F7) and the final polish pass |
+  | `opus` high | Engine, verdict, Forge base, graph, spikes |
+  | `sonnet` | Data capture, Jira writer, AI adapters, UI screens, seeder, judge guide, CI snippets |
+  | `haiku` | Mechanical edits and captures |
+
+- **Every brief has:**
+  - the goal;
+  - the exact owned files from build-plan 4.2;
+  - the pasted contracts;
+  - the acceptance command with its expected count;
+  - a 25-line reply cap;
+  - the shell rules below.
+- **WP-D3 (Week B) is briefed without any engine code.**
+
+**Shell rules (paste into every brief):**
+- Never `rm` a variable or a glob path.
+- No `$VAR`, `$(...)` or unquoted globs in the target of `rm`, `mv`, `cp` or a `>` redirect. Spell out the absolute path.
+- No `cd dir && ...` chains. Use absolute paths, `npm --prefix` and `git -C`. One simple command per Bash call.
+- Create and edit files only with the Write and Edit tools. Never heredocs, `sed -i` or `cat >`.
+- No `git commit`, `git push`, `forge login`, `forge deploy`, `forge install`, sign-ups or posts unless the owner unlocked that step.
+- Never print secrets or read `.secrets.env`.
+
+## Secrets
+- The Claude key lives in `/Users/arvind/Documents/Hackathons/Codegeist 2026/.secrets.env` (Console workspace `codegeist-2026`).
+  - Never print it or `cat` it.
+  - It is set only as an encrypted Forge variable, after the owner unlock.
+- The per-install ingest secret is generated in the app and stored with `kvs.setSecret`. It is never a Forge variable shared across sites.
+
+## Known gotchas (add new ones with their root cause)
+- **The `issueContext` lozenge.** Per the module docs, `dynamicProperties` "are fetched on first render, which happens when the issue context panel is first expanded". A per-issue lozenge may need one expand. SC2 decides between options A, B and C (design 1.1).
+- **ECO-1679.** "Forge Rovo Connector Indexing Stuck at 0 Objects" is open with no workaround (checked 2026-11-28). SC1 is the kill gate. Pre-index the video site on Dec 13.
+- **The principal type.** The `setObjects` docs use `ATLASSIAN_WORKSPACE`; Atlassian's reference connector uses `EVERYONE`. SC1 decides, tested with a non-admin user.
+- **The Teamwork Graph API is a preview.**
+  - The design may change, with one month's notice before GA.
+  - Graph scopes need an org admin to install.
+  - Connectors work only in Jira-installed apps.
+  - On DELETED, Atlassian deletes the connection's data itself.
+- **`updateSequenceNumber` must increase** for each new version of a Document. We use `sc_cause.version`.
+- **Document is in Rovo Search and Chat; Build and Test objects are not.** Never write Build objects.
+- **Graph reads run as the user only** (`asUser().requestTeamworkGraph`). A missing read scope returns an empty list, not an error, and the read API is early access (community reports, NOT CHECKED). This is why the one read (design 6.7) is optional and never changes a verdict except through stored rows.
+- **Kit job steps time out at 300 s** (kit contract C10). The queue event carries only `{ jobId, step }`. AI calls outside a job step get 18 s and the fast tier only (C7), which is why the paste box uses the fast tier.
+- **KVS is per installation.** The kit's global cap is per site; the real ceiling is the Console spend limit.
+- **Plain free dev sites often lack Rovo.** Use `forge site provision` for test and video sites.
+- **Bitbucket Pipelines gives no PR-open time,** so `main_before_pr` cannot fire there. The other evidence types still can.
+- **Shallow clones** (`fetch-depth: 1`) leave `branchShas` empty. The GitHub snippet sets `fetch-depth: 0`.
