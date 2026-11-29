@@ -1,0 +1,124 @@
+# Same Cause manifest (design 3.1; lead-owned). Display names here mirror src/brand.ts, because Forge cannot
+# import TypeScript. Keys marked "verify" are settled by spike SC1 (spikes/sc1-graph) before the Dec 8 deploy.
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register` (owner unlock)
+  runtime:
+    name: nodejs22.x
+    memoryMB: 512
+    architecture: arm64
+  # app.rovo metadata: required from Jan 5, 2027. Copy the kit's manifest fragment verbatim (kit design 10).
+modules:
+  webtrigger:
+    - key: ingest
+      function: ingest-fn
+      response:
+        type: dynamic
+  # kit fragment, copied verbatim from the kit README at tag v0.1.0 on Dec 1: the kit-jobs queue consumer
+  # (kitJobConsumer), the fiveMinute reaper (kitReaper), the installed/upgraded trigger (kitInstall), the sql
+  # module and the llm module. Do not hand-write these.
+  scheduledTrigger:
+    - key: flush-comments
+      function: flush-fn
+      interval: fiveMinute
+    - key: retention
+      function: retention-fn
+      interval: day
+  jira:issueContext:
+    - key: verdict
+      title: Same Cause
+      label: Build check
+      resource: verdict-ui
+      render: native
+      resolver:
+        function: verdict-resolver
+      dynamicProperties:
+        function: verdict-dynamic
+  jira:globalPage:
+    - key: same-cause
+      title: Same Cause
+      resource: app-ui
+      resolver:
+        function: app-resolver
+  graph:connector:
+    - key: same-cause-causes
+      name: Same Cause
+      icons:
+        light: https://example.invalid/same-cause-light.svg # verify in SC1: https URL or resource:
+        dark: https://example.invalid/same-cause-dark.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: connection-fn
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: true
+  rovo:agent:
+    - key: same-cause-agent
+      name: Same Cause
+      description: Tells you whether a red build on a Jira work item is your change, and shows the evidence.
+      prompt: resource:agent;prompt.md
+      conversationStarters:
+        - Why is the build red on this work item?
+        - What is breaking our builds this week?
+      actions:
+        - why-is-my-build-red
+  action: # verify in SC1: `action` or `rovo:action`
+    - key: why-is-my-build-red
+      name: Why is my build red
+      function: why-red-fn
+      actionVerb: GET
+      description: Returns the stored build verdict and its evidence for a Jira work item key or a CI run link.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: A Jira work item key, for example SHOP-142.
+        runUrl:
+          title: CI run link
+          type: string
+          required: false
+          description: The link to a CI run that Same Cause has seen.
+  function:
+    - key: ingest-fn
+      handler: index.ingest
+    - key: flush-fn
+      handler: index.flushComments
+    - key: retention-fn
+      handler: index.retention
+    - key: verdict-resolver
+      handler: index.verdictResolver
+    - key: verdict-dynamic
+      handler: index.verdictDynamic
+    - key: app-resolver
+      handler: index.appResolver
+    - key: connection-fn
+      handler: index.onConnectionChange
+    - key: why-red-fn
+      handler: index.whyRed
+resources:
+  - key: verdict-ui
+    path: src/frontend/verdict.tsx
+  - key: app-ui
+    path: static/app/dist
+  - key: agent
+    path: resources/agent
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
+    - manage:jira-project
+    # Only if the design 6.7 graph read ships (decided Dec 3; names NOT CHECKED):
+    # - read:graph:issue:jira
+    # - read:graph:pull-request:external
+  external:
+    fetch:
+      backend:
+        - address: api.anthropic.com
