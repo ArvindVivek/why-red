@@ -13,7 +13,7 @@ import { kit } from './kitAdapter';
 import type { AppDeps, OverviewCtx, SetupInput } from './resolvers/appResolver';
 import { sendOneMore } from './seed/oneMore';
 import { SEED_JOB } from './seed/seedJob';
-import { seedGeneration, UNSEED_JOB } from './seed/unseed';
+import { seedGeneration, UNSEED_JOB, unseedIdemKey } from './seed/unseed';
 import { loadWeek, type Week } from './seed/weeks';
 import { causeAiFor, forgeSettingsKvs, loadSettings, saveSettings } from './settings';
 import { sqlStore, type SqlStore } from './store/sqlStore';
@@ -40,6 +40,15 @@ export async function isJiraAdmin(): Promise<boolean> {
   if (!res.ok) return false;
   const body = (await res.json()) as { permissions?: { ADMINISTER?: { havePermission?: boolean } } };
   return body.permissions?.ADMINISTER?.havePermission === true;
+}
+
+/** Asks Jira as the caller, one key at a time, so a key the caller cannot see (or a deleted issue) just drops out. */
+async function visibleIssueKeys(keys: string[]): Promise<Set<string>> {
+  const seen = await Promise.all(keys.map(async (key) => {
+    const res = await asUser().requestJira(route`/rest/api/3/issue/${key}?fields=none`, { headers: { Accept: 'application/json' } });
+    return res.ok ? key : null;
+  }));
+  return new Set(seen.filter((k): k is string => k !== null));
 }
 
 async function setupInput(isAdmin: boolean): Promise<SetupInput> {
@@ -98,12 +107,13 @@ export function appDeps(): Partial<AppDeps> {
     getCauseAi: async () => ((await loadSettings()).aiMode === 'ai' ? getCauseAi() : null),
     overviewContext,
     isAdmin: async () => isJiraAdmin(),
+    visibleIssueKeys,
     setupInput,
     revealSecret: async () => ensureSecret(forgeSecretKvs()),
     rotateSecret: async () => rotateSecret(forgeSecretKvs()),
     saveSettings: async (s) => saveSettings({ projectKey: s.projectKey || null, issueTypeName: s.issueTypeName || 'Bug', aiMode: s.aiMode }),
     startSeed,
-    removeSample: async () => kit().enqueue(UNSEED_JOB, {}, `unseed:${Date.now()}`),
+    removeSample: async () => kit().enqueue(UNSEED_JOB, {}, await unseedIdemKey(forgeSettingsKvs())),
     sendOneMore: async () => sendOneMore({ getStore, kv: forgeSettingsKvs() }),
     rescore,
   };

@@ -3,7 +3,7 @@ import type { Cause, CauseAI, FailureRecord, IngestPayload, RunRecord, Store } f
 import { extractFailures } from '../../src/engine';
 import { KIND_COPY } from '../../src/kindCopy';
 import {
-  checkLogFrom, createAppResolver, maskSecret, overviewFrom, setAppDeps, setupFrom,
+  ADMIN_ONLY_MESSAGE, checkLogFrom, createAppResolver, maskSecret, overviewFrom, setAppDeps, setupFrom,
   type AppDeps, type OverviewCtx,
 } from '../../src/resolvers/appResolver';
 
@@ -224,22 +224,58 @@ describe('appResolver functions', () => {
   it('serves the overview and the paste check from the installed store', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const store = fakeStore([cause({ id: 'a' })], [run('r1', 'failed')], []);
-    const deps: Partial<AppDeps> = { getStore: async () => store, getCauseAi: async () => null, overviewContext: async () => ctx };
+    const deps: Partial<AppDeps> = {
+      getStore: async () => store, getCauseAi: async () => null, overviewContext: async () => ctx, visibleIssueKeys: async () => new Set(),
+    };
     setAppDeps(deps);
     expect(await call('getOverview')).toMatchObject({ counts: { causes: 1, redBuilds: 1 } });
     expect(await call('checkLog', { text: 'boom\nError: it broke' })).toMatchObject({ match: null });
+  });
+
+  it('links only the Jira issues the caller can open; the others show as cards', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = fakeStore([cause({ id: 'seen', jiraKey: 'SHOP-1' }), cause({ id: 'hidden', jiraKey: 'SECRET-9' })], [run('r1', 'failed')], []);
+    const asked: string[][] = [];
+    setAppDeps({
+      getStore: async () => store, overviewContext: async () => ctx,
+      visibleIssueKeys: async (keys) => { asked.push(keys); return new Set(keys.filter((k) => k.startsWith('SHOP-'))); },
+    });
+    const view = (await call('getOverview')) as { causes: { id: string; jira: unknown }[] };
+    expect(asked).toEqual([['SHOP-1', 'SECRET-9']]);
+    expect(view.causes.find((c) => c.id === 'seen')!.jira).toMatchObject({ key: 'SHOP-1' });
+    expect(view.causes.find((c) => c.id === 'hidden')!.jira).toEqual({ cardOnly: true });
+    expect(JSON.stringify(view)).not.toContain('SECRET-9');
   });
 
   it('keeps secrets and settings behind the admin check', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const reveal = vi.fn(async () => 'secret-value');
     setAppDeps({ isAdmin: async () => false, revealSecret: reveal, rotateSecret: async () => 'new', saveSettings: async () => undefined });
-    await expect(call('revealSecret')).rejects.toThrow('admin_only');
-    await expect(call('rotateSecret')).rejects.toThrow('admin_only');
-    await expect(call('saveSettings', { projectKey: 'shop', issueTypeName: 'Bug', aiMode: 'ai' })).rejects.toThrow('admin_only');
+    await expect(call('revealSecret')).rejects.toThrow(ADMIN_ONLY_MESSAGE);
+    await expect(call('rotateSecret')).rejects.toThrow(ADMIN_ONLY_MESSAGE);
+    await expect(call('saveSettings', { projectKey: 'shop', issueTypeName: 'Bug', aiMode: 'ai' })).rejects.toThrow(ADMIN_ONLY_MESSAGE);
     expect(reveal).not.toHaveBeenCalled();
     setAppDeps({ isAdmin: async () => true, revealSecret: reveal });
     expect(await call('revealSecret')).toEqual({ secret: 'secret-value' });
+  });
+
+  it('refuses a non-admin every sample-data action, the test post and the rescore, with a themed KitUserError', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const spent = {
+      startSeed: vi.fn(async () => ({ jobId: 'j' })), removeSample: vi.fn(async () => ({ jobId: 'j' })),
+      sendOneMore: vi.fn(async () => ({ ok: true, message: 'm' })), rescore: vi.fn(async () => ({ jobId: 'j' })),
+      sendTestPost: vi.fn(async () => ({ ok: true, message: 'm' })),
+    };
+    setAppDeps({ isAdmin: async () => false, ...spent });
+    for (const key of Object.keys(spent)) {
+      const err = await call(key, { week: 'A' }).then(() => null, (e: unknown) => e as Error);
+      expect(err?.name, key).toBe('KitUserError');
+      expect(err?.message, key).toBe(ADMIN_ONLY_MESSAGE);
+    }
+    for (const fn of Object.values(spent)) expect(fn).not.toHaveBeenCalled();
+    setAppDeps({ isAdmin: async () => true, ...spent });
+    for (const key of Object.keys(spent)) await call(key, { week: 'A' });
+    for (const fn of Object.values(spent)) expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it('normalizes the seed week and saves settings with an upper-case project key', async () => {

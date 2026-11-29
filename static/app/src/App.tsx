@@ -65,8 +65,9 @@ export function App() {
   const refresh = (): void => reloadOverview(true);
 
   let body;
-  // The limits answer decides whether a notice sits above the counts, so the skeleton waits for it (no layout jump).
-  if (overview.status === 'loading' || limits.status === 'loading') {
+  // The limits answer decides whether a notice sits above the counts, and the setup answer whether the sample
+  // buttons are enabled, so the skeleton waits for both (no layout jump, no buttons that unlock a moment later).
+  if (overview.status === 'loading' || limits.status === 'loading' || setup.status === 'loading') {
     body = <PageSkeleton />;
   } else if (overview.status === 'error') {
     body = <ErrorState title="Could not load causes. Try again." onRetry={() => reloadOverview()} />;
@@ -81,7 +82,7 @@ export function App() {
             <EmptyState
               title="No builds yet"
               body="Add one step to your CI, or load the sample week."
-              action={<SampleData hasSampleData={false} onChanged={refresh} layout="empty" onGoToCi={goToCi} />}
+              action={<SampleData hasSampleData={false} isAdmin={setup.status === 'ready' && setup.data.isAdmin} onChanged={refresh} layout="empty" onGoToCi={goToCi} />}
             />
           ) : (
             <>

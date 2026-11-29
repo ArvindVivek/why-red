@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { SetupView } from '../../../src/resolverContracts';
 import { App } from './App';
 import { SetupPanel } from './components/SetupPanel';
+import { ADMIN_ONLY_TIP } from './components/SampleData';
 import { mockInvoke, resetMock, setMockJobMs, setMockLatency } from './mock/overview';
 import type { Overview } from '../../../src/resolverContracts';
 
@@ -131,12 +132,24 @@ describe('SetupPanel', () => {
     expect(screen.getByTestId('secret-value').textContent).toBe('•'.repeat(12));
   });
 
-  it('lists the four sample-data actions and asks before removing', () => {
-    render(<SetupPanel setup={base} overview={overview} onChanged={() => undefined} />);
+  it('lists the four sample-data actions for an admin and asks before removing', () => {
+    render(<SetupPanel setup={{ ...base, isAdmin: true }} overview={overview} onChanged={() => undefined} />);
     for (const name of ['Load sample week', 'Load hold-out week', 'Send one more failure', 'Remove sample data']) {
-      expect(screen.getByRole('button', { name })).toBeTruthy();
+      expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(false);
     }
+    expect(screen.queryByText(ADMIN_ONLY_TIP)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove sample data' }));
     expect(screen.getByRole('alertdialog').textContent).toContain('Remove all sample data');
+  });
+
+  it('disables the four sample-data actions for a non-admin and says why', () => {
+    render(<SetupPanel setup={base} overview={overview} onChanged={() => undefined} />);
+    for (const name of ['Load sample week', 'Load hold-out week', 'Send one more failure', 'Remove sample data']) {
+      expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(screen.getAllByLabelText(ADMIN_ONLY_TIP)).toHaveLength(4);
+    expect(screen.getByText(ADMIN_ONLY_TIP)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove sample data' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

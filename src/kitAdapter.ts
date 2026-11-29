@@ -2,6 +2,8 @@
 // so tests install a fake with setKitRuntime() and never load @forge/llm, @forge/sql or @forge/events (they
 // cannot load outside Forge). src/index.ts calls setKitRuntime(realKit) once at module load.
 import type * as Kit from './kit';
+// errors.ts imports nothing, so this value import is safe in tests; the kit job runner shows its message as is.
+export { KitUserError } from './kit/internal/errors';
 
 export interface KitRuntime {
   getLlm: typeof Kit.getLlm;

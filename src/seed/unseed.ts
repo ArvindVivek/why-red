@@ -20,6 +20,14 @@ export async function seedGeneration(kv: SettingsKvs): Promise<number> {
   return typeof n === 'number' ? n : 0;
 }
 
+/**
+ * One removal per seed generation: a double click on "Remove" is the same job, and the generation bump at the end
+ * of the job lets the next removal (after another load) run.
+ */
+export async function unseedIdemKey(kv: SettingsKvs): Promise<string> {
+  return `unseed:${await seedGeneration(kv)}`;
+}
+
 export async function runUnseed(store: Store, kv: SettingsKvs): Promise<{ removed: number; rows: number }> {
   const { removed } = await kit().removeAll(BRAND.seedTag);
   const rows = (await store.removeSource('weekA')) + (await store.removeSource('weekB'));

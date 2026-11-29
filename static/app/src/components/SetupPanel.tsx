@@ -83,7 +83,7 @@ export function SetupPanel({ setup, overview, onChanged }: SetupPanelProps) {
           {note ? <p className={note.ok ? 'sc-note' : 'sc-note warn'} role="status">{note.text}</p> : null}
         </Part>
         <Part title="Sample data">
-          <SampleData hasSampleData={overview.hasSampleData} onChanged={onChanged} onGoToCi={goToCi} />
+          <SampleData hasSampleData={overview.hasSampleData} isAdmin={setup.isAdmin} onChanged={onChanged} onGoToCi={goToCi} />
         </Part>
       </div>
     </section>

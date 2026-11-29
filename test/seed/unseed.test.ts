@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setKitRuntime } from '../../src/kitAdapter';
 import { BRAND } from '../../src/brand';
 import { ingestPayload } from '../../src/ingest/ingestPayload';
-import { SEED_GEN_KV, SEED_KEYS_KV, UNSEED_JOB, seedGeneration } from '../../src/seed/unseed';
+import { SEED_GEN_KV, SEED_KEYS_KV, UNSEED_JOB, seedGeneration, unseedIdemKey } from '../../src/seed/unseed';
 import { livePayload } from '../ingest/payloads';
 import { seedHarness } from './seedHarness';
 
@@ -44,6 +44,20 @@ describe('sc.unseed', () => {
     expect(out.removed).toBeGreaterThanOrEqual(15);
     expect(h.jira.kitState.issues.size).toBe(0);
     expect(h.kv.data.get(SEED_KEYS_KV)).toBeNull();
+  });
+
+  it('a double click on Remove enqueues one unseed; the next removal after a reload is a new job', async () => {
+    const h = seedHarness();
+    await h.seed('A');
+    const first = await h.jobs.runtime.enqueue!(UNSEED_JOB, {}, await unseedIdemKey(h.kv));
+    const again = await h.jobs.runtime.enqueue!(UNSEED_JOB, {}, await unseedIdemKey(h.kv));
+    expect(again.jobId).toBe(first.jobId);
+    expect(h.jobs.jobs.filter((j) => j.type === UNSEED_JOB)).toHaveLength(1);
+    await h.jobs.run(first.jobId);
+    await h.seed('A');
+    const next = await h.jobs.runtime.enqueue!(UNSEED_JOB, {}, await unseedIdemKey(h.kv));
+    expect(next.jobId).not.toBe(first.jobId);
+    expect(h.jobs.jobs.filter((j) => j.type === UNSEED_JOB)).toHaveLength(2);
   });
 
   it('bumps the seed generation so the next "Load sample week" is a new job, and loading again works', async () => {

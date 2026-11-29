@@ -7,8 +7,11 @@ import type { Request } from '@forge/resolver';
 import type { Cause, CauseAI, ExtractedFailure, IngestPayload, RunRecord, Store } from '../contracts';
 import type { CauseCard, CheckLogResult, Overview, SetupView } from '../resolverContracts';
 import { BANNER_WINDOW_HOURS, LOG_TAIL_MAX_BYTES, OUTAGE_ISSUE_DAYS, extractFailures, perTestCount } from '../engine';
-import { kit } from '../kitAdapter';
+import { kit, KitUserError } from '../kitAdapter';
 import { KIND_COPY } from '../kindCopy';
+
+/** Shown when a non-admin calls an admin-only function (the page also disables those buttons). */
+export const ADMIN_ONLY_MESSAGE = 'Only a Jira admin can do this.';
 
 // ---- view builders (pure) ----
 
@@ -20,6 +23,8 @@ export interface OverviewCtx {
   connection: Overview['connection'];
   evals: Overview['evals'];
   ai: Overview['ai'];
+  /** Jira issue keys the viewer may open. A cause whose issue is not in it shows as a card with no Jira link. */
+  visibleIssueKeys?: ReadonlySet<string>;
 }
 
 const HOUR_MS = 3_600_000;
@@ -70,7 +75,8 @@ export async function overviewFrom(store: Store, ctx: OverviewCtx): Promise<Over
     return {
       id: c.id, title: c.title, titleSource: c.titleSource, kind: c.kind, kindLabel: copy.label, kindMeaning: copy.meaning,
       kindEvidence: c.kindEvidence, failureCount: c.failureCount, repoCount: c.repoCount, dayCount: c.dayCount,
-      jira: c.jiraKey ? { key: c.jiraKey, url: `${jiraBase}/browse/${c.jiraKey}` }
+      jira: c.jiraKey && (!ctx.visibleIssueKeys || ctx.visibleIssueKeys.has(c.jiraKey))
+        ? { key: c.jiraKey, url: `${jiraBase}/browse/${c.jiraKey}` }
         : c.kind === 'outside_outage' ? { banner: true } : { cardOnly: true },
       search: synced ? 'synced' : 'waiting', searchVersion: synced ? c.version : 0,
       joins, runTileIds: [...new Set(own.map((f) => f.runId))].sort(), simulated: c.simulated,
@@ -153,6 +159,8 @@ export interface AppDeps {
   getCauseAi(): Promise<CauseAI | null>;
   overviewContext(): Promise<OverviewCtx>;
   isAdmin(context: unknown): Promise<boolean>;
+  /** The subset of `keys` the calling user can open in Jira. */
+  visibleIssueKeys(keys: string[]): Promise<Set<string>>;
   setupInput(isAdmin: boolean): Promise<SetupInput>;
   revealSecret(): Promise<string>;
   /** Returns the new secret; only its masked form leaves the resolver. */
@@ -186,12 +194,17 @@ export function createAppResolver(deps: () => Partial<AppDeps> = () => installed
   const resolver = new Resolver();
   const admin = async (req: Request<unknown>): Promise<boolean> => dep(deps(), 'isAdmin')(req.context);
   const adminOnly = async (req: Request<unknown>): Promise<void> => {
-    if (!(await admin(req))) throw new Error('admin_only');
+    if (!(await admin(req))) throw new KitUserError(ADMIN_ONLY_MESSAGE);
   };
 
   resolver.define('getOverview', async () => {
     const d = deps();
-    return overviewFrom(await dep(d, 'getStore')(), await dep(d, 'overviewContext')());
+    const store = await dep(d, 'getStore')();
+    const ctx = await dep(d, 'overviewContext')();
+    // Only issues the caller can open are linked; the card itself is site CI data every page viewer sees.
+    const keys = [...new Set((await store.causes()).map((c) => c.jiraKey).filter((k): k is string => k !== null))];
+    const visibleIssueKeys = await dep(d, 'visibleIssueKeys')(keys);
+    return overviewFrom(store, { ...ctx, visibleIssueKeys });
   });
   resolver.define('checkLog', async (req: Request<{ text?: unknown }>) => {
     const d = deps();
@@ -221,11 +234,27 @@ export function createAppResolver(deps: () => Partial<AppDeps> = () => installed
     });
     return setupFrom(await dep(deps(), 'setupInput')(true));
   });
-  resolver.define('sendTestPost', async () => dep(deps(), 'sendTestPost')());
-  resolver.define('startSeed', async (req: Request<Weekly>) => dep(deps(), 'startSeed')(asWeek(req.payload)));
-  resolver.define('removeSample', async () => dep(deps(), 'removeSample')());
-  resolver.define('sendOneMore', async () => dep(deps(), 'sendOneMore')());
-  resolver.define('rescore', async (req: Request<Weekly>) => dep(deps(), 'rescore')(asWeek(req.payload)));
+  // Each of these writes site data, files or deletes Jira issues, or spends AI, so only an admin may call them.
+  resolver.define('sendTestPost', async (req: Request<unknown>) => {
+    await adminOnly(req);
+    return dep(deps(), 'sendTestPost')();
+  });
+  resolver.define('startSeed', async (req: Request<Weekly>) => {
+    await adminOnly(req);
+    return dep(deps(), 'startSeed')(asWeek(req.payload));
+  });
+  resolver.define('removeSample', async (req: Request<unknown>) => {
+    await adminOnly(req);
+    return dep(deps(), 'removeSample')();
+  });
+  resolver.define('sendOneMore', async (req: Request<unknown>) => {
+    await adminOnly(req);
+    return dep(deps(), 'sendOneMore')();
+  });
+  resolver.define('rescore', async (req: Request<Weekly>) => {
+    await adminOnly(req);
+    return dep(deps(), 'rescore')(asWeek(req.payload));
+  });
 
   try {
     kit().registerKitResolvers(resolver);
