@@ -416,6 +416,17 @@ describe('extractFailures: redaction before storage', () => {
     expect(f.excerpt).not.toContain('hunter2');
   });
 
+  it('keeps entity-encoded secrets out of the stored JUnit test name', () => {
+    // "&#103;" decodes to "g": the raw XML holds no token, the decoded name does.
+    const encodedToken = `&#103;${GH_TOKEN.slice(1)}`;
+    const xml = `<testsuite><testcase classname="db" name="login as password=&quot;hunter2&quot; with `
+      + `${encodedToken}"><failure message="Error: login failed"/></testcase></testsuite>`;
+    const [f] = extractFailures(payload({ junitXml: xml }));
+    expect(f.testName).toBe('db.login as password=[redacted] with [redacted]');
+    const stored = JSON.stringify(f);
+    for (const secret of ['hunter2', GH_TOKEN]) expect(stored).not.toContain(secret);
+  });
+
   it('keeps the excerpt raw (not normalized) apart from colors and runner timestamps', () => {
     const [f] = fromLog(tscLog('2026-11-20T10:00:01.1234567Z', '3f2a9c1e-5b7d-4e8a-9c0f-1a2b3c4d5e6f', 'tsc'));
     expect(f.excerpt).toContain('/home/runner/work/_temp/3f2a9c1e-5b7d-4e8a-9c0f-1a2b3c4d5e6f.sh: line 1:');
@@ -464,6 +475,13 @@ describe('parseJunit', () => {
   it('survives a report cut off mid-testcase', () => {
     const cut = '<testcase classname="a" name="b"><failure message="boom">Error: boom\n   at x (a.js:1:2)';
     expect(parseJunit(cut)).toEqual([{ testName: 'a.b', message: 'boom', body: 'Error: boom\n   at x (a.js:1:2)' }]);
+  });
+
+  it('redacts every decoded field, the test name included', () => {
+    const xml = '<testcase classname="auth password=&quot;s3cret&quot;" name="token AKIA&#73;OSFODNN7EXAMPLE">'
+      + '<failure message="secret=&quot;hunter2&quot;">DB_PASSWORD=&quot;x&quot;</failure></testcase>';
+    expect(parseJunit(xml)).toEqual([{ testName: 'auth password=[redacted].token [redacted]',
+      message: 'secret=[redacted]', body: 'DB_PASSWORD=[redacted]' }]);
   });
 
   it('returns nothing for malformed or passing input', () => {

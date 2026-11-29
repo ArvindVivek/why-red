@@ -1,7 +1,10 @@
 // Error-line patterns (design 4.2), modeled on Red Hat's 22. Plain data so rules_hash can hash them.
 // Order is priority: the most specific causes come first, so a generic "Error:" never hides an outage or a lock.
 // Patterns run on raw (redacted, color-free) lines, so they see real numbers like "5000 ms".
+// No pattern may use an unbounded ".*" or ".+": logs are untrusted input, and a repeated prefix on a long line
+// made those backtrack quadratically (seconds per 100 KB line). Gaps use bounded classes like [^\n]{0,200}.
 import type { PatternClass } from '../contracts';
+import { CLASSIFY_LINE_MAX } from './constants';
 
 export interface ErrorPattern { id: string; source: string; flags: string; patternClass: PatternClass }
 
@@ -31,7 +34,8 @@ export const PATTERNS: readonly ErrorPattern[] = [
   {
     id: 'network-named',
     source: 'getaddrinfo|socket hang up|Could not resolve host|Temporary failure in name resolution'
-      + '|Connection reset by peer|TLS handshake timeout|dial tcp .*: i/o timeout|Network is unreachable',
+      // Addresses hold colons ("[2600:1f18::1]:443"), so the gap is any run of at most 200 characters.
+      + '|Connection reset by peer|TLS handshake timeout|dial tcp[^\\n]{0,200}: i/o timeout|Network is unreachable',
     flags: 'i',
     patternClass: 'network',
   },
@@ -107,7 +111,8 @@ export const PATTERNS: readonly ErrorPattern[] = [
   },
   {
     id: 'assertion-expect',
-    source: '\\bexpect\\(.*\\)\\.(?:not\\.|resolves\\.|rejects\\.)?\\w+\\(|^\\s*Expected\\b.*\\S',
+    // Nested calls ("expect(screen.getByText(x))") rule out [^)], so the argument is any run of at most 200 chars.
+    source: '\\bexpect\\([^\\n]{0,200}\\)\\.(?:not\\.|resolves\\.|rejects\\.)?\\w+\\(|^\\s*Expected\\b\\s{0,200}\\S',
     flags: '',
     patternClass: 'assertion',
   },
@@ -128,7 +133,8 @@ const COMPILED = PATTERNS.map((p) => new RegExp(p.source, p.flags));
 
 /** Index in PATTERNS of the first pattern the line matches (lower is more specific), or -1. */
 export function classifyIndex(line: string): number {
-  return COMPILED.findIndex((re) => re.test(line));
+  const head = line.length > CLASSIFY_LINE_MAX ? line.slice(0, CLASSIFY_LINE_MAX) : line;
+  return COMPILED.findIndex((re) => re.test(head));
 }
 
 export function classify(line: string): { pattern: ErrorPattern } | null {

@@ -8,6 +8,9 @@ export const SIGNATURE_HEX_LEN = 16;
 export const FRAMES_MAX = 3;
 /** sc_failure.error_line is VARCHAR(500); longer lines are cut so the row always fits. */
 export const ERROR_LINE_MAX = 500;
+/** Lines are classified on their first 4 KB only: real error text sits at the start of a line, and the cap bounds
+ *  pattern work on untrusted logs (one minified 64 KB line would otherwise be scanned by every pattern in full). */
+export const CLASSIFY_LINE_MAX = 4096;
 /** Design 9: at most 4 KB of redacted excerpt per failure is stored; the full tail lives only in the queue event. */
 export const EXCERPT_MAX_BYTES = 4096;
 /** Design 9: logTail and junitXml are capped at 64 KB each, the same tail the CI snippet sends. */

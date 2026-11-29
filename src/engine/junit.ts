@@ -1,5 +1,8 @@
 // Tolerant JUnit XML reader: no dependencies, survives a tail cut at 64 KB and the dialects of Jest, pytest,
 // Go (go-junit-report), Maven and mocha. Only failed and errored test cases are returned.
+// Every returned field is redacted after decoding: entities can hide a secret from a pass over the raw XML
+// ("password=&quot;x&quot;", "&#103;hp_..."), and the test name is stored just like the message.
+import { redact } from './redact';
 
 const TESTCASE = /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)(?:<\/testcase>|(?=<testcase\b)|$))/g;
 const PROBLEM = /<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)(?:<\/\1>|$))/;
@@ -44,7 +47,11 @@ export function parseJunit(xml: string): { testName: string; message: string; bo
     // Jest's junit reporter repeats the suite in both attributes; do not print it twice.
     const testName = !cls || name.includes(cls) ? name : name ? `${cls}.${name}` : cls;
     const p = attrs(problem[2]);
-    out.push({ testName, message: p.message ?? p.type ?? '', body: textOf(problem[3] ?? '') });
+    out.push({
+      testName: redact(testName),
+      message: redact(p.message ?? p.type ?? ''),
+      body: redact(textOf(problem[3] ?? '')),
+    });
   }
   return out;
 }

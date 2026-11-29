@@ -260,12 +260,10 @@ function failureOf(block: Block): ExtractedFailure | null {
 }
 
 function junitBlocks(xml: string): Block[] {
-  return parseJunit(xml).map((f) => {
-    // Entities are decoded only now, so redact again: "password=&quot;x&quot;" hid its value from the first pass.
-    const message = redact(f.message);
-    const body = redact(f.body);
+  // parseJunit redacts every field after decoding entities, the test name included.
+  return parseJunit(xml).map(({ message, body, testName }) => {
     const text = !body ? message : !message || body.includes(message.trim()) ? body : `${message}\n${body}`;
-    return { testName: f.testName || null, lines: cleanLines(text) };
+    return { testName: testName || null, lines: cleanLines(text) };
   });
 }
 
