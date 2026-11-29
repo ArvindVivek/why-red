@@ -1,9 +1,9 @@
 // The comment flush (design 3.3): posts one batched comment per cause whose 30-minute window has passed.
 // Time here is event time: `nowIso` is the wall clock for the scheduled trigger and the newest event time for
 // the seed job, so a replayed week batches the same way a live one does.
-import type { Cause, FailureRecord, IssueAction, RunRecord, Store } from '../contracts';
-import { COMMENT_WINDOW_MIN } from '../engine/constants';
-import { failingRunsOfCause, sortRunsByEventTime } from '../engine/kinds';
+// The window rule itself is pendingComment in engine/issueRules, the same function the issue rules use.
+import type { IssueAction, Store } from '../contracts';
+import { pendingComment } from '../engine/issueRules';
 import { applyComment, runsOfCause } from '../jira/comments';
 
 type CommentAction = Extract<IssueAction, { type: 'comment' }>;
@@ -11,21 +11,6 @@ type CommentAction = Extract<IssueAction, { type: 'comment' }>;
 export interface FlushCtx { seeded?: boolean }
 /** `posted`: comments written. `skipped`: causes with an issue that got none (nothing new, window open, error). */
 export interface FlushResult { posted: number; skipped: number }
-
-const MINUTE_MS = 60_000;
-
-/** The runs a comment would list: new failures since the last comment, plus the run that fixed the cause. */
-function pendingRuns(cause: Cause, runs: RunRecord[], failures: FailureRecord[], nowMs: number) {
-  const sinceMs = cause.lastCommentEventAt === null ? -Infinity : Date.parse(cause.lastCommentEventAt);
-  const fresh = (r: RunRecord): boolean => Date.parse(r.startedAt) > sinceMs && Date.parse(r.startedAt) <= nowMs;
-  const pending = failingRunsOfCause(runs, failures).filter(fresh);
-  if (cause.kind === 'code_regression' && cause.fixedSha !== null) {
-    const fix = sortRunsByEventTime(runs.filter((r) =>
-      r.status === 'passed' && r.branch === r.defaultBranch && r.sha === cause.fixedSha))[0];
-    if (fix && fresh(fix)) pending.push(fix);
-  }
-  return { sinceMs, pending: sortRunsByEventTime(pending) };
-}
 
 export async function flushDueComments(store: Store, nowIso: string, ctx: FlushCtx = {}): Promise<FlushResult> {
   const nowMs = Date.parse(nowIso);
@@ -35,9 +20,8 @@ export async function flushDueComments(store: Store, nowIso: string, ctx: FlushC
     if (cause.jiraKey === null) continue;
     const runs = await runsOfCause(store, cause);
     const failures = await store.failures({ causeId: cause.id });
-    const { sinceMs, pending } = pendingRuns(cause, runs, failures, nowMs);
     // The first comment (nothing posted yet) is due at once; later ones wait for the window to pass.
-    const due = pending.length > 0 && (sinceMs === -Infinity || nowMs - sinceMs >= COMMENT_WINDOW_MIN * MINUTE_MS);
+    const { runs: pending, due } = pendingComment(cause, runs, failures, cause.lastCommentEventAt, nowMs);
     if (!due) { skipped += 1; continue; }
     const action: CommentAction = {
       type: 'comment', causeId: cause.id, jiraKey: cause.jiraKey,

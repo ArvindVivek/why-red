@@ -101,6 +101,32 @@ function describe(
   ].join('\n\n');
 }
 
+/**
+ * The one comment rule (design 3.3), shared by issueActionsFor and the flush job. A comment lists the cause's
+ * failures after the last comment, plus the main run that fixed a regression, up to `nowMs`. It is due when there is
+ * something to list and either nothing was posted yet or COMMENT_WINDOW_MIN minutes have passed since the last one.
+ * Time is event time: `nowMs` is the caller's clock (the flush job's wall clock, or the newest event in a replay),
+ * and when it is left out it is the newest run the comment would list.
+ */
+export function pendingComment(
+  cause: Cause, runs: RunRecord[], failures: FailureRecord[], lastCommentEventAt: string | null, nowMs?: number,
+): { runs: RunRecord[]; due: boolean } {
+  const sinceMs = lastCommentEventAt === null ? -Infinity : Date.parse(lastCommentEventAt);
+  const untilMs = nowMs ?? Infinity;
+  const fresh = (r: RunRecord): boolean => Date.parse(r.startedAt) > sinceMs && Date.parse(r.startedAt) <= untilMs;
+  const pending = failingRunsOfCause(runs, failures).filter(fresh);
+  if (cause.kind === 'code_regression' && cause.fixedSha !== null) {
+    const fixRun = sortRunsByEventTime(runs.filter((r) =>
+      r.status === 'passed' && r.branch === r.defaultBranch && r.sha === cause.fixedSha))[0];
+    if (fixRun && fresh(fixRun)) pending.push(fixRun);
+  }
+  const sorted = sortRunsByEventTime(pending);
+  const newest = sorted[sorted.length - 1];
+  if (!newest) return { runs: sorted, due: false };
+  const clockMs = nowMs ?? Date.parse(newest.startedAt);
+  return { runs: sorted, due: sinceMs === -Infinity || clockMs - sinceMs >= COMMENT_WINDOW_MIN * MINUTE_MS };
+}
+
 export function issueActionsFor(
   cause: Cause, runs: RunRecord[], failures: FailureRecord[], lastCommentEventAt: string | null,
 ): IssueAction[] {
@@ -131,23 +157,15 @@ export function issueActionsFor(
       reason = gate.reason;
     }
   } else {
-    const sinceMs = lastCommentEventAt === null ? -Infinity : Date.parse(lastCommentEventAt);
-    const included = failing.filter((r) => Date.parse(r.startedAt) > sinceMs);
-    if (cause.kind === 'code_regression' && cause.fixedSha !== null) {
-      const fixRun = sortRunsByEventTime(runs.filter((r) =>
-        r.status === 'passed' && r.branch === r.defaultBranch && r.sha === cause.fixedSha))[0];
-      if (fixRun && Date.parse(fixRun.startedAt) > sinceMs) included.push(fixRun);
-    }
-    const sorted = sortRunsByEventTime(included);
-    const newest = sorted[sorted.length - 1];
-    if (!newest) {
+    const c = pendingComment(cause, runs, failures, lastCommentEventAt);
+    if (c.runs.length === 0) {
       reason = `No new failures since the last comment on ${cause.jiraKey}`;
-    } else if (Date.parse(newest.startedAt) - sinceMs < COMMENT_WINDOW_MIN * MINUTE_MS) {
+    } else if (!c.due) {
       reason = `The next comment on ${cause.jiraKey} waits until ${COMMENT_WINDOW_MIN} minutes after the last one`;
     } else {
       actions.push({
         type: 'comment', causeId: cause.id, jiraKey: cause.jiraKey,
-        runIds: sorted.map((r) => r.id), throughEventAt: newest.startedAt,
+        runIds: c.runs.map((r) => r.id), throughEventAt: c.runs[c.runs.length - 1].startedAt,
       });
     }
   }

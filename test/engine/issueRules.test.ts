@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import type { Cause, FailureRecord, IssueAction, RunRecord } from '../../src/contracts';
 import { kindFor } from '../../src/engine/kinds';
-import { commentTextFor, issueActionsFor } from '../../src/engine/issueRules';
+import { commentTextFor, issueActionsFor, pendingComment } from '../../src/engine/issueRules';
 
 // ---- local fixtures ----
 const T0 = Date.parse('2026-11-20T10:00:00Z');
@@ -258,6 +258,37 @@ describe('issueActionsFor: comments', () => {
     expect(commentTimes.length).toBeGreaterThan(5);
     const gaps = commentTimes.slice(1).map((t, i) => (t - commentTimes[i]) / 60_000);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe('pendingComment: the one 30-minute rule for the issue rules and the flush job', () => {
+  const issue = { jiraKey: 'SC-9', kind: 'environment_change' as const };
+
+  it('answers like issueActionsFor when the clock is the newest event, for any stream and last comment', () => {
+    fc.assert(fc.property(
+      fc.uniqueArray(fc.integer({ min: 0, max: 600 }), { minLength: 0, maxLength: 12 }),
+      fc.option(fc.integer({ min: -60, max: 600 }), { nil: null }),
+      (offsets, lastMin) => {
+        const { runs, failures } = failingRuns(offsets);
+        const last = lastMin === null ? null : at(lastMin);
+        const cause = causeFor(runs, failures, issue);
+        const actions = issueActionsFor(cause, runs, failures, last);
+        const pending = pendingComment(cause, runs, failures, last);
+        const comment = actions.find((a) => a.type === 'comment');
+        expect(pending.due).toBe(comment !== undefined);
+        if (comment) expect(pending.runs.map((r) => r.id)).toEqual(comment.runIds);
+      },
+    ), { numRuns: 300 });
+  });
+
+  it('with a wall clock, lists only runs up to now and waits 30 minutes from the last comment', () => {
+    const { runs, failures } = failingRuns([0, 10, 50]);
+    const cause = causeFor(runs, failures, issue);
+    const now = Date.parse(at(39));
+    expect(pendingComment(cause, runs, failures, at(5), now)).toEqual({ runs: [runs[1]], due: true });
+    expect(pendingComment(cause, runs, failures, at(10), now)).toEqual({ runs: [], due: false });
+    expect(pendingComment(cause, runs, failures, at(9), Date.parse(at(38)))).toEqual({ runs: [runs[1]], due: false });
+    expect(pendingComment(cause, runs, failures, null, now).due).toBe(true);
   });
 });
 
