@@ -7,7 +7,7 @@ import type { CauseCard as CauseCardData, Overview } from '../../../../src/resol
 import { mockInvoke, resetMock, setMockLatency } from '../mock/overview';
 import weekARules from '../../../../eval/results/weekA.rules.json';
 import weekAClaude from '../../../../eval/results/weekA.claude.json';
-import { CauseCard, countsLine } from './CauseCard';
+import { CauseCard, InlineCode, countsLine } from './CauseCard';
 import { CauseList } from './CauseList';
 import { CollapseSlot } from './CollapseSlot';
 import { ConnectCard } from './ConnectCard';
@@ -147,6 +147,14 @@ describe('CauseCard', () => {
 
   it('countsLine handles singular numbers', () => {
     expect(countsLine({ failureCount: 1, repoCount: 1, dayCount: 1 })).toBe('1 failure · 1 repo · 1 day');
+  });
+
+  it('keeps one short word of code whole on a narrow screen, and lets an error line wrap', () => {
+    render(<p data-testid="line"><InlineCode text={'Commit `3b7d9e1` both passed and failed in `shop-api`: `sh: 1: tsc: command not found` and `a-name-with-no-space-that-runs-past-the-limit`'} /></p>);
+    const chips = Array.from(screen.getByTestId('line').querySelectorAll('code'));
+    expect(chips.map((c) => c.textContent)).toEqual(['3b7d9e1', 'shop-api', 'sh: 1: tsc: command not found', 'a-name-with-no-space-that-runs-past-the-limit']);
+    // A repo name must not split at its hyphen ("shop-" / "api"); a sentence of code, or a very long word, still wraps.
+    expect(chips.map((c) => c.className)).toEqual(['sc-code sc-code-word', 'sc-code sc-code-word', 'sc-code', 'sc-code']);
   });
 });
 

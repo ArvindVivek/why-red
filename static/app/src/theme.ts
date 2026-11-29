@@ -172,6 +172,8 @@ export const PAGE_CSS = `${SHELL_CSS}
 /* line-height 1 keeps a code chip from pushing its line 2px taller than the plain lines around it. */
 .sc-code { font-family: ${fonts.code}; font-size: 12px; line-height: 1; background: ${colors.neutral}; border-radius: 4px;
   padding: 1px 4px; word-break: break-word; }
+/* One short word of code (a repo name, a commit) stays whole: a narrow screen must not split "shop-api" at its hyphen. */
+.sc-code-word { white-space: nowrap; }
 .sc-pre { font-family: ${fonts.code}; font-size: 12px; line-height: 16px; background: ${colors.surfaceSunken};
   border: 1px solid ${colors.border}; border-radius: 6px; padding: ${space.s100} ${space.s150}; margin: 0;
   white-space: pre-wrap; overflow-wrap: anywhere; color: ${colors.text}; }

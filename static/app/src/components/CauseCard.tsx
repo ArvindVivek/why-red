@@ -9,12 +9,16 @@ import type { CauseCard as CauseCardData } from '../../../../src/resolverContrac
 import { openLink } from '../api';
 import { colors } from '../theme';
 
+// One short word of code (a repo, a commit, a test name) stays whole on a narrow screen; an error line still wraps.
+const CODE_WORD = /^\S{1,32}$/;
+
 /** Evidence and titles use `backticks` for code; render those parts as code so errors read as errors. */
 export function InlineCode({ text }: { text: string }): ReactNode {
-  return text.split(/(`[^`]+`)/).map((part, i) =>
-    part.startsWith('`') && part.endsWith('`') && part.length > 2
-      ? <code key={i} className="sc-code">{part.slice(1, -1)}</code>
-      : <Fragment key={i}>{part}</Fragment>);
+  return text.split(/(`[^`]+`)/).map((part, i) => {
+    if (!part.startsWith('`') || !part.endsWith('`') || part.length <= 2) return <Fragment key={i}>{part}</Fragment>;
+    const code = part.slice(1, -1);
+    return <code key={i} className={CODE_WORD.test(code) ? 'sc-code sc-code-word' : 'sc-code'}>{code}</code>;
+  });
 }
 
 // Kind chip colors come from Atlaskit. Plum is never a chip color, and nothing here is red: we never blame.
