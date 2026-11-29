@@ -1,0 +1,51 @@
+# Same Cause for Bitbucket Pipelines: copy the pipeline below into your bitbucket-pipelines.yml
+# and swap in your own build command.
+#
+# One time setup:
+#   1. Copy ci/same-cause-post.sh into your repo (for example at ci/same-cause-post.sh).
+#   2. In Repository settings > Repository variables, add SAME_CAUSE_URL and SAME_CAUSE_SECRET
+#      (tick "Secured" for the secret). Both are shown on the Same Cause page in Jira.
+#
+# Reporting never turns a build red: if the post fails, the after-script only prints a warning.
+#
+# Note: Bitbucket does not tell a pipeline when its pull request was opened, so Same Cause gets no
+# "opened at" time from Bitbucket. Every other kind of proof still works.
+
+image: node:22   # keep this in sync with SAME_CAUSE_RUNNER_IMAGE below
+
+clone:
+  depth: full    # Same Cause lists the commits on this branch that are not on the main branch yet (branchShas).
+                 # A shallow clone cannot do that, and the list comes out empty.
+
+definitions:
+  steps:
+    - step: &build
+        name: Build and test
+        script:
+          # Bitbucket only fetches the branch it builds; fetch the main branch so the commit list can be built.
+          - git fetch origin main:refs/remotes/origin/main || true
+          # Your build and tests. "tee" keeps a copy of the output in build.log and still shows it in the
+          # Bitbucket log. pipefail makes the step fail when npm fails, not only when tee fails.
+          - set -o pipefail
+          - npm ci
+          - npm test 2>&1 | tee build.log
+        # Runs after the script, pass or fail. BITBUCKET_EXIT_CODE says how the script ended (0 means passed).
+        # The after-script is a separate shell, so everything it needs is set here. The start time is
+        # taken when it runs, which is a few minutes after the job began; that is close enough.
+        after-script:
+          - export SAME_CAUSE_LOG=build.log
+          # Optional: a JUnit XML report, if your tests write one.
+          # - export SAME_CAUSE_JUNIT=reports/junit.xml
+          - export SAME_CAUSE_RUNNER_IMAGE=node:22
+          - export SAME_CAUSE_DEFAULT_BRANCH=main
+          - export SAME_CAUSE_JOB=build
+          - bash ci/same-cause-post.sh
+        artifacts:
+          - build.log
+
+pipelines:
+  default:
+    - step: *build
+  pull-requests:
+    '**':
+      - step: *build

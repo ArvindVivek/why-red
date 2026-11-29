@@ -1,0 +1,52 @@
+# Same Cause for GitHub Actions: copy the job below into your workflow and swap in your own build command.
+#
+# One time setup:
+#   1. Copy ci/same-cause-post.sh into your repo (for example at ci/same-cause-post.sh).
+#   2. In the repo settings, add two secrets: SAME_CAUSE_URL and SAME_CAUSE_SECRET.
+#      Both are shown on the Same Cause page in Jira.
+#
+# Reporting never turns a build red: if the post fails, the last step only prints a warning.
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Fetch the whole history. Same Cause lists the commits on this branch that are not on
+          # the main branch yet (branchShas). A shallow clone cannot do that, and the list comes out empty.
+          fetch-depth: 0
+
+      # Remember when the job started, so runs are ordered by real time.
+      - name: Note the start time
+        run: echo "SAME_CAUSE_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      # Your build and tests. "tee" keeps a copy of the output in build.log and still shows it in the
+      # GitHub log. pipefail makes the step fail when npm fails, not only when tee fails.
+      - name: Build and test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm ci
+          npm test 2>&1 | tee build.log
+
+      # Runs even when the build failed. This is the only step that talks to Same Cause.
+      - name: Report to Same Cause
+        if: always()
+        shell: bash
+        env:
+          SAME_CAUSE_URL: ${{ secrets.SAME_CAUSE_URL }}
+          SAME_CAUSE_SECRET: ${{ secrets.SAME_CAUSE_SECRET }}
+          SAME_CAUSE_STATUS: ${{ job.status }}
+          SAME_CAUSE_LOG: build.log
+          # Optional: a JUnit XML report, if your tests write one.
+          # SAME_CAUSE_JUNIT: reports/junit.xml
+          # The pull request's own commit (a pull request run builds a temporary merge commit).
+          SAME_CAUSE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SAME_CAUSE_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # When the pull request was opened. Empty on pushes.
+          SAME_CAUSE_PR_OPENED_AT: ${{ github.event.pull_request.created_at }}
+        run: bash ci/same-cause-post.sh
