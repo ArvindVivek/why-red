@@ -29,6 +29,18 @@ describe('workItemKeyOf', () => {
     expect(workItemKeyOf('feature/A-1')).toBeNull();
   });
 
+  it('never reads an encoding, hash or standard name as a key', () => {
+    for (const name of ['UTF-8', 'UTF-16', 'ISO-8859', 'ISO-8601', 'SHA-256', 'SHA-1', 'CVE-2024', 'AES-256', 'RFC-3339']) {
+      expect(workItemKeyOf(`fix/${name}-handling`)).toBeNull();
+    }
+    expect(workItemKeyOf('fix/read-utf8', 'Read UTF-8 files')).toBeNull();
+  });
+
+  it('skips a non-key token and keeps looking for the real key', () => {
+    expect(workItemKeyOf('fix/UTF-8-in-SHOP-12')).toBe('SHOP-12');
+    expect(workItemKeyOf('fix/CVE-2024-1234', 'OPS-9: patch CVE-2024-1234')).toBe('OPS-9');
+  });
+
   it('takes the first key when there are several', () => {
     expect(workItemKeyOf('SHOP-3-and-SHOP-4')).toBe('SHOP-3');
   });
