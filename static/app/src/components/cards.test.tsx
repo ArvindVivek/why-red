@@ -11,8 +11,8 @@ import { CauseCard, countsLine } from './CauseCard';
 import { CauseList } from './CauseList';
 import { CollapseSlot } from './CollapseSlot';
 import { ConnectCard } from './ConnectCard';
-import { CountStrip } from './CountStrip';
-import { DISCLOSURE, ProofStrip, proofLines } from './ProofStrip';
+import { CountStrip, sourceNote } from './CountStrip';
+import { DISCLOSURE, ProofStrip, SCORE_HELP, holdOutWait, proofLines } from './ProofStrip';
 import { OutageBanner } from './OutageBanner';
 
 let overview: Overview;
@@ -80,6 +80,19 @@ describe('CountStrip', () => {
     expect(text).toContain('1 cause');
     expect(text).toContain('1 Jira issue,');
   });
+
+  it("says where sample numbers come from, in design 7's words, and nothing for a site's own builds", () => {
+    expect(sourceNote('none', false)).toBeNull();
+    expect(sourceNote('live', false)).toBeNull();
+    expect(sourceNote('live', true)).toBe('Includes sample data.');
+    expect(sourceNote('weekA', true)).toBe('Sample week: real failure logs from eight sample repos, replayed as one week.');
+    expect(sourceNote('weekB', true)).toBe('Hold-out week: a second set of real failure logs, with causes the rules had never seen.');
+    render(<CountStrip counts={overview.counts} />);
+    expect(screen.queryByTestId('source-note')).toBeNull();
+    cleanup();
+    render(<CountStrip counts={overview.counts} source="weekA" hasSampleData />);
+    expect(screen.getByTestId('source-note').textContent).toBe(sourceNote('weekA', true));
+  });
 });
 
 describe('OutageBanner', () => {
@@ -101,6 +114,8 @@ describe('CauseCard', () => {
     if (!li) throw new Error('card');
     expect(li.textContent).toContain('41 failures · 5 repos · 3 days');
     expect(within(li).getByRole('link', { name: 'SHOP-201' })).toBeTruthy();
+    // The key is labeled, so the top right of each card reads as the funnel's last step.
+    expect(within(li).getByRole('link', { name: 'SHOP-201' }).parentElement?.textContent).toBe('Jira issueSHOP-201');
     expect(li.textContent).toContain('Searchable in Rovo · version 4');
     expect(li.textContent).toContain('after the runner image changed from ubuntu-24.04 to ubuntu-26.04');
   });
@@ -196,6 +211,28 @@ describe('ProofStrip', () => {
     expect(screen.getByText('Real cause')).toBeTruthy();
     expect(screen.getByText('72d4eacf2f53373b')).toBeTruthy();
     expect(screen.getByText(DISCLOSURE)).toBeTruthy();
+  });
+
+  it('shows every line whole on the page, with the reason the hold-out week has no score yet', () => {
+    render(<ProofStrip evals={overview.evals} ai={overview.ai} />);
+    const strip = screen.getByTestId('proof-strip');
+    for (const line of proofLines(overview.evals, overview.ai)) expect(strip.textContent).toContain(line);
+    expect(screen.getByTestId('hold-out-wait').textContent).toBe('It is scored once, after the rules are frozen.');
+    const weekA = overview.evals.weekA;
+    if (!weekA) throw new Error('mock has week A');
+    expect(holdOutWait({ weekA: { ...weekA, frozen: true }, weekB: null })).toBe('Load the hold-out week under Setup to score it on this site.');
+    expect(holdOutWait({ weekA, weekB: weekA })).toBeNull();
+    cleanup();
+    render(<ProofStrip evals={{ weekA, weekB: weekA }} ai={overview.ai} />);
+    expect(screen.queryByTestId('hold-out-wait')).toBeNull();
+  });
+
+  it('explains precision and recall in plain words, on the help button and under How we measured', () => {
+    render(<ProofStrip evals={overview.evals} ai={overview.ai} />);
+    expect(screen.getByRole('button', { name: 'What do precision and recall mean?' })).toBeTruthy();
+    expect(screen.queryByText(SCORE_HELP)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How we measured' }));
+    expect(screen.getByText(SCORE_HELP)).toBeTruthy();
   });
 
   it('says not scored yet instead of showing zeros when nothing was scored', () => {

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import ButtonModule from '@atlaskit/button/new';
 import CopyIconModule from '@atlaskit/icon/core/copy';
 import EyeIconModule from '@atlaskit/icon/core/eye-open';
@@ -38,6 +38,29 @@ const TABS = [
   { id: 'github', label: 'GitHub Actions', text: GITHUB },
   { id: 'bitbucket', label: 'Bitbucket Pipelines', text: BITBUCKET },
 ] as const;
+
+/**
+ * The snippet with every line whole: a long line wraps inside the box, and its wrapped part sits two characters past
+ * the line's own indent, so the YAML nesting still reads. Nothing hides behind a sideways scroll (macOS hides the
+ * scroll bar until you scroll). A long dotted name may break after a dot, never mid-word. Each line keeps its spaces
+ * and its line break, so selecting the text by hand copies the same thing the Copy button does.
+ */
+function Snippet({ text }: { text: string }) {
+  const lines = text.split('\n');
+  return (
+    <pre className="sc-pre" data-testid="ci-snippet">
+      {lines.map((line, i) => {
+        const hang = `${line.length - line.trimStart().length + 2}ch`;
+        const shown = i < lines.length - 1 ? `${line}\n` : line;
+        return (
+          <span key={i} className="sc-snippet-line" style={{ paddingLeft: hang, textIndent: `-${hang}` }}>
+            {shown.split(/(?<=\.)/).map((part, j) => <Fragment key={j}>{j > 0 ? <wbr /> : null}{part}</Fragment>)}
+          </span>
+        );
+      })}
+    </pre>
+  );
+}
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -101,7 +124,7 @@ export function CiSnippets({ setup }: { setup: SetupView }) {
           ))}
         </div>
         <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${current.id}`} className="sc-stack">
-          <pre className="sc-pre" tabIndex={0}>{current.text}</pre>
+          <Snippet text={current.text} />
           <div className="sc-row">
             <Button iconBefore={() => <CopyIcon label="" />} onClick={() => { void copy('snippet', current.text); }}>
               {copied === 'snippet' ? 'Copied' : 'Copy snippet'}
@@ -111,28 +134,31 @@ export function CiSnippets({ setup }: { setup: SetupView }) {
       </div>
       {setup.isAdmin ? (
         <div className="sc-stack" style={{ gap: 12 }}>
+          {/* The label and its actions share a row, so each value takes one line of the rail instead of two. */}
           <div className="sc-field">
-            <span className="sc-label">Address to post to</span>
-            <pre className="sc-pre" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} tabIndex={0}>{setup.webtriggerUrl}</pre>
-            <div className="sc-row">
-              <Button iconBefore={() => <CopyIcon label="" />} onClick={() => { void copy('url', setup.webtriggerUrl); }}>
+            <div className="sc-field-head">
+              <span className="sc-label">Address to post to</span>
+              <Button spacing="compact" appearance="subtle" iconBefore={() => <CopyIcon label="" />} onClick={() => { void copy('url', setup.webtriggerUrl); }}>
                 {copied === 'url' ? 'Copied' : 'Copy address'}
               </Button>
             </div>
+            <pre className="sc-pre">{setup.webtriggerUrl}</pre>
           </div>
           <div className="sc-field">
-            <span className="sc-label">Secret</span>
-            <pre className="sc-pre" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} data-testid="secret-value">{secret ?? setup.secretMasked}</pre>
-            <div className="sc-row">
-              <Button iconBefore={() => (secret ? <EyeOffIcon label="" /> : <EyeIcon label="" />)} onClick={() => { void reveal(); }}>
-                {secret ? 'Hide secret' : 'Show secret'}
-              </Button>
-              {secret ? (
-                <Button iconBefore={() => <CopyIcon label="" />} onClick={() => { void copy('secret', secret); }}>
-                  {copied === 'secret' ? 'Copied' : 'Copy secret'}
+            <div className="sc-field-head">
+              <span className="sc-label">Secret</span>
+              <span className="sc-row" style={{ gap: 4 }}>
+                {secret ? (
+                  <Button spacing="compact" appearance="subtle" iconBefore={() => <CopyIcon label="" />} onClick={() => { void copy('secret', secret); }}>
+                    {copied === 'secret' ? 'Copied' : 'Copy secret'}
+                  </Button>
+                ) : null}
+                <Button spacing="compact" appearance="subtle" iconBefore={() => (secret ? <EyeOffIcon label="" /> : <EyeIcon label="" />)} onClick={() => { void reveal(); }}>
+                  {secret ? 'Hide secret' : 'Show secret'}
                 </Button>
-              ) : null}
+              </span>
             </div>
+            <pre className="sc-pre" data-testid="secret-value">{secret ?? setup.secretMasked}</pre>
           </div>
           <div className="sc-row">
             <Button isDisabled={busy} onClick={() => { void sendTest(); }}>{busy ? 'Sending' : 'Send a test post'}</Button>

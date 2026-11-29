@@ -60,29 +60,39 @@ export function CauseCard({ card, connected, showMeaning = false }: CauseCardPro
 
   return (
     <li className="sc-card sc-cause" data-cause-id={card.id} style={{ listStyle: 'none' }}>
+      {/* The kind on the left and the Jira outcome on the right: down the right edge the list reads as the funnel's last step. */}
       <div className="sc-cause-head">
-        <Tooltip content={tip}>
-          <span tabIndex={0} style={{ display: 'inline-flex' }}><Lozenge appearance={CHIP[card.kind]}>{card.kindLabel}</Lozenge></span>
-        </Tooltip>
-        {card.simulated ? <Lozenge>Simulated</Lozenge> : null}
+        <span className="sc-cause-chips">
+          <Tooltip content={tip}>
+            <span tabIndex={0} style={{ display: 'inline-flex' }}><Lozenge appearance={CHIP[card.kind]}>{card.kindLabel}</Lozenge></span>
+          </Tooltip>
+          {card.simulated ? <Lozenge>Simulated</Lozenge> : null}
+        </span>
+        <span className="sc-cause-out">
+          {'key' in jira ? (
+            <>
+              <span>Jira issue</span>
+              <a className="sc-link" href={jira.url} onClick={(e) => { e.preventDefault(); openLink(jira.url); }}>{jira.key}</a>
+            </>
+          ) : 'banner' in jira ? <span>Banner only</span> : <span>Card only: not sorted yet</span>}
+        </span>
       </div>
       <h3 className="sc-cause-title"><InlineCode text={card.title} /></h3>
       {showMeaning ? <p className="sc-sub">{card.kindMeaning}</p> : null}
       <p className="sc-p"><InlineCode text={card.kindEvidence} /></p>
-      <div className="sc-meta">
-        <span>{countsLine(card)}</span>
-        {'key' in jira ? (
-          <a className="sc-link" href={jira.url} onClick={(e) => { e.preventDefault(); openLink(jira.url); }}>{jira.key}</a>
-        ) : 'banner' in jira ? <span>Banner only</span> : <span>Card only: not sorted yet</span>}
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span className="sc-dot" aria-hidden="true" style={{ background: DOT[card.search] }} />
-          {searchText(card, connected)}
-        </span>
+      <div className="sc-cause-foot">
+        <div className="sc-meta">
+          <span>{countsLine(card)}</span>
+          <span className="sc-meta-search">
+            <span className="sc-dot" aria-hidden="true" style={{ background: DOT[card.search] }} />
+            {searchText(card, connected)}
+          </span>
+        </div>
+        <button type="button" className="sc-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+          <span aria-hidden="true" style={{ display: 'inline-flex' }}>{open ? <ChevronDown label="" /> : <ChevronRight label="" />}</span>
+          How these were grouped
+        </button>
       </div>
-      <button type="button" className="sc-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true" style={{ display: 'inline-flex' }}>{open ? <ChevronDown label="" /> : <ChevronRight label="" />}</span>
-        How these were grouped
-      </button>
       {open ? (
         <div id={panelId}>
           {card.joins.map((j) => (

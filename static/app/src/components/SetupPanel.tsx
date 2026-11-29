@@ -1,91 +1,143 @@
 import { useId, useState, type ReactNode } from 'react';
 import ButtonModule from '@atlaskit/button/new';
+import ChevronDownModule from '@atlaskit/icon/core/chevron-down';
+import ChevronRightModule from '@atlaskit/icon/core/chevron-right';
 import { LimitsLine } from '@kit/ui';
 import type { Overview, SetupView } from '../../../../src/resolverContracts';
 import { invoke, reportError } from '../api';
-import { colors, unwrapDefault } from '../theme';
+import { unwrapDefault } from '../theme';
 import { CiSnippets } from './CiSnippets';
 import { ConnectCard } from './ConnectCard';
 import { SampleData } from './SampleData';
 
 const Button = unwrapDefault(ButtonModule);
+const ChevronDown = unwrapDefault(ChevronDownModule);
+const ChevronRight = unwrapDefault(ChevronRightModule);
 
-export interface SetupPanelProps { setup: SetupView; overview: Overview; onChanged: () => void }
+type RowId = 'ci' | 'rovo' | 'ai' | 'jira' | 'sample';
 
-function Part({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
-  const h = useId();
+export interface SetupPanelProps {
+  setup: SetupView;
+  overview: Overview;
+  onChanged: () => void;
+  /** False on a site with no builds, where the page itself shows the CI step (CiCard) and this panel does not repeat it. */
+  showCi?: boolean;
+  /** True when today's AI limit is used up. The page already shows the notice, so this panel does not repeat it. */
+  aiCapped?: boolean;
+  /** See SampleData: the page's two sets of sample buttons share one lock. */
+  sampleLocked?: boolean;
+  onSampleRunning?: (running: boolean) => void;
+}
+
+interface PartProps { title: string; summary: string; open: boolean; onToggle: () => void; children: ReactNode }
+
+/**
+ * One row of Setup. Closed, it is a single line: the name and where things stand ("SHOP · Bug"). The body stays
+ * mounted while closed, so a sample load that is running keeps its progress when the row is closed and reopened.
+ */
+function Part({ title, summary, open, onToggle, children }: PartProps) {
+  const uid = useId();
   return (
-    <section id={id} aria-labelledby={h} className="sc-stack" style={{ gap: 8, paddingTop: 16, borderTop: `1px solid ${colors.border}` }}>
-      <h3 id={h} className="sc-section-title" style={{ margin: 0 }}>{title}</h3>
-      {children}
+    <section className="sc-part">
+      <h3>
+        <button type="button" className="sc-part-btn" aria-expanded={open} aria-controls={`${uid}-b`}
+          aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-s`} onClick={onToggle}>
+          <span className="sc-part-chevron" aria-hidden="true">{open ? <ChevronDown label="" /> : <ChevronRight label="" />}</span>
+          <span id={`${uid}-t`} className="sc-part-title">{title}</span>
+          <span id={`${uid}-s`} className="sc-part-sum">{summary}</span>
+        </button>
+      </h3>
+      <div id={`${uid}-b`} className="sc-part-body" role="group" aria-labelledby={`${uid}-t`} hidden={!open}>{children}</div>
     </section>
   );
 }
 
-/** Design 1.2 Setup: (a) CI, (b) Connect, (c) AI switch, (d) Jira project and issue type, (e) sample data. */
-export function SetupPanel({ setup, overview, onChanged }: SetupPanelProps) {
+/**
+ * Design 1.2 Setup: (a) CI, (b) Connect, (c) AI switch, (d) Jira project and issue type, (e) sample data. These are
+ * jobs an admin does once, so each is a closed row under the proof and the causes keep the page. On a site with no
+ * builds the CI step is the one thing to do, so the page shows it in the main column and this panel leaves it out.
+ */
+export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped = false, sampleLocked = false, onSampleRunning }: SetupPanelProps) {
   const [aiMode, setAiMode] = useState(setup.aiMode);
   const [projectKey, setProjectKey] = useState(setup.projectKey ?? '');
   const [issueType, setIssueType] = useState(setup.issueTypeName ?? '');
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saved, setSaved] = useState({ projectKey: setup.projectKey ?? '', issueType: setup.issueTypeName ?? '' });
+  const [note, setNote] = useState<{ ok: boolean; text: string; row: 'ai' | 'jira' } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState<Record<RowId, boolean>>({ ci: false, rovo: false, ai: false, jira: false, sample: false });
   const keyId = useId();
   const typeId = useId();
 
-  const save = async (next: { aiMode: 'ai' | 'rules' }): Promise<void> => {
+  const toggle = (row: RowId) => () => setOpen((o) => ({ ...o, [row]: !o[row] }));
+
+  // The answer shows in the row that was used: the AI switch and the Jira fields save through the same call.
+  const save = async (next: { aiMode: 'ai' | 'rules' }, row: 'ai' | 'jira'): Promise<void> => {
     setSaving(true);
     setNote(null);
     try {
       const v = await invoke<SetupView>('saveSettings', { projectKey, issueTypeName: issueType, aiMode: next.aiMode });
       setAiMode(v.aiMode);
-      setNote({ ok: true, text: 'Saved.' });
+      setSaved({ projectKey: v.projectKey ?? '', issueType: v.issueTypeName ?? '' });
+      setNote({ ok: true, text: 'Saved.', row });
     } catch (e) {
       reportError('saveSettings', e);
-      setNote({ ok: false, text: 'Could not save. Try again.' });
+      setNote({ ok: false, text: 'Could not save. Try again.', row });
     } finally {
       setSaving(false);
     }
   };
+  const noteFor = (row: 'ai' | 'jira'): ReactNode =>
+    note?.row === row ? <p className={note.ok ? 'sc-note' : 'sc-note warn'} role="status">{note.text}</p> : null;
 
-  const goToCi = (): void => document.getElementById('sc-ci')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const aiSummary = aiCapped ? "Today's limit is used up" : aiMode === 'ai' ? 'On' : 'Rules only';
+  const jiraSummary = saved.projectKey && saved.issueType ? `${saved.projectKey} · ${saved.issueType}` : 'Not set yet';
 
   return (
-    <section className="sc-card" aria-label="Setup" data-testid="setup-panel">
-      <h2 className="sc-section-title" style={{ marginBottom: 0 }}>Setup</h2>
-      <div className="sc-stack" style={{ gap: 16 }}>
-        <Part title="Add to your CI" id="sc-ci"><CiSnippets setup={setup} /></Part>
-        {overview.connection.connected ? <Part title="Search in Rovo"><ConnectCard connection={overview.connection} embedded /></Part> : null}
-        <Part title="AI titles and merging">
-          <div className="sc-row" role="group" aria-label="AI titles and merging">
-            <Button appearance={aiMode === 'ai' ? 'primary' : 'default'} isSelected={aiMode === 'ai'} isDisabled={!setup.isAdmin || saving}
-              onClick={() => { void save({ aiMode: 'ai' }); }}>On</Button>
-            <Button appearance={aiMode === 'rules' ? 'primary' : 'default'} isSelected={aiMode === 'rules'} isDisabled={!setup.isAdmin || saving}
-              onClick={() => { void save({ aiMode: 'rules' }); }}>Rules only</Button>
-          </div>
-          <LimitsLine />
-          {setup.isAdmin ? null : <p className="sc-sub">Only a Jira admin can change this.</p>}
+    <section className="sc-card sc-setup" aria-label="Setup" data-testid="setup-panel">
+      <h2 className="sc-section-title">Setup</h2>
+      {showCi ? (
+        <Part title="Add to your CI" open={open.ci} onToggle={toggle('ci')}
+          summary={overview.source === 'live' ? 'Builds are arriving' : 'No builds from your CI yet'}>
+          <CiSnippets setup={setup} />
         </Part>
-        <Part title="Jira project and issue type">
-          <div className="sc-field">
-            <label className="sc-label" htmlFor={keyId}>Project key</label>
-            <input id={keyId} className="sc-input" value={projectKey} disabled={!setup.isAdmin} placeholder="SHOP"
-              onChange={(e) => setProjectKey(e.currentTarget.value)} />
-          </div>
-          <div className="sc-field">
-            <label className="sc-label" htmlFor={typeId}>Issue type</label>
-            <input id={typeId} className="sc-input" value={issueType} disabled={!setup.isAdmin} placeholder="Bug"
-              onChange={(e) => setIssueType(e.currentTarget.value)} />
-          </div>
-          <div className="sc-row">
-            <Button isDisabled={!setup.isAdmin || saving || projectKey.trim() === '' || issueType.trim() === ''}
-              onClick={() => { void save({ aiMode }); }}>Save</Button>
-          </div>
-          {note ? <p className={note.ok ? 'sc-note' : 'sc-note warn'} role="status">{note.text}</p> : null}
+      ) : null}
+      {overview.connection.connected ? (
+        <Part title="Search in Rovo" summary="On" open={open.rovo} onToggle={toggle('rovo')}>
+          <ConnectCard connection={overview.connection} embedded />
         </Part>
-        <Part title="Sample data">
-          <SampleData hasSampleData={overview.hasSampleData} isAdmin={setup.isAdmin} onChanged={onChanged} onGoToCi={goToCi} />
-        </Part>
-      </div>
+      ) : null}
+      <Part title="AI titles and merging" summary={aiSummary} open={open.ai} onToggle={toggle('ai')}>
+        <div className="sc-row" role="group" aria-label="AI titles and merging">
+          <Button appearance={aiMode === 'ai' ? 'primary' : 'default'} isSelected={aiMode === 'ai'} isDisabled={!setup.isAdmin || saving}
+            onClick={() => { void save({ aiMode: 'ai' }, 'ai'); }}>On</Button>
+          <Button appearance={aiMode === 'rules' ? 'primary' : 'default'} isSelected={aiMode === 'rules'} isDisabled={!setup.isAdmin || saving}
+            onClick={() => { void save({ aiMode: 'rules' }, 'ai'); }}>Rules only</Button>
+        </div>
+        {aiCapped ? <p className="sc-sub">Today&apos;s AI limit is used up. The limit resets every day.</p> : <LimitsLine />}
+        {setup.isAdmin ? null : <p className="sc-sub">Only a Jira admin can change this.</p>}
+        {noteFor('ai')}
+      </Part>
+      <Part title="Jira project and issue type" summary={jiraSummary} open={open.jira} onToggle={toggle('jira')}>
+        <div className="sc-field">
+          <label className="sc-label" htmlFor={keyId}>Project key</label>
+          <input id={keyId} className="sc-input" value={projectKey} disabled={!setup.isAdmin} placeholder="SHOP"
+            onChange={(e) => setProjectKey(e.currentTarget.value)} />
+        </div>
+        <div className="sc-field">
+          <label className="sc-label" htmlFor={typeId}>Issue type</label>
+          <input id={typeId} className="sc-input" value={issueType} disabled={!setup.isAdmin} placeholder="Bug"
+            onChange={(e) => setIssueType(e.currentTarget.value)} />
+        </div>
+        <div className="sc-row">
+          <Button isDisabled={!setup.isAdmin || saving || projectKey.trim() === '' || issueType.trim() === ''}
+            onClick={() => { void save({ aiMode }, 'jira'); }}>Save</Button>
+        </div>
+        {noteFor('jira')}
+      </Part>
+      <Part title="Sample data" summary={overview.hasSampleData ? 'Loaded' : 'Not loaded'} open={open.sample} onToggle={toggle('sample')}>
+        <SampleData hasSampleData={overview.hasSampleData} isAdmin={setup.isAdmin} onChanged={onChanged}
+          locked={sampleLocked} onRunningChange={onSampleRunning} />
+      </Part>
     </section>
   );
 }
