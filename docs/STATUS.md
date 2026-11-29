@@ -1,10 +1,10 @@
-# Status (2026-11-28, after the kit v0.1.0 move)
+# Status (2026-11-28, after the kit v0.1.0 move and the app page polish)
 
 ## Gate
 `npm run gate:local` (with `/opt/homebrew/bin/node`) exits 0:
 - **typecheck:** 0 errors (`tsconfig.json` and `tsconfig.ui.json`).
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
-- **test:** vitest 691 passed and 1 skipped (692 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
+- **test:** vitest 703 passed and 1 skipped (704 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
 - **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.0`, commit 3d4614f).
 - **forge lint:** pending unlock.
@@ -54,6 +54,7 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 | Work item key (`fc7b38d`) | UTF-8, SHA-256, CVE-2024 and other standard names are never read as Jira keys | 689 + 1 skipped |
 | Comment rule (`8f90005`) | `pendingComment` in `engine/issueRules` is the one 30-minute rule for the issue rules and the flush job | 691 + 1 skipped |
 | Screens (`cee45a4`) | `static/app/scripts/screens.mjs`: 15 mock states, light and dark, 2x, into `docs/screens/`, with a 4.5:1 contrast check (30 of 30 pass) | 691 + 1 skipped |
+| App page polish (`36099fc`, `dafc170`, `1fa3a66`, `c100e5b`, `eb86d8e`) | the ten review items (see "App page polish" below); 17 mock states, light and dark, retaken (34 of 34 pass 4.5:1) | 703 + 1 skipped |
 
 ## Security review (2026-11-28)
 - **Every mutation in the app resolver is admin-only:** `revealSecret`, `rotateSecret`, `saveSettings`, `sendTestPost`, `startSeed`, `removeSample`, `sendOneMore` and `rescore`. A non-admin gets the themed "Only a Jira admin can do this." The page disables those buttons with a tooltip.
@@ -70,7 +71,38 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 ## Next
 1. Once the owner unlocks: run SC1, SC2 and SC3, then WP-F3 and WP-F5.
 2. WP-D3 (Week B, an isolated agent, after the Dec 6 freeze), WP-F7 (hero polish), WP-F9 (optional), WP-J1.
-3. App page polish (not bugs, seen in `docs/screens/`): the YAML snippet is cut at the rail edge (it scrolls sideways, with no visible scroll bar on macOS); while a sample week loads, the rail's Load buttons stay enabled; the empty page leaves the left column blank under a small empty state; the paste box rounds 70 bytes up to "1 KB"; a new-cause result says "New cause" twice; the skeleton's list rows do not match the cause cards. `static/app/shots/` is the old WP-F6 set and is superseded.
+3. App page, what still looks weak (see "App page polish" below). `static/app/shots/` is the old WP-F6 set and is superseded.
+
+## App page polish (2026-11-28)
+The ten review items are done. Verified on the production build with `static/app/scripts/screens.mjs` (exit 0; 34 of 34 images pass 4.5:1, no cut-off text, no sideways scroll, no page errors) and every image was looked at in light and dark.
+
+**Layout decisions (design 1.2 still describes the old order; the lead decides whether to update it):**
+- **The funnel leads.** The count strip is the first card in the main column and notices (AI limit, outage banner) sit under it. Design 1.2 lists the banner first. Reason: the funnel stays where the placeholder drew it whatever else shows.
+- **Setup is closed rows under the Proof card,** each with a one-line status ("On", "SHOP · Bug", "Loaded"). Design 1.2 says no tabs, so the chores fold instead of moving to a tab. The rail is 380px (was 360px).
+- **On a site with no builds,** the main column teaches: the empty state, "What you will see here" in three steps, then the CI step as a full-width card. Setup leaves the CI row out until builds arrive, then takes it back.
+
+**Per item:**
+1. CI snippet: full width on an empty site (no wrap); in the rail it wraps after a dot, never mid-word, and Copy still copies the original text.
+2. One lock covers the empty state's and Setup's sample buttons while a week loads or is removed.
+3. The empty page's main column is the teaching content above.
+4. The paste box says "Up to 64 KB" when empty and "Less than 1 KB of 64 KB" under one kilobyte.
+5. A new-cause result has one "New cause" heading; the AI line reads "Suggested title".
+6. The placeholder is drawn in the page's own classes (funnel, list heading, four cause cards, Proof, Setup rows). The log box is live while the rest loads.
+7. See the layout decisions.
+8. The title row is the kit's `AppShell` with the page's own smaller padding (`SHELL_PADDING` in `theme.ts`).
+9. Re-checked on kit `v0.1.0`: "AI used today: 8% of today's limit. Resets at 12:00 AM."
+10. The hold-out line carries a clock note: "It is scored once, after the rules are frozen." After the freeze: "Load the hold-out week under Setup to score it on this site."
+
+**No jump between loading and loaded.** The loaded page stores its shape in `localStorage` (`why-red.layout`: window width, the funnel's top row, the notice height, a pinned Connect card's height) and the next placeholder draws it (`static/app/src/layoutMemory.ts`). Measured at 1280px on a return visit: the header, funnel, list top, cards 1 to 4, log box and Proof do not move; the Setup card changes height only where its row count differs.
+
+**Still weak:**
+- A first visit cannot know about a banner or a Connect card, so the list moves down once by that height. A first visit to an empty site shows the funnel placeholder, then the empty state.
+- On a phone the placeholder cards are shorter than the real ones (their text wraps), so the page grows under the first card.
+- In the 380px rail the CI snippet still wraps four long lines.
+- The kit's `SampleLimitReached` is a bordered card with large padding, next to the page's tinted outage banner; the two notices do not match.
+- A short code chip can break at its hyphen on a phone ("shop-" / "api").
+
+**Kit needs (not edited here):** a compact header option on `AppShell`; a stacked-card layout for `LoadingState` (the page draws its own placeholder until then); a compact tinted variant of `SampleLimitReached`.
 
 ## Kit v0.1.0 (2026-11-28)
 Synced with `scripts/sync-kit.mjs` to tag `v0.1.0` (commit 3d4614f); `src/kit/` was not edited. Gate above is after the move.
