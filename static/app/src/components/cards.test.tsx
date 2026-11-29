@@ -1,0 +1,192 @@
+// @vitest-environment happy-dom
+import '../test-support';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { FLAKY_TOOLTIP, KIND_COPY } from '../../../../src/kindCopy';
+import type { CauseCard as CauseCardData, Overview } from '../../../../src/resolverContracts';
+import { mockInvoke, resetMock, setMockLatency } from '../mock/overview';
+import { CauseCard, countsLine } from './CauseCard';
+import { CauseList } from './CauseList';
+import { CollapseSlot } from './CollapseSlot';
+import { ConnectCard } from './ConnectCard';
+import { CountStrip } from './CountStrip';
+import { DISCLOSURE, ProofStrip, proofLines } from './ProofStrip';
+import { OutageBanner } from './OutageBanner';
+
+let overview: Overview;
+beforeAll(async () => {
+  setMockLatency(0);
+  resetMock();
+  overview = (await mockInvoke('getOverview', {})) as Overview;
+});
+afterEach(cleanup);
+
+const card = (id: string): CauseCardData => {
+  const c = overview.causes.find((x) => x.id === id);
+  if (!c) throw new Error(`no mock cause ${id}`);
+  return c;
+};
+
+describe('mock Week A overview (the data the page is built against)', () => {
+  it('matches the sample week: 6 causes, 214 red builds, 5 issues, 1 banner, 41 per test', () => {
+    expect(overview.counts).toEqual({ redBuilds: 214, causes: 6, issues: 5, banners: 1, perTest: 41 });
+    expect(overview.causes).toHaveLength(6);
+    expect(overview.causes.reduce((n, c) => n + c.runTileIds.length, 0)).toBe(214);
+    expect(overview.banner?.simulated).toBe(true);
+    expect(card('cause-tsc').jira).toMatchObject({ key: 'SHOP-201' });
+  });
+
+  it('is ranked by failures times repos, biggest first, and fills kind copy from KIND_COPY', () => {
+    const scores = overview.causes.map((c) => c.failureCount * c.repoCount);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    expect(card('cause-tsc').kindLabel).toBe(KIND_COPY.environment_change.label);
+    expect(overview.evals.weekB).toBeNull();
+  });
+});
+
+describe('CountStrip', () => {
+  it('reads as one sentence with the per-test baseline', () => {
+    render(<CountStrip counts={overview.counts} />);
+    const text = screen.getByTestId('count-strip').textContent ?? '';
+    expect(text).toContain('This week:');
+    expect(text).toContain('214 red builds');
+    expect(text).toContain('6 causes');
+    expect(text).toContain('5 Jira issues,1 banner');
+    expect(text).toContain('A tool that files one issue per test');
+    expect(text).toContain('would file 41.');
+    expect(screen.getByRole('button', { name: 'What counts as a test?' })).toBeTruthy();
+  });
+
+  it('uses singular words for one', () => {
+    render(<CountStrip counts={{ redBuilds: 1, causes: 1, issues: 1, banners: 1, perTest: 1 }} />);
+    const text = screen.getByTestId('count-strip').textContent ?? '';
+    expect(text).toContain('1 red build');
+    expect(text).not.toContain('1 red builds');
+    expect(text).toContain('1 cause');
+    expect(text).toContain('1 Jira issue,');
+  });
+});
+
+describe('OutageBanner', () => {
+  it('adds "Simulated for the demo." only when simulated', () => {
+    const banner = overview.banner;
+    if (!banner) throw new Error('mock has a banner');
+    render(<OutageBanner banner={banner} />);
+    expect(screen.getByTestId('outage-banner').textContent).toContain('Simulated for the demo.');
+    cleanup();
+    render(<OutageBanner banner={{ ...banner, simulated: false }} />);
+    expect(screen.getByTestId('outage-banner').textContent).not.toContain('Simulated');
+  });
+});
+
+describe('CauseCard', () => {
+  it('shows the counts line, the Jira key, the search state and the evidence', () => {
+    render(<ul><CauseCard card={card('cause-tsc')} connected /></ul>);
+    const li = screen.getByText('Build machine changed').closest('li');
+    if (!li) throw new Error('card');
+    expect(li.textContent).toContain('56 failures · 5 repos · 3 days');
+    expect(within(li).getByRole('link', { name: 'SHOP-201' })).toBeTruthy();
+    expect(li.textContent).toContain('Searchable in Rovo · version 4');
+    expect(li.textContent).toContain('after the runner image changed from ubuntu-24.04 to ubuntu-26.04');
+  });
+
+  it('says Banner only, Card only and Waiting for Connect for those states', () => {
+    const base = card('cause-tsc');
+    const { rerender } = render(<ul><CauseCard card={{ ...base, jira: { banner: true } }} connected={false} /></ul>);
+    expect(screen.getByText('Banner only')).toBeTruthy();
+    rerender(<ul><CauseCard card={{ ...base, jira: { cardOnly: true }, search: 'waiting', searchVersion: 0 }} connected={false} /></ul>);
+    expect(screen.getByText('Card only: not sorted yet')).toBeTruthy();
+    expect(screen.getByText('Waiting for Connect')).toBeTruthy();
+    rerender(<ul><CauseCard card={{ ...base, search: 'waiting', searchVersion: 0 }} connected /></ul>);
+    expect(screen.getByText('Syncing to Rovo')).toBeTruthy();
+  });
+
+  it('lists how the signatures joined, only after the toggle opens', () => {
+    render(<ul><CauseCard card={card('cause-tsc')} connected /></ul>);
+    expect(screen.queryByText(/joined by:/)).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'How these were grouped' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const lines = screen.getAllByText(/joined by:/).map((n) => n.textContent ?? '');
+    expect(lines[0]).toContain('joined by: same error');
+    expect(lines[1]).toContain('joined by: fail together');
+    expect(lines[2]).toContain('joined by: AI');
+    expect(lines[2]).toContain('The same missing tool, reported by a different wrapper.');
+  });
+
+  it('countsLine handles singular numbers', () => {
+    expect(countsLine({ failureCount: 1, repoCount: 1, dayCount: 1 })).toBe('1 failure · 1 repo · 1 day');
+  });
+});
+
+describe('CauseList and CollapseSlot', () => {
+  it('spells out each kind meaning once, at first contact, and never prints "flaky"', () => {
+    render(<CollapseSlot overview={overview} />);
+    expect(screen.getAllByText(KIND_COPY.recurring_flaky.meaning)).toHaveLength(1);
+    expect(screen.getAllByText(KIND_COPY.outside_outage.meaning)).toHaveLength(1);
+    expect(screen.getAllByText('Fails at random')).toHaveLength(2);
+    expect(document.body.textContent?.toLowerCase()).not.toContain('flaky');
+    expect(FLAKY_TOOLTIP).toBe('Fails at random (flaky)');
+  });
+
+  it('renders every cause in the resolver order', () => {
+    render(<CauseList causes={overview.causes} connected />);
+    const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(titles).toHaveLength(6);
+    expect(titles[0]).toContain('tsc: command not found');
+  });
+});
+
+describe('ConnectCard', () => {
+  it('explains how an admin connects, using the brand name, before a connection', () => {
+    render(<ConnectCard connection={{ connected: false, synced: 0, total: 6 }} />);
+    const text = screen.getByTestId('connect-card').textContent ?? '';
+    expect(text).toContain('Connect to turn on search');
+    expect(text).toContain('Connected apps → Same Cause → Connections → Connect. Give it any nickname.');
+    expect(text).toContain('Cause summaries become searchable by everyone on this site.');
+  });
+
+  it('shows the synced count once connected', () => {
+    render(<ConnectCard connection={overview.connection} />);
+    expect(screen.getByTestId('connect-card').textContent).toContain('6 of 6 cause summaries are searchable');
+  });
+});
+
+describe('ProofStrip', () => {
+  it('prints the four lines from design 8, character for character', () => {
+    expect(proofLines(overview.evals, overview.ai)).toEqual([
+      'Tuning week (A): precision 0.97, recall 0.93, 6 of 6 causes.',
+      'Hold-out week (B), never tuned on: not scored yet.',
+      "Wrong 'Not your change': 0.",
+      'AI: 21 calls, $0.003.',
+    ]);
+  });
+
+  it('fills the hold-out line from a scored Week B', () => {
+    const weekA = overview.evals.weekA;
+    if (!weekA) throw new Error('mock has week A');
+    const lines = proofLines({ weekA, weekB: { ...weekA, precision: 0.9, recall: 0.8, causesFound: 4, causesTotal: 5, wrongNotYours: 1 } }, overview.ai);
+    expect(lines[1]).toBe('Hold-out week (B), never tuned on: precision 0.90, recall 0.80, 4 of 5 causes.');
+    expect(lines[2]).toBe("Wrong 'Not your change': 1.");
+  });
+
+  it('always shows the disclosure line, and opens the per-cause table and rules version on demand', () => {
+    render(<ProofStrip evals={overview.evals} ai={overview.ai} />);
+    expect(screen.getByText(DISCLOSURE)).toBeTruthy();
+    expect(screen.queryByText('Real cause')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How we measured' }));
+    expect(screen.getByText('Real cause')).toBeTruthy();
+    expect(screen.getByText('4f9c2a7e81d3')).toBeTruthy();
+    expect(screen.getByText(DISCLOSURE)).toBeTruthy();
+  });
+
+  it('says not scored yet instead of showing zeros when nothing was scored', () => {
+    expect(proofLines({ weekA: null, weekB: null }, { mode: 'rules', calls: 0, costUsd: 0 })).toEqual([
+      'Tuning week (A): not scored yet.',
+      'Hold-out week (B), never tuned on: not scored yet.',
+      "Wrong 'Not your change': not scored yet.",
+      'AI: 0 calls, $0.000.',
+    ]);
+  });
+});
