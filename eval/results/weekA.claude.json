@@ -1,0 +1,82 @@
+{
+  "week": "A",
+  "metrics": {
+    "precision": 1,
+    "recall": 1,
+    "causesFound": 6,
+    "causesTotal": 6,
+    "groups": 6,
+    "redBuilds": 135,
+    "issues": 5,
+    "banners": 1,
+    "perTest": 39,
+    "wrongNotYours": 0,
+    "notYoursCoverage": 0.868421052631579,
+    "aiCalls": 18,
+    "aiCostUsd": 0.0007474000000000001
+  },
+  "expected": {
+    "causes": 6,
+    "issues": 5,
+    "banners": 1
+  },
+  "baselines": {
+    "exactSignature": {
+      "precision": 1,
+      "recall": 0.5385552654482159,
+      "causesFound": 4,
+      "causesTotal": 6,
+      "groups": 9
+    },
+    "perTest": {
+      "precision": 0.8508420208500401,
+      "recall": 0.061560777487670436,
+      "causesFound": 1,
+      "causesTotal": 6,
+      "groups": 39
+    }
+  },
+  "perCause": [
+    {
+      "trueCause": "billing-regression",
+      "predicted": "c-7999d8a16d34c268",
+      "failures": 20,
+      "purity": 1
+    },
+    {
+      "trueCause": "docker-429",
+      "predicted": "c-fac1f5ef8e2ca2f5",
+      "failures": 12,
+      "purity": 1
+    },
+    {
+      "trueCause": "fixture-race",
+      "predicted": "c-2d2306c70498564f",
+      "failures": 178,
+      "purity": 1
+    },
+    {
+      "trueCause": "npm-timeout",
+      "predicted": "c-100b8bb6da003a5e",
+      "failures": 28,
+      "purity": 1
+    },
+    {
+      "trueCause": "timing",
+      "predicted": "c-adbc700e7ad886ef",
+      "failures": 8,
+      "purity": 1
+    },
+    {
+      "trueCause": "tsc-missing",
+      "predicted": "c-14745cb767768015",
+      "failures": 41,
+      "purity": 1
+    }
+  ],
+  "wrongNotYoursRuns": [],
+  "ai": "claude",
+  "rulesHash": "72d4eacf2f53373b",
+  "frozen": false,
+  "ranAt": "2026-11-29T04:37:36.751Z"
+}

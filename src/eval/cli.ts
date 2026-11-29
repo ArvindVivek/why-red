@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { CauseAI, IngestPayload } from '../contracts';
+import { budgetedLlm } from './budget';
 import { rulesOnlyCauseAi } from '../ai/rulesOnlyCauseAi';
 import { BRAND } from '../brand';
 import { replay } from '../engine/replay';
@@ -17,6 +18,10 @@ import { score, type EvalScore, type GroupingScore, type Truth } from './score';
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 class CliError extends Error {}
+
+const USAGE = 'Usage: npm run eval -- --week A|B --ai rules|claude [--max-usd 0.45]';
+/** One Claude run of a week costs a few cents; this stops a runaway loop well under the $0.50 a run may spend. */
+const DEFAULT_MAX_USD = 0.45;
 
 /** Counts the answers that really came from AI; a rules answer costs nothing. */
 function countingAi(ai: CauseAI): { ai: CauseAI; calls: () => number } {
@@ -36,6 +41,22 @@ function countingAi(ai: CauseAI): { ai: CauseAI; calls: () => number } {
     },
     calls: () => calls,
   };
+}
+
+/**
+ * Claude mode: the real kit getLlm() (run outside Forge through shims/register.mjs), wrapped so one run can never
+ * spend more than `maxUsd`. Past it every call answers cap_reached, which claudeCauseAi turns into the rules answer.
+ */
+async function claudeAi(maxUsd: number): Promise<{ ai: CauseAI; spentUsd: () => number; calls: () => number }> {
+  if (!process.env.ANTHROPIC_API_KEY) throw new CliError('Claude mode needs ANTHROPIC_API_KEY in the environment.');
+  // Loaded only here, so rules mode never touches the kit or the Forge stand-ins.
+  const [{ getLlm }, { setKitRuntime }, { claudeCauseAi }, { createCaps, memoryCounter }] = await Promise.all([
+    import('../kit/llm'), import('../kitAdapter'), import('../ai/claudeCauseAi'), import('../ai/caps'),
+  ]);
+  const budget = budgetedLlm(getLlm(), maxUsd);
+  setKitRuntime({ getLlm: () => budget.llm });
+  // The production caps (30 pair calls per hour), counted in memory instead of Forge SQL.
+  return { ai: claudeCauseAi({ caps: createCaps(memoryCounter()) }), spentUsd: budget.spentUsd, calls: budget.calls };
 }
 
 function readJson<T>(path: string, what: string): T {
@@ -83,34 +104,38 @@ function formatTable(s: EvalScore, hash: string): string {
 }
 
 async function main(argv: string[]): Promise<void> {
-  let values: { week?: string; ai?: string; root?: string };
+  let values: { week?: string; ai?: string; root?: string; 'max-usd'?: string };
   try {
     // --root points the tool at another copy of seed/ and eval/ (used to try it on made-up data).
     ({ values } = parseArgs({
-      args: argv, options: { week: { type: 'string' }, ai: { type: 'string' }, root: { type: 'string' } },
+      args: argv,
+      options: { week: { type: 'string' }, ai: { type: 'string' }, root: { type: 'string' }, 'max-usd': { type: 'string' } },
     }));
   } catch {
-    throw new CliError('Usage: npm run eval -- --week A|B --ai rules|claude');
+    throw new CliError(USAGE);
   }
   const week = (values.week ?? '').toUpperCase();
   const mode = values.ai ?? 'rules';
-  if (week !== 'A' && week !== 'B') throw new CliError('Usage: npm run eval -- --week A|B --ai rules|claude');
-  if (mode === 'claude') throw new CliError('Claude mode needs the kit (after Dec 1).');
-  if (mode !== 'rules') throw new CliError('Usage: npm run eval -- --week A|B --ai rules|claude');
+  if (week !== 'A' && week !== 'B') throw new CliError(USAGE);
+  if (mode !== 'rules' && mode !== 'claude') throw new CliError(USAGE);
+  const maxUsd = Number(values['max-usd'] ?? DEFAULT_MAX_USD);
+  if (!Number.isFinite(maxUsd) || maxUsd <= 0) throw new CliError(USAGE);
   const root = values.root ?? REPO_ROOT;
 
   const payloads = readJson<IngestPayload[]>(join(root, 'seed', `week${week}`, 'payloads.json'),
     `Week ${week} payloads`);
   const truth = readJson<Truth>(join(root, 'seed', `week${week}.truth.json`), `Week ${week} truth`);
 
-  const counter = countingAi(rulesOnlyCauseAi());
+  const claude = mode === 'claude' ? await claudeAi(maxUsd) : null;
+  const counter = countingAi(claude?.ai ?? rulesOnlyCauseAi());
   const store = memoryStore();
   const out = await replay(payloads, counter.ai, store, { source: week === 'A' ? 'weekA' : 'weekB' });
   const result = score({
     truth, runs: await store.runs({}), failures: await store.failures({}),
     causes: (await store.causes()).filter((c) => c.signatureHashes.length > 0),
-    actions: out.actions, verdicts: out.verdicts, aiCalls: counter.calls(), aiCostUsd: 0,
+    actions: out.actions, verdicts: out.verdicts, aiCalls: counter.calls(), aiCostUsd: claude?.spentUsd() ?? 0,
   });
+  if (claude) console.log(`Model calls ${claude.calls()} (budget $${maxUsd.toFixed(2)})\n`);
   const hash = rulesHash();
   const frozenPath = join(root, 'seed', 'FROZEN.json');
   const frozen = existsSync(frozenPath)
