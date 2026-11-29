@@ -12,8 +12,8 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - Shared kit: `/Users/arvind/Documents/Hackathons/Codegeist 2026/forge-agent-kit` (its contract is `docs/contract.md`).
 
 ## Status (keep this true)
-- **2026-11-28:** planning is done. There is no code yet.
-- **Next:** build-plan Wave 0 on Nov 29 (WP-00 scaffold and frozen contracts, then WP-D1, WP-E1, WP-C1 and WP-S in parallel).
+- **2026-11-28:** the offline core is built and committed locally: WP-00, E1–E6, C1, S (not run), F2, F4, F6, D1+D2. `gate:local` is green (vitest 579/580, 1 skipped). Week A rules-only eval: precision 1.000, recall 1.000, 6/6 causes, 5/5 issues, wrong "Not yours" 0. Details in `docs/STATUS.md`.
+- **Next:** WP-F1 after the Dec 1 kit sync (its brief must carry the four findings in `docs/STATUS.md`), then the spikes as soon as the owner unlocks.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
   - Same Cause is the portfolio's first cut at the Dec 11 checkpoint.
@@ -163,3 +163,8 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/scripts/sync-
 - **Plain free dev sites often lack Rovo.** Use `forge site provision` for test and video sites.
 - **Bitbucket Pipelines gives no PR-open time,** so `main_before_pr` cannot fire there. The other evidence types still can.
 - **Shallow clones** (`fetch-depth: 1`) leave `branchShas` empty. The GitHub snippet sets `fetch-depth: 0`.
+- **UI tests use happy-dom, not jsdom.** jsdom 31's undici binds `zlib.createZstdDecompress` at load time (`decompress.js:78`), which Node 23.6.1 lacks, and no jsdom from 27 on supports Node 23. `static/app/src/test-support.ts` pins `matchMedia` (reduced motion on, light mode) for every UI test.
+- **`@forge/bridge` throws at import outside Forge.** `static/app/src/api.ts` imports it dynamically only inside Forge; the mock backend runs when `globalThis.__bridge` is absent (`?state=empty|unconnected|error|cap`).
+- **A line no pattern matches falls back** to the last non-noise line before the exit code (`extract.ts` `fallbackLine`). When every line is npm chatter it falls through to npm's debug-log trailer, whose timestamp splits one cause into one per run. That is how npm timeouts split into 14 causes until `network-named` learned "network timeout at". Check the diagnostic table when a cause's failures spread.
+- **First Jira comment after a create:** the create action carries `throughEventAt` and the writer logs it with `logComment`, or the first comment repeats every failure the Bug description lists (`issueRules.ts` treats a null `lastCommentEventAt` as minus infinity).
+- **Scripts with top-level await** run under tsx only as `.mts`; a `.ts` file outside the repo is compiled as CommonJS.
