@@ -6,7 +6,7 @@ import { BRAND } from '../brand';
 import type { CauseAI, CauseKind, CauseSummary } from '../contracts';
 import { signatureOf } from '../engine/signature';
 import { kit } from '../kitAdapter';
-import { kvsCaps, type AiCaps } from './caps';
+import { sqlCaps, type AiCaps } from './caps';
 import { NAME_CAUSE_PROMPT, SAME_CAUSE_PROMPT, type PromptSpec } from './prompts';
 import { rulesOnlyCauseAi } from './rulesOnlyCauseAi';
 import { buildNameInput, buildPairInput, sanitizeReason, sanitizeTitle } from './sanitize';
@@ -134,7 +134,7 @@ export function claudeCauseAi(opts: ClaudeCauseAiOptions = {}): ClaudeCauseAi {
       if (hit) return { ...hit, source: 'ai' };
 
       try {
-        caps ??= kvsCaps();
+        caps ??= sqlCaps();
         if (!(await caps.allowPair(now()))) {
           logFallback(SAME_CAUSE_PROMPT.job, 'hourly pair cap');
           return rules.sameCause(a, b);

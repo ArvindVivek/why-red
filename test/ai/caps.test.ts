@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   PAIR_CALLS_PER_HOUR,
   PASTE_NAMES_PER_USER_PER_DAY,
   createCaps,
-  kvsCounter,
   memoryCounter,
+  sqlCaps,
 } from '../../src/ai/caps';
+import { sqlCounter } from '../../src/store/sqlStore';
+import { sqliteClient } from '../store/sqliteClient';
 
 describe('memoryCounter', () => {
   it('counts per key and window, starting again at 1 in a new window', async () => {
@@ -66,28 +68,20 @@ describe('allowPaste', () => {
   });
 });
 
-describe('kvsCounter', () => {
-  const store = new Map<string, number>();
-  const set = vi.fn(async (k: string, v: number) => void store.set(k, v));
-
-  beforeEach(() => {
-    store.clear();
-    set.mockClear();
-    vi.resetModules();
-    vi.doMock('@forge/kvs', () => ({ kvs: { get: async (k: string) => store.get(k), set } }));
-  });
-
-  it('stores one counter per key and window with a two-day expiry', async () => {
-    const { kvsCounter: fresh } = await import('../../src/ai/caps');
-    const c = fresh();
-    expect(await c.incr('sc:ai:pair', '2026-12-08T09')).toBe(1);
-    expect(await c.incr('sc:ai:pair', '2026-12-08T09')).toBe(2);
-    expect(await c.incr('sc:ai:pair', '2026-12-08T10')).toBe(1);
-    expect(store.get('sc:ai:pair:2026-12-08T09')).toBe(2);
-    expect(set).toHaveBeenLastCalledWith('sc:ai:pair:2026-12-08T10', 1, { ttl: { value: 2, unit: 'DAYS' } });
+describe('sqlCaps', () => {
+  it('counts in sc_counter, so racing pair calls never pass the hourly limit and no call is lost', async () => {
+    const sql = sqliteClient();
+    const caps = sqlCaps(sqlCounter({ sql }));
+    const calls = PAIR_CALLS_PER_HOUR + 5;
+    const allowed = await Promise.all(Array.from({ length: calls }, () => caps.allowPair('2026-12-08T09:00:00Z')));
+    expect(allowed.filter(Boolean).length).toBeLessThanOrEqual(PAIR_CALLS_PER_HOUR);
+    expect(await caps.allowPair('2026-12-08T09:59:00Z')).toBe(false);
+    expect(await caps.allowPair('2026-12-08T10:00:00Z')).toBe(true);
+    const rows = sql.db.prepare('SELECT k, n FROM sc_counter ORDER BY k').all();
+    expect(rows).toEqual([{ k: 'sc:ai:pair:2026-12-08T09', n: calls + 1 }, { k: 'sc:ai:pair:2026-12-08T10', n: 1 }]);
   });
 
   it('does not load Forge until the first count', () => {
-    expect(() => kvsCounter()).not.toThrow();
+    expect(() => sqlCaps()).not.toThrow();
   });
 });

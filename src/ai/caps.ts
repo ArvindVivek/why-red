@@ -1,5 +1,6 @@
 // App-level AI cost caps (design 5, "Cost caps"). The kit has its own token and dollar caps; these two protect the
 // site from a burst of pair calls and from one user spamming the paste box. Time is always passed in, never read here.
+import { sqlCounter } from '../store/sqlStore';
 
 /** Design 5: at most 30 sameCause calls per install per hour. A week of data needs about 15, so 30 leaves room to
  *  reload once, yet a loop or a replay storm cannot run up the bill. Beyond it, pairs stay separate. */
@@ -26,26 +27,6 @@ export function memoryCounter(): CapCounter {
       const k = `${key}|${windowKey}`;
       const n = (counts.get(k) ?? 0) + 1;
       counts.set(k, n);
-      return n;
-    },
-  };
-}
-
-/** Windows older than this are dead weight; two days covers the longest (daily) window with a safe margin. */
-const COUNTER_TTL = { value: 2, unit: 'DAYS' } as const;
-
-/**
- * KVS has no atomic increment, so this is read then write. Two calls in the same instant could both count once;
- * the cap is a cost guard, not a security check, and AI calls run one at a time inside a job step, so an
- * off-by-one under a rare race is acceptable. The import is lazy so tests and the engine never load Forge.
- */
-export function kvsCounter(): CapCounter {
-  return {
-    async incr(key, windowKey) {
-      const { kvs } = await import('@forge/kvs');
-      const k = `${key}:${windowKey}`;
-      const n = ((await kvs.get<number>(k)) ?? 0) + 1;
-      await kvs.set(k, n, { ttl: COUNTER_TTL });
       return n;
     },
   };
@@ -89,7 +70,10 @@ export function createCaps(
   };
 }
 
-/** The production caps: counters in Forge KVS, per install. */
-export function kvsCaps(): AiCaps {
-  return createCaps(kvsCounter());
+/**
+ * The production caps: atomic counters in Forge SQL (sqlCounter, STATUS finding 4), per install. KVS has no
+ * increment, so a read-then-write KVS counter let racing job steps both pass the last slot.
+ */
+export function sqlCaps(counter: CapCounter = sqlCounter()): AiCaps {
+  return createCaps(counter);
 }

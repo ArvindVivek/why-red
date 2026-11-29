@@ -10,7 +10,7 @@ export function aiFor(mode: 'ai' | 'rules', opts?: ClaudeCauseAiOptions): CauseA
 
 export { claudeCauseAi, memoryCache, nameCacheKey, pairCacheKey, promptHash } from './claudeCauseAi';
 export type { AiCache, ClaudeCauseAi, ClaudeCauseAiOptions } from './claudeCauseAi';
-export { createCaps, kvsCaps, kvsCounter, memoryCounter } from './caps';
+export { createCaps, memoryCounter, sqlCaps } from './caps';
 export type { AiCaps, CapCounter } from './caps';
 export { RULES_ONLY_REASON, RULES_TITLE_ERROR_MAX, rulesOnlyCauseAi, rulesTitle } from './rulesOnlyCauseAi';
 export {

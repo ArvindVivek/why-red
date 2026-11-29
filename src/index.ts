@@ -1,18 +1,28 @@
 // Forge handler exports (build-plan 4.1 handler map; lead-owned). Each handler moves to its owner's file as
 // that package lands; until then a stub answers with a plain "not ready" result and logs to the console.
-//   index.ingest              src/ingest/webtrigger.ts       (WP-F1, waiting on the kit)
+//   index.ingest              src/ingest/webtrigger.ts       (WP-F1)
 //   index.flushComments       src/jobs/flushComments.ts      (WP-F2)
-//   index.retention           src/jobs/retention.ts          (WP-F1, waiting on the kit)
+//   index.retention           src/jobs/retention.ts          (WP-F1)
 //   index.verdictResolver     src/resolvers/verdictResolver.ts (WP-F5, waiting on SC2)
 //   index.verdictDynamic      src/resolvers/verdictDynamic.ts  (WP-F5, waiting on SC2)
 //   index.appResolver         src/resolvers/appResolver.ts   (WP-F6)
 //   index.onConnectionChange  src/graph/connector.ts         (WP-F3, waiting on SC1)
 //   index.whyRed              src/rovo/whyRed.ts             (WP-F5)
-//   kit handlers              re-exported from src/kit after the Dec 1 sync (kit contract C10 names:
-//                             jobConsumer as kitJobConsumer, reaperTrigger as kitReaper, installTrigger as kitInstall)
+//   kit handlers              kit contract C10: jobConsumer as kitJobConsumer, reaperTrigger as kitReaper,
+//                             installTrigger as kitInstall
+// './kitRuntime' must stay the first import: appResolver calls kit() when its module loads.
+import './kitRuntime';
 import { BRAND } from './brand';
+import { sqlCounter } from './store/sqlStore';
+import { forgeSecretKvs, readSecret } from './ingest/secret';
+import { makeIngestHandler } from './ingest/webtrigger';
+import { makeFlushComments } from './jobs/flushComments';
+import { makeRetention } from './jobs/retention';
 import { registerAllJobs } from './jobs/registry';
+import { setAppDeps } from './resolvers/appResolver';
+import { appDeps, getStore } from './wiring';
 
+setAppDeps(appDeps());
 registerAllJobs();
 
 function notReady(name: string) {
@@ -23,14 +33,17 @@ function notReady(name: string) {
   };
 }
 
-export const ingest = notReady('ingest');
-export const flushComments = notReady('flushComments');
-export const retention = notReady('retention');
+export const ingest = makeIngestHandler({
+  getStore, getSecret: async () => readSecret(forgeSecretKvs()), counter: sqlCounter(),
+});
+export const flushComments = makeFlushComments(getStore);
+export const retention = makeRetention(getStore);
 export const verdictResolver = notReady('verdictResolver');
 export const verdictDynamic = notReady('verdictDynamic');
-export const appResolver = notReady('appResolver');
+export { appResolver } from './resolvers/appResolver';
 export const onConnectionChange = async (): Promise<{ success: boolean }> => {
   console.error(`[${BRAND.slug}] handler onConnectionChange is not built yet`);
   return { success: false };
 };
 export const whyRed = notReady('whyRed');
+export { jobConsumer as kitJobConsumer, reaperTrigger as kitReaper, installTrigger as kitInstall } from './kit';

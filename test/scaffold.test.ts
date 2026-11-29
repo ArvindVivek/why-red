@@ -1,4 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The real kit loads @forge/llm, which throws outside Forge ("Forge runtime not found"), so the handler map is
+// checked against a stand-in kit with the three C10 handlers, and a runtime that records job types.
+const defined = vi.hoisted(() => [] as string[]);
+vi.mock('../src/kitRuntime', async () => {
+  const { setKitRuntime } = await import('../src/kitAdapter');
+  setKitRuntime({ defineJob: (type: string) => { defined.push(type); }, registerKitResolvers: () => undefined });
+  return {};
+});
+vi.mock('../src/kit', () => ({
+  jobConsumer: async () => undefined, reaperTrigger: async () => undefined, installTrigger: async () => undefined,
+}));
 import { BRAND } from '../src/brand';
 import { kit, setKitRuntime } from '../src/kitAdapter';
 import { SAME_CAUSE_PROMPT, NAME_CAUSE_PROMPT } from '../src/ai/prompts';
@@ -41,12 +53,15 @@ describe('prompts', () => {
 describe('handler map', () => {
   it('exports every handler the manifest names', () => {
     for (const name of ['ingest', 'flushComments', 'retention', 'verdictResolver', 'verdictDynamic',
-      'appResolver', 'onConnectionChange', 'whyRed']) {
+      'appResolver', 'onConnectionChange', 'whyRed', 'kitJobConsumer', 'kitReaper', 'kitInstall']) {
       expect(typeof (handlers as Record<string, unknown>)[name]).toBe('function');
     }
   });
+  it('registers the built job types at load', () => {
+    expect(defined).toEqual(['sc.processRun']);
+  });
   it('answers a stub call with a plain message, not a raw error', async () => {
-    const res = await handlers.ingest();
+    const res = await handlers.whyRed();
     expect(res.statusCode).toBe(503);
     expect(JSON.parse(res.body).message).toMatch(/still being set up/);
   });
