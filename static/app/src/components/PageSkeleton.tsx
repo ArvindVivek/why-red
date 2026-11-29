@@ -17,7 +17,8 @@ import { SIMULATED_NOTE } from './OutageBanner';
 // A bar given words is as wide as those words and wraps where they wrap: that is for copy we know before the data,
 // and for stand-in words as long as the real ones, so a line that takes two rows on a phone is two rows tall here.
 // A bar with no words holds one no-break space: a plain space would collapse and leave the bar no line to stand on.
-const NBSP = ' ';
+// It is built from its code, because the character itself looks like a plain space in an editor and is easily lost.
+const NBSP = String.fromCharCode(0xa0);
 function Bar({ cls = '', width, style, children }: { cls?: string; width?: number | string; style?: CSSProperties; children?: string }) {
   return (
     <span className={`sc-skel ${children ? 'sc-skel-lines ' : ''}${cls}`} style={{ width: width ?? 'fit-content', ...style }} aria-hidden="true">
