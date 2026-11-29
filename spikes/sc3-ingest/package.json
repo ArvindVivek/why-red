@@ -1,0 +1,23 @@
+{
+  "name": "same-cause-sc3-ingest",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Spike SC3: web trigger to queue to Forge SQL under 200 posts per minute with 64 KB log tails.",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "load": "node load/load.mjs load",
+    "seed-speed": "node load/load.mjs seed",
+    "probe": "node load/load.mjs probe",
+    "lint:forge": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "8.5.1",
+    "@forge/events": "3.0.11",
+    "@forge/sql": "4.0.11"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "6.0.3"
+  }
+}

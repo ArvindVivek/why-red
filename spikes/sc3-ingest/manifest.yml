@@ -1,0 +1,33 @@
+# Spike SC3: can the ingest path (web trigger -> queue -> consumer -> Forge SQL) take 200 posts a minute with
+# 64 KB log tails, p95 post-to-row 60 s or less, and seed 214 runs in 8 minutes or less? README.md has the steps.
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register`
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+modules:
+  webtrigger:
+    - key: sc3-ingest
+      function: ingest-fn
+      response:
+        type: dynamic
+  consumer:
+    # VERIFY in SC3: the consumer shape. This is the function form (handler gets the AsyncEvent). The older form
+    # is `resolver: { function: consumer-fn, method: process }` with a Resolver; switch both if lint rejects this.
+    - key: sc3-consumer
+      queue: sc3-runs
+      function: consumer-fn
+  sql:
+    - key: main
+      engine: mysql
+  function:
+    - key: ingest-fn
+      handler: index.ingest
+    - key: consumer-fn
+      handler: index.consume
+      # The consumer does one SQL insert; 25 s is far above that but well under the queue's own limit.
+      timeoutSeconds: 25
+permissions:
+  scopes:
+    - storage:app

@@ -1,0 +1,64 @@
+# Spike SC1 (kill gate G1). One atlassian:document through graph:connector, then Rovo Search.
+# README.md has the run steps. Keys marked VERIFY are what this spike settles for the real manifest.
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register`
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+modules:
+  graph:connector:
+    - key: sc1-connector
+      name: Same Cause SC1
+      icons:
+        # Variant 1 (default): https URLs, as in Atlassian's reference connector.
+        light: https://cdn.jsdelivr.net/npm/@tabler/icons@3.53.0/icons/outline/bug.svg
+        dark: https://cdn.jsdelivr.net/npm/@tabler/icons@3.53.0/icons/outline/bug.svg
+        # VERIFY in SC1: variant 2, resource: icons. README step 9 swaps these in (and uncomments the
+        # `icons` resource below), then runs forge lint and forge deploy.
+        # light: resource:icons;light.svg
+        # dark: resource:icons;dark.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: connection-fn
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: true
+  jira:globalPage:
+    - key: sc1-page
+      title: SC1 graph spike
+      resource: page-ui
+      render: native
+      resolver:
+        function: page-resolver
+  webtrigger:
+    - key: sc1-trigger
+      function: trigger-fn
+      response:
+        type: dynamic
+  function:
+    - key: connection-fn
+      handler: index.onConnectionChange
+    - key: page-resolver
+      handler: index.pageResolver
+    - key: trigger-fn
+      handler: index.trigger
+resources:
+  - key: page-ui
+    path: src/frontend/index.tsx
+  # - key: icons
+  #   path: resources/icons
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
+    # VERIFY in SC1 (design 6.7, NOT CHECKED): graph read scopes. README step 11 uncomments them, deploys,
+    # and runs `forge install --upgrade`, because a scope change needs a reinstall.
+    # - read:graph:issue:jira
+    # - read:graph:pull-request:external

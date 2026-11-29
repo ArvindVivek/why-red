@@ -1,0 +1,25 @@
+{
+  "name": "same-cause-sc1-graph",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Spike SC1 (kill gate G1): one atlassian:document through graph:connector, found in Rovo Search.",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint:forge": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "8.5.1",
+    "@forge/bridge": "7.4.0",
+    "@forge/kvs": "2.1.3",
+    "@forge/react": "12.6.0",
+    "@forge/resolver": "2.0.2",
+    "@forge/teamwork-graph": "5.4.1",
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/react": "18.3.32",
+    "typescript": "6.0.3"
+  }
+}

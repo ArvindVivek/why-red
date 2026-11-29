@@ -1,0 +1,48 @@
+# Spike SC2: when does the issueContext dynamicProperties lozenge show (option A), and does a read-only Forge
+# custom field show in Details without a click (option B)? README.md has the run steps.
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register`
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+modules:
+  jira:issueContext:
+    # VERIFIED keys (design 3.1): key, title, label, resource, render, resolver, status, dynamicProperties.
+    - key: sc2-context
+      title: SC2 Build check
+      label: Build check
+      resource: panel-ui
+      render: native
+      resolver:
+        function: panel-resolver
+      dynamicProperties:
+        function: dynamic-fn
+  jira:customField:
+    # Fallback B. VERIFY in SC2: a string field with readOnly and no view or edit renders its plain value.
+    - key: sc2-build-check
+      name: SC2 Build check
+      description: Read-only value set by the SC2 spike (design 1.1 option B).
+      type: string
+      readOnly: true
+  webtrigger:
+    - key: sc2-flip
+      function: flip-fn
+      response:
+        type: dynamic
+  function:
+    - key: panel-resolver
+      handler: index.panelResolver
+    - key: dynamic-fn
+      handler: index.dynamicProperties
+    - key: flip-fn
+      handler: index.flip
+resources:
+  - key: panel-ui
+    path: src/frontend/index.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    # VERIFY in SC2: write:jira-work covers PUT /rest/api/3/app/field/{field}/value for the app's own field.
+    - write:jira-work
+    - storage:app

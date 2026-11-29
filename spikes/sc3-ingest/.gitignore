@@ -1,0 +1,5 @@
+# The web trigger URL and secret for load/load.mjs. Never commit them.
+load/.env.local
+# Per-run timing files written by load/load.mjs.
+load/out/
+node_modules/
