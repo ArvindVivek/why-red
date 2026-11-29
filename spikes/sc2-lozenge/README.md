@@ -41,16 +41,16 @@ The states: `not-yours` (green "Not your change"), `possibly` (yellow "Possibly 
 
 ### 1. Install and type-check (local, no unlock needed)
 ```
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc2-lozenge" install --no-audit --no-fund
-npx --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc2-lozenge" tsc --noEmit -p "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc2-lozenge/tsconfig.json"
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc2-lozenge" install --no-audit --no-fund
+npx --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc2-lozenge" tsc --noEmit -p "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc2-lozenge/tsconfig.json"
 ```
 Expect no output from `tsc` (0 errors).
 
 ### 2. Register, lint, deploy, install (owner unlock)
 ```
-cd "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc2-lozenge"
+cd "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc2-lozenge"
 forge settings set usage-analytics false     # once per Mac, if not done in SC1
-forge register --name "Same Cause SC2"
+forge register --name "Why Red SC2"
 forge lint
 forge deploy -e development
 forge install --site <site>.atlassian.net --product jira -e development

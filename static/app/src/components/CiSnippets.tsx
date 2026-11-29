@@ -13,26 +13,26 @@ const EyeIcon = unwrapDefault(EyeIconModule);
 const EyeOffIcon = unwrapDefault(EyeOffIconModule);
 
 // The report step only, from ci/github-actions.yml and ci/bitbucket-pipelines.yml. The full files, with the build
-// step and the comments, ship in the repo's ci folder next to same-cause-post.sh.
+// step and the comments, ship in the repo's ci folder next to why-red-post.sh.
 const GITHUB = `- name: Report build result
   if: always()
   shell: bash
   env:
-    SAME_CAUSE_URL: \${{ secrets.SAME_CAUSE_URL }}
-    SAME_CAUSE_SECRET: \${{ secrets.SAME_CAUSE_SECRET }}
-    SAME_CAUSE_STATUS: \${{ job.status }}
-    SAME_CAUSE_LOG: build.log
-    SAME_CAUSE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
-    SAME_CAUSE_DEFAULT_BRANCH: \${{ github.event.repository.default_branch }}
-    SAME_CAUSE_PR_OPENED_AT: \${{ github.event.pull_request.created_at }}
-  run: bash ci/same-cause-post.sh`;
+    WHY_RED_URL: \${{ secrets.WHY_RED_URL }}
+    WHY_RED_SECRET: \${{ secrets.WHY_RED_SECRET }}
+    WHY_RED_STATUS: \${{ job.status }}
+    WHY_RED_LOG: build.log
+    WHY_RED_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+    WHY_RED_DEFAULT_BRANCH: \${{ github.event.repository.default_branch }}
+    WHY_RED_PR_OPENED_AT: \${{ github.event.pull_request.created_at }}
+  run: bash ci/why-red-post.sh`;
 
 const BITBUCKET = `after-script:
-  - export SAME_CAUSE_LOG=build.log
-  - export SAME_CAUSE_RUNNER_IMAGE=node:22
-  - export SAME_CAUSE_DEFAULT_BRANCH=main
-  - export SAME_CAUSE_JOB=build
-  - bash ci/same-cause-post.sh`;
+  - export WHY_RED_LOG=build.log
+  - export WHY_RED_RUNNER_IMAGE=node:22
+  - export WHY_RED_DEFAULT_BRANCH=main
+  - export WHY_RED_JOB=build
+  - bash ci/why-red-post.sh`;
 
 const TABS = [
   { id: 'github', label: 'GitHub Actions', text: GITHUB },

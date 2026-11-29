@@ -1,5 +1,5 @@
 {
-  "name": "same-cause-sc3-ingest",
+  "name": "why-red-sc3-ingest",
   "version": "0.0.1",
   "private": true,
   "description": "Spike SC3: web trigger to queue to Forge SQL under 200 posts per minute with 64 KB log tails.",

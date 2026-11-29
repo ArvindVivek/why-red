@@ -1,4 +1,4 @@
-# Same Cause: Devpost submission (pre-filled)
+# Why Red: Devpost submission (pre-filled)
 
 **How to use this file:**
 - Fill in only the `<...>` placeholders before submitting.
@@ -8,10 +8,10 @@
 **Rivals (research.md section c):** Déjà-vu CI, ShipProof and FlakeLens also group CI failures. This text never claims we are the only tool that groups failures, or the first to do so.
 
 ## Project name
-Same Cause
+Why Red
 
 ## Tagline (at most 200 characters)
-Your build is red. Same Cause tells you in Jira whether it is your change, with proof, and files one issue for the real cause instead of forty.
+Your build is red. Why Red says "Not your change" in Jira only with proof, files one issue per real cause instead of forty, and puts every cause in the Teamwork Graph.
 
 ## Category
 Software Teams
@@ -19,8 +19,8 @@ Software Teams
 ## Bonus prize claims
 | Bonus | Claim | Evidence the judges need |
 |---|---|---|
-| **Best Teamwork Graph Integration (primary)** | Same Cause is a Teamwork Graph **connector**. It writes one `atlassian:document` per CI failure cause, linked by `associations` to the Jira work items it affects and to its Bug. Atlassian's own Rovo Search and Rovo Chat find causes with no Same Cause agent in the loop. The full connection lifecycle is handled: `onConnectionChange` (CREATED, UPDATED and DELETED), backfill on Connect, an outbox with `updateSequenceNumber` versions, batches of up to 100, and a "Connect to turn on search" state until an admin connects. Each Document is versioned: when main is fixed, its status changes to "Fixed on main at commit …", and each cause card shows its search version. "Remove sample data" removes the sample Documents. [Keep ONE of these two sentences, per build-plan WP-F9: "It also reads the graph: for Bitbucket runs, the work item's linked pull request gives the PR-open time that the 'main before your PR' proof needs." OR "Same Cause writes to the Teamwork Graph; it does not read from it."] | `manifest.yml`: `graph:connector` `same-cause-causes` with `objectTypes: [atlassian:document]` and `datasource.onConnectionChange`. Source: `src/graph/connector.ts`, `documents.ts`, `sync.ts` [and `prOpened.ts` if the read shipped]. Video at 0:47 (short) and 3:45 (full). Judge guide step 5 (with the Connect screenshot). Screenshot `docs/shots/rovo-search-tsc.png`: Rovo Search "tsc" finds the cause Document, which opens SHOP-201 |
-| Best Rovo Agent (secondary; drop this row if the agent was cut) | The Same Cause agent with one action, `why-is-my-build-red`. It returns the stored, rule-based verdict and evidence, so the text is identical to the work item sidebar | `manifest.yml` `rovo:agent` `same-cause-agent` and action `why-is-my-build-red`; `src/rovo/whyRed.ts`; judge guide step 4 |
+| **Best Teamwork Graph Integration (primary)** | Why Red is a Teamwork Graph **connector**. It writes one `atlassian:document` per CI failure cause, linked by `associations` to the Jira work items it affects and to its Bug. Atlassian's own Rovo Search and Rovo Chat find causes with no Why Red agent in the loop. The full connection lifecycle is handled: `onConnectionChange` (CREATED, UPDATED and DELETED), backfill on Connect, an outbox with `updateSequenceNumber` versions, batches of up to 100, and a "Connect to turn on search" state until an admin connects. Each Document is versioned: when main is fixed, its status changes to "Fixed on main at commit …", and each cause card shows its search version. "Remove sample data" removes the sample Documents. [Keep ONE of these two sentences, per build-plan WP-F9: "It also reads the graph: for Bitbucket runs, the work item's linked pull request gives the PR-open time that the 'main before your PR' proof needs." OR "Why Red writes to the Teamwork Graph; it does not read from it."] | `manifest.yml`: `graph:connector` `why-red-causes` with `objectTypes: [atlassian:document]` and `datasource.onConnectionChange`. Source: `src/graph/connector.ts`, `documents.ts`, `sync.ts` [and `prOpened.ts` if the read shipped]. Video at 0:47 (short) and 3:45 (full). Judge guide step 5 (with the Connect screenshot). Screenshot `docs/shots/rovo-search-tsc.png`: Rovo Search "tsc" finds the cause Document, which opens SHOP-201 |
+| Best Rovo Agent (secondary; drop this row if the agent was cut) | The Why Red agent with one action, `why-is-my-build-red`. It returns the stored, rule-based verdict and evidence, so the text is identical to the work item sidebar | `manifest.yml` `rovo:agent` `why-red-agent` and action `why-is-my-build-red`; `src/rovo/whyRed.ts`; judge guide step 4 |
 
 ## Links
 | Field | Value |
@@ -106,7 +106,7 @@ At Atlassian, flaky tests caused up to 21% of Jira Frontend master build failure
 - Grouping by "fails together" catches shared-fixture causes that error text alone splits apart.
 - The Teamwork Graph makes an app's knowledge part of Atlassian's own search. That is a better home for it than another dashboard.
 
-## What's next for Same Cause
+## What's next for Why Red
 - A DevOps Builds tab integration.
 - Repo-level settings for the issue thresholds.
 - More CI sources (GitLab, Jenkins) through the same one-`curl` ingest.
@@ -127,10 +127,10 @@ forge, jira, teamwork-graph, rovo, forge-sql, forge-kvs, typescript, react, atla
 
 ## Testing instructions for judges
 1. **Install** from `<INSTALL_LINK>` on a Jira site with Rovo. Connecting search later needs an org admin.
-2. **Load the sample week.** Open **Apps → Same Cause** and click **Load sample week**. It takes about [N] minutes, with a progress bar.
+2. **Load the sample week.** Open **Apps → Why Red** and click **Load sample week**. It takes about [N] minutes, with a progress bar.
 3. **See a cleared build.** Open **SHOP-142**. The sidebar's **Build check** says "Not your change"; expand it to see the evidence run.
 4. **See an uncleared build.** Open **SHOP-150**, which says "Possibly yours" with the first failing commit.
-5. **Turn on search, once.** Go to Atlassian Administration → Apps → Site → Connected apps → Same Cause → Connections → **Connect** (any nickname). After indexing (up to 30 minutes), type **tsc** in Rovo Search.
+5. **Turn on search, once.** Go to Atlassian Administration → Apps → Site → Connected apps → Why Red → Connections → **Connect** (any nickname). After indexing (up to 30 minutes), type **tsc** in Rovo Search.
 6. **Send one more failure.** Back on the app page, click **Send one more failure**. SHOP-201 gets one comment, not a new issue.
 7. **Try your own log.** Paste any failed CI log into **Paste a failed log**.
 8. **See it work without AI.** Flip **AI titles and merging** to **Rules only**: everything still works.

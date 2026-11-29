@@ -79,7 +79,7 @@ describe('issueActionsFor: outside_outage', () => {
       summary: 'Checkout total is wrong',
     });
     expect((actions[1] as Extract<IssueAction, { type: 'create' }>).description.split('\n').at(-1))
-      .toBe('Filed by Same Cause because: an outside service failed on 3 separate days.');
+      .toBe('Filed by Why Red because: an outside service failed on 3 separate days.');
   });
 
   it('drops the banner once the last failure is more than 24 hours of event time old', () => {
@@ -147,7 +147,7 @@ describe('issueActionsFor: recurring_flaky', () => {
     expect(types(actions)).toEqual(['create']);
     const d = (actions[0] as Extract<IssueAction, { type: 'create' }>).description;
     expect(d).toContain('Commit c000000 both passed (run 501) and failed (run 500)');
-    expect(d.endsWith('Filed by Same Cause because: it failed at random on 2 separate days.')).toBe(true);
+    expect(d.endsWith('Filed by Why Red because: it failed at random on 2 separate days.')).toBe(true);
   });
 
   it('uses UTC calendar days, not 24-hour spans', () => {
@@ -179,7 +179,7 @@ describe('issueActionsFor: code_regression', () => {
       'Example runs:\n- run 301 (shop-api, main): https://ci.example/run/301\n'
         + '- run 302 (shop-api, main): https://ci.example/run/302',
       '```\nexpected 3 to be 4\n```',
-      'Filed by Same Cause because: main failed 2 times in a row starting at commit 9f3e1c2.',
+      'Filed by Why Red because: main failed 2 times in a row starting at commit 9f3e1c2.',
     ].join('\n\n'));
     expect(create.throughEventAt).toBe(at(20));
   });

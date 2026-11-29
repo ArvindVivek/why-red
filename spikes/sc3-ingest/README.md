@@ -45,17 +45,17 @@ back and reports:
 
 ### 1. Install, type-check, and syntax-check the script (local, no unlock needed)
 ```
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest" install --no-audit --no-fund
-npx --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest" tsc --noEmit -p "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest/tsconfig.json"
-node --check "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest/load/load.mjs"
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest" install --no-audit --no-fund
+npx --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest" tsc --noEmit -p "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest/tsconfig.json"
+node --check "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest/load/load.mjs"
 ```
 Expect no output from either (0 errors).
 
 ### 2. Register, set the secret, lint, deploy, install (owner unlock)
 ```
-cd "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest"
+cd "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest"
 forge settings set usage-analytics false     # once per Mac, if not done in SC1
-forge register --name "Same Cause SC3"
+forge register --name "Why Red SC3"
 openssl rand -hex 24                         # copy the output; it is the secret. Do not paste it anywhere public
 forge variables set --encrypt -e development SC3_INGEST_SECRET <the secret>
 forge lint
@@ -73,7 +73,7 @@ Pick `sc3-ingest`.
 
 ### 4. Give the script the URL and secret
 With the Write tool or an editor, create
-`/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest/load/.env.local` with two lines:
+`/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest/load/.env.local` with two lines:
 ```
 SC3_URL=<the web trigger url>
 SC3_SECRET=<the secret from step 2>
@@ -82,7 +82,7 @@ It is gitignored. The script never prints either value; its output names the hos
 
 ### 5. Probe the checks (about 10 seconds)
 ```
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest" run probe
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest" run probe
 ```
 Expect five `ok` lines and `Probe PASS`: 127 KB → 202, 129 KB → 413, wrong secret → 401, no secret → 401, bad
 JSON → 400. Record any `FAIL` line in full. A 413 for the 127 KB body means the platform caps request size
@@ -90,7 +90,7 @@ lower than 128 KB: record the largest size that works (edit the 127 in `probe()`
 
 ### 6. Load test: 200 posts a minute for 3 minutes (about 4 to 13 minutes)
 ```
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest" run load
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest" run load
 ```
 - It sends 600 posts, evenly spaced, each with a 64 KB `logTail`, and prints progress every 50.
 - Then it reads rows back every 10 seconds until all 202-accepted posts have rows, or 10 minutes pass.
@@ -100,12 +100,12 @@ npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spike
 - Settings, all optional, set in the environment or in `load/.env.local`: `SC3_RATE` (posts a minute, default
   200), `SC3_MINUTES` (default 3), `SC3_WAIT_S` (seconds to wait for rows, default 600).
 
-While it runs, open the Forge developer console (developer.atlassian.com, Your apps, Same Cause SC3,
+While it runs, open the Forge developer console (developer.atlassian.com, Your apps, Why Red SC3,
 Monitoring). Screenshot the invocations and errors charts after the run: `shots/sc3-monitoring-load.png`.
 
 ### 7. Seeding speed: 214 runs (about 2 to 10 minutes)
 ```
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc3-ingest" run seed-speed
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc3-ingest" run seed-speed
 ```
 - The first line says the source: `seed/weekA/payloads.json` or `synthetic`. Record it.
 - It posts 214 payloads with 8 at a time (`SC3_CONCURRENCY`), then waits for rows.

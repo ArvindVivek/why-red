@@ -9,7 +9,7 @@ app:
 modules:
   graph:connector:
     - key: sc1-connector
-      name: Same Cause SC1
+      name: Why Red SC1
       icons:
         # Variant 1 (default): https URLs, as in Atlassian's reference connector.
         light: https://cdn.jsdelivr.net/npm/@tabler/icons@3.53.0/icons/outline/bug.svg

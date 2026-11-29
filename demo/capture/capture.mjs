@@ -262,5 +262,5 @@ if (typeof opts.task !== 'string') {
   console.error(`Pass --task <name> (${Object.keys(TASKS).join(', ')}) or --check.`);
   process.exit(1);
 }
-const work = typeof opts.work === 'string' ? opts.work : path.join(os.tmpdir(), 'same-cause-capture');
+const work = typeof opts.work === 'string' ? opts.work : path.join(os.tmpdir(), 'why-red-capture');
 capture(week, opts.task, Number(opts.runs ?? 10), work);

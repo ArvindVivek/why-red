@@ -51,7 +51,7 @@ function failure(id: string, runId: string, signatureHash: string, causeId: stri
 }
 
 const ctx: OverviewCtx = {
-  jiraBase: 'https://acme.atlassian.net/', connection: { connected: true, name: 'Same Cause', synced: 2, total: 3 },
+  jiraBase: 'https://acme.atlassian.net/', connection: { connected: true, name: 'Why Red', synced: 2, total: 3 },
   evals: { weekA: null, weekB: null }, ai: { mode: 'rules', calls: 0, costUsd: 0 },
 };
 

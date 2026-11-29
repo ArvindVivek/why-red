@@ -1,8 +1,8 @@
-# Same Cause: design
+# Why Red: design
 
 Status: **frozen for the build on 2026-11-28**, except where a spike (SC1–SC3 in build-plan.md) is named as deciding. `docs/build-plan.md` is the source of truth for order and ownership. This file is the source of truth for behavior, copy and contracts.
 
-**The one sentence:** "Your build is red. Same Cause tells you whether it is your change, and files one Jira issue for the real cause instead of forty."
+**The one sentence:** "Your build is red. Why Red tells you whether it is your change, and files one Jira issue for the real cause instead of forty."
 
 **Users:**
 - **Primary:** a developer whose build just went red. They want one answer, "Is it me?", on their own Jira work item, without opening a build log.
@@ -97,7 +97,7 @@ Layout: a single page with one main column and one rail. On narrow screens the r
 - Atlaskit icons, no emojis. The canvas is DPR-aware. Light and dark both use design tokens.
 
 ### 1.3 Rovo
-- **Agent "Same Cause",** with one action, `why-is-my-build-red`.
+- **Agent "Why Red",** with one action, `why-is-my-build-red`.
 - **Conversation starters:** "Why is the build red on this work item?" and "What is breaking our builds this week?"
 - The action returns the *stored* verdict and evidence, so its text is identical to the panel's. Acceptance check 12 tests this.
 - Native Rovo Search and Rovo Chat find cause Documents without our agent (section 6). The bonus evidence is that Atlassian's own search shows our data.
@@ -144,8 +144,8 @@ GitHub Actions step / Bitbucket after-script / seeder (same ingestPayload() code
               5 verdict   verdictFor(latest failed run per affected branch)
               6 graph     bump cause.version → enqueue `sc.graphSync` (idem key graph:{causeId}:{version})
 scheduledTrigger flush-comments (fiveMinute) · kit reaper (hour) · retention (day)
-UI: issueContext `verdict` (UI Kit) · globalPage `same-cause` (Custom UI) · Rovo agent + action
-Graph: graph:connector `same-cause-causes` → onConnectionChange → setObjects(atlassian:document, ≤100 per call)
+UI: issueContext `verdict` (UI Kit) · globalPage `why-red` (Custom UI) · Rovo agent + action
+Graph: graph:connector `why-red-causes` → onConnectionChange → setObjects(atlassian:document, ≤100 per call)
 ```
 
 **Design rules:**
@@ -183,7 +183,7 @@ modules:
       interval: day
   jira:issueContext:          # VERIFIED keys: key, title, label, resource, render, resolver, status, dynamicProperties
     - key: verdict
-      title: Same Cause
+      title: Why Red
       label: Build check
       resource: verdict-ui
       render: native
@@ -192,17 +192,17 @@ modules:
       dynamicProperties:
         function: verdict-dynamic
   jira:globalPage:
-    - key: same-cause
-      title: Same Cause
+    - key: why-red
+      title: Why Red
       resource: app-ui
       resolver:
         function: app-resolver
   graph:connector:            # VERIFIED shape (Atlassian reference app ibuchanan/explore-forge-graph-connector-discourse, 2026-11-16)
-    - key: same-cause-causes
-      name: Same Cause
+    - key: why-red-causes
+      name: Why Red
       icons:
-        light: https://<icon host>/same-cause-light.svg   # the reference app uses https URLs; verify whether resource: works
-        dark: https://<icon host>/same-cause-dark.svg
+        light: https://<icon host>/why-red-light.svg   # the reference app uses https URLs; verify whether resource: works
+        dark: https://<icon host>/why-red-dark.svg
       objectTypes:
         - atlassian:document
       datasource:
@@ -213,8 +213,8 @@ modules:
         syncFidelity: upsert
         supportsIncrementalSync: true
   rovo:agent:
-    - key: same-cause-agent
-      name: Same Cause
+    - key: why-red-agent
+      name: Why Red
       description: Tells you whether a red build on a Jira work item is your change, and shows the evidence.
       prompt: resource:agent;prompt.md
       conversationStarters:
@@ -238,7 +238,7 @@ modules:
           title: CI run link
           type: string
           required: false
-          description: The link to a CI run that Same Cause has seen.
+          description: The link to a CI run that Why Red has seen.
   function:
     - { key: ingest-fn, handler: index.ingest }
     - { key: flush-fn, handler: index.flushComments }
@@ -296,7 +296,7 @@ permissions:
 | `sc.processRun` | Web trigger after the insert | extract, group, kind, issues, verdict, graph-enqueue | `run:{sc_run.id}` |
 | `sc.graphSync` | Cause version bump; `onConnectionChange` CREATED or UPDATED (backfill) | Select causes where `graph_synced_version < version`, push in batches of 100, record accepted and rejected | `graph:{causeId}:{version}`, or `graph:backfill:{connectionId}` |
 | `sc.seed` | "Load sample week" or "Load hold-out week" | Ensure the project and 10 work items (kit seed); rewrite branch keys to the real keys; ingest payloads in chronological chunks of 25 through `ingestPayload` and run `processRun` inline; flush comments by event time; enqueue `sc.graphSync` | `seed:{week}:{installId}` |
-| `sc.unseed` | "Remove sample data" | kit `removeAll('same-cause-sample')`; delete `sc_*` rows with source `weekA` or `weekB`; delete their graph objects | `unseed:{ts}` |
+| `sc.unseed` | "Remove sample data" | kit `removeAll('why-red-sample')`; delete `sc_*` rows with source `weekA` or `weekB`; delete their graph objects | `unseed:{ts}` |
 | `sc.evalOnSite` | "Re-score on this site" (kit `canRerun`, once a day) | `replay()` over the bundled payloads with no Jira or graph writes; kit `runEval` saves the result | `eval:{week}:{date}` |
 | flush-comments | scheduledTrigger, every 5 minutes | Post one batched comment per cause whose window has passed | per cause `through_event_at` |
 | retention | scheduledTrigger, daily | Delete `live` runs, failures and verdicts older than 30 days. Causes stay, with counts | per day |
@@ -389,8 +389,8 @@ When a `code_regression` cause later has a passing default-branch run of the sam
   - First seen, repos and counts.
   - Up to 5 example run links.
   - The cleaned error line in a code block.
-  - "Filed by Same Cause because: {rule}."
-  - Labels `same-cause` and `sc-cause-{id}`.
+  - "Filed by Why Red because: {rule}."
+  - Labels `why-red` and `sc-cause-{id}`.
 - **Issue type:** Bug if the project has it, otherwise Task.
 
 **The verdict rule (`verdictFor`; review change 6; deterministic, unit-tested and property-tested).**
@@ -500,7 +500,7 @@ cacheKey: sha256(sorted signature set + promptHash)
 | Versioned updates when a cause changes | Every change to a cause bumps `sc_cause.version`, which is the Document's `updateSequenceNumber`. When main is fixed (scenario S4) the Document's status line changes to "Fixed on main at commit c4d5e6f" | The cause card's search dot reads "Searchable in Rovo · version {n}" (`CauseCard.searchVersion`). Rovo Search for "tax rounding" after S4 shows the "Fixed on main" text. Judge guide step 5 |
 | Removal with the sample data | "Remove sample data" deletes the sample Documents (6.4), so the graph never keeps stale demo causes | The Settings line drops to "0 causes in Teamwork Graph". Acceptance check 13. Judge guide step 13 |
 | The full connection lifecycle | `onConnectionChange` for CREATED, UPDATED and DELETED, backfill on Connect, an outbox | Disconnect, then Reconnect (6.5 item 6) |
-| One graph read (optional) | 6.7. Only if SC1 leaves a spare day. Otherwise the submission says plainly that Same Cause writes to the graph and does not read it | 6.7 |
+| One graph read (optional) | 6.7. Only if SC1 leaves a spare day. Otherwise the submission says plainly that Why Red writes to the graph and does not read it | 6.7 |
 
 ### 6.1 Verified API facts we build on
 - **`graph:connector`:**
@@ -552,7 +552,7 @@ import { graph, type DocumentObject } from '@forge/teamwork-graph';
 function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObject {
   return {
     schemaVersion: '1.0',
-    id: `same-cause-${c.id}`,                               // stable; never regenerated
+    id: `why-red-${c.id}`,                               // stable; never regenerated
     updateSequenceNumber: c.version,                        // sc_cause.version, +1 on every change
     displayName: c.title,                                   // "Global tsc missing on the Ubuntu 26.04 runner"
     url: c.jiraKey ? `${baseUrl}/browse/${c.jiraKey}` : `${baseUrl}/jira/apps/<appId>/<envId>?cause=${c.id}`,
@@ -570,7 +570,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 - **The `associations` shape** (a single object or an array of `set` entries) is confirmed in SC1 with one call. The docs show `associations: { set: { associationType, values } }`.
 - **`documentText(c)`** is plain text of at most 2,000 characters:
   ```
-  Same Cause: {title}
+  Why Red: {title}
   Status: {"Active" | "Fixed on main at commit {fixedSha7}" | "Quiet since {date}"}
   Kind: {plain kind} ({meaning})
   Why: {kind evidence}
@@ -595,7 +595,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 1. The manifest has `graph:connector` with `objectTypes: [atlassian:document]` and `onConnectionChange`.
 2. The Connect step, with a screenshot in the judge guide (timed in SC1).
 3. **Rovo Search** "tsc" → the Document "Global tsc missing on the Ubuntu 26.04 runner" → it opens the Jira Bug SHOP-201.
-4. **Rovo Chat** "What is breaking our builds this week?" → an answer citing the cause Documents, with no Same Cause agent involved.
+4. **Rovo Chat** "What is breaking our builds this week?" → an answer citing the cause Documents, with no Why Red agent involved.
 5. The Settings line "Search status: 6 causes, 6 in Teamwork Graph, last sync 10:42", with each card's "Searchable in Rovo · version {n}" dot.
 6. Disconnect, then Reconnect: the card returns to "Waiting for Connect", and the backfill restores all Documents. This is the full lifecycle, not a one-shot write.
 7. Rovo Chat "Which causes touch SHOP-142?" cites the tsc Document (the work item link).
@@ -604,7 +604,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 10. The video shows the graph twice: a 5-second Rovo Search shot at 0:47 ("Every cause is in the Teamwork Graph.") and the full beat at 3:45, so a judge scoring the bonus sees it in the first minute.
 
 ### 6.6 The Connect card (review change 9)
-- **Before a connection:** "Connect to turn on search. An org admin turns this on once: Atlassian Administration → Apps → Site → Connected apps → Same Cause → Connections → Connect. Give it any nickname." A screenshot from SC1 follows, then the line "Cause summaries become searchable by everyone on this site."
+- **Before a connection:** "Connect to turn on search. An org admin turns this on once: Atlassian Administration → Apps → Site → Connected apps → Why Red → Connections → Connect. Give it any nickname." A screenshot from SC1 follows, then the line "Cause summaries become searchable by everyone on this site."
 - Everything else works without it. Causes wait in the queue and sync on Connect.
 
 ### 6.7 One graph read the product needs (optional; only if SC1 leaves a spare day)
@@ -614,7 +614,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
   - Whether Bitbucket pull requests appear as external pull requests in the graph is INFERRED, not checked.
 - **Safety.** The found time is stored with `Store.setPrOpenedAt(repo, prNumber, openedAt)` (design 11) only when the branch matches exactly. The verdict is then recomputed inline from stored rows before the view is returned, so the sidebar never shows one verdict and swaps to another. Any failure, empty result or timeout (2 s) leaves the verdict as it was ("Possibly yours" stays the default). The eval never uses the graph, so Week A and Week B scores do not depend on it.
 - **When it ships.** The lead decides on Dec 3. All three must hold: SC1 passed by Dec 2 (a spare day), a one-hour check of the query on the build site returns a PR, and the Teamwork Graph read API is allowed in an app installed from a production install link (the API is an early access program; NOT CHECKED). The scopes must be in the manifest before the Dec 8 deploy, because scope changes need a reinstall.
-- **If it does not ship,** the submission and the judge guide say "Same Cause writes to the Teamwork Graph; it does not read from it." `src/graph/prOpened.ts` stays the WP-00 stub that returns `null`.
+- **If it does not ship,** the submission and the judge guide say "Why Red writes to the Teamwork Graph; it does not read from it." `src/graph/prOpened.ts` stays the WP-00 stub that returns `null`.
 
 ---
 
@@ -643,7 +643,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 - **Seeded Jira:**
   - The kit's `ensureProject('SHOP', 'Shop (sample)', 'software')`, with 10 work items whose external keys are `sc-wi-142`, `sc-wi-150`, and so on.
   - Branch names are rewritten to the real keys at seed time, because SHOP-142 may get a different number.
-  - Seed tag: `same-cause-sample`.
+  - Seed tag: `why-red-sample`.
 - **Buttons:**
   - "Load sample week" (Week A).
   - "Load hold-out week" (Week B, which replaces A's data so the page shows B's numbers).
@@ -685,7 +685,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 ## 9. Security and privacy
 - **Ingest auth:**
   - Each install has its own secret (32 random bytes, base64url), generated on first app-page load by a Jira admin and stored with `kvs.setSecret`. It is never a shared Forge variable, which would give every judge's site the same secret.
-  - The secret is checked with a constant-time compare on header `X-Same-Cause-Secret`.
+  - The secret is checked with a constant-time compare on header `X-Why-Red-Secret`.
   - A "Rotate" button replaces it.
   - Results: a wrong or missing secret gets 401, a body over 128 KB gets 413, more than 600 posts per hour per install gets 429.
 - **Validation:**
@@ -698,7 +698,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
   - The redacted, cleaned error line, top 3 frames and at most two excerpts of 2 KB or less, only for borderline pairs and cause titles.
   - Nothing else: no Jira content, no user data.
   - "Rules only" sends nothing.
-- **Jira writes:** as the app, only into the configured project, only Bugs or Tasks and comments with label `same-cause`.
+- **Jira writes:** as the app, only into the configured project, only Bugs or Tasks and comments with label `why-red`.
 - **Permissions in resolvers:**
   - Settings changes and secret reveals require Jira admin, checked with `mypermissions?permissions=ADMINISTER` as the user.
   - The Rovo action reads `accountId` from context, never from inputs, and checks that the user can browse the issue (`asUser` GET of the issue) before answering.
@@ -708,7 +708,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 ---
 
 ## 10. Substantially different from Day Zero, StillTrue and Closeout
-| | Same Cause | Day Zero | StillTrue | Closeout |
+| | Why Red | Day Zero | StillTrue | Closeout |
 |---|---|---|---|---|
 | Problem | Red CI builds: is it my change? | Hidden side-effect reports in support tickets | Answers already sent to customers going stale | A self-scored compliance number drifting |
 | User | A developer, then a platform lead | Support and safety staff | A sales deal owner | A compliance lead |

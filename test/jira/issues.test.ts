@@ -38,7 +38,7 @@ describe('applyCreate', () => {
       projectKey: 'SHOP',
       issueType: 'Bug',
       summary: 'Cannot find module left-pad (commit abc1234)',
-      labels: ['same-cause', 'sc-cause-c1'],
+      labels: ['why-red', 'sc-cause-c1'],
       extra: { description: toAdf(action.description) },
     });
     expect((await store.causes())[0].jiraKey).toBe('SHOP-1');
@@ -123,8 +123,8 @@ describe('applyCreate', () => {
 
     await applyCreate(store, action, ctx);
 
-    expect(fake.kitState.issues.get('sc-cause-c1')?.fields.labels).toEqual(['same-cause', 'sc-cause-c1', 'same-cause-sample']);
-    expect(fake.kitState.seedTags).toEqual(['same-cause-sample']);
+    expect(fake.kitState.issues.get('sc-cause-c1')?.fields.labels).toEqual(['why-red', 'sc-cause-c1', 'why-red-sample']);
+    expect(fake.kitState.seedTags).toEqual(['why-red-sample']);
   });
 
   it('adds the sample tag when the seed job says so, even for a non-simulated cause', async () => {
@@ -134,7 +134,7 @@ describe('applyCreate', () => {
 
     await applyCreate(store, action, { ...ctx, seeded: true });
 
-    expect(fake.kitState.issues.get('sc-cause-c1')?.fields.labels).toContain('same-cause-sample');
+    expect(fake.kitState.issues.get('sc-cause-c1')?.fields.labels).toContain('why-red-sample');
   });
 
   it('uses no seed scope and no sample label for a real cause', async () => {

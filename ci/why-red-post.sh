@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# Same Cause: tells your Jira site how this CI job ended, so it can say "this failure is not yours"
+# Why Red: tells your Jira site how this CI job ended, so it can say "this failure is not yours"
 # when the same error already happened elsewhere.
 #
 # Run it as the LAST step of a job, even when the build failed (see github-actions.yml and
 # bitbucket-pipelines.yml next to this file). It reads the standard variables your CI already sets,
-# builds one JSON document and posts it to your Same Cause ingest URL.
+# builds one JSON document and posts it to your Why Red ingest URL.
 #
 # Settings you provide:
-#   SAME_CAUSE_URL      the ingest URL shown on the Same Cause app page
-#   SAME_CAUSE_SECRET   the secret shown on the same page (store it as a CI secret, never in the repo)
-#   SAME_CAUSE_STATUS   how the job ended: success / failure (GitHub job.status) or passed / failed
+#   WHY_RED_URL      the ingest URL shown on the Why Red app page
+#   WHY_RED_SECRET   the secret shown on the same page (store it as a CI secret, never in the repo)
+#   WHY_RED_STATUS   how the job ended: success / failure (GitHub job.status) or passed / failed
 #                       (on Bitbucket it is read from BITBUCKET_EXIT_CODE when you leave it empty)
-#   SAME_CAUSE_LOG      path of the build log file (needed to report why a job failed)
+#   WHY_RED_LOG      path of the build log file (needed to report why a job failed)
 # Optional:
-#   SAME_CAUSE_JUNIT           path of a JUnit XML report
-#   SAME_CAUSE_PR_OPENED_AT    GitHub only: github.event.pull_request.created_at
-#   SAME_CAUSE_DEFAULT_BRANCH  the repo's main branch (default: origin/HEAD, else "main")
-#   SAME_CAUSE_SHA             commit to report (default: GITHUB_SHA or BITBUCKET_COMMIT)
-#   SAME_CAUSE_STARTED_AT      ISO UTC time the job started (default: now)
-#   SAME_CAUSE_JOB             job name (default: GITHUB_JOB, else "build")
-#   SAME_CAUSE_RUNNER_IMAGE    Bitbucket: the Docker image name (GitHub fills it from ImageOS/ImageVersion)
-#   SAME_CAUSE_DRY_RUN=1       print the JSON instead of posting it (used by the tests)
-#   SAME_CAUSE_JSON_TOOL       force "jq" or "python3" (default: jq if present, else python3)
+#   WHY_RED_JUNIT           path of a JUnit XML report
+#   WHY_RED_PR_OPENED_AT    GitHub only: github.event.pull_request.created_at
+#   WHY_RED_DEFAULT_BRANCH  the repo's main branch (default: origin/HEAD, else "main")
+#   WHY_RED_SHA             commit to report (default: GITHUB_SHA or BITBUCKET_COMMIT)
+#   WHY_RED_STARTED_AT      ISO UTC time the job started (default: now)
+#   WHY_RED_JOB             job name (default: GITHUB_JOB, else "build")
+#   WHY_RED_RUNNER_IMAGE    Bitbucket: the Docker image name (GitHub fills it from ImageOS/ImageVersion)
+#   WHY_RED_DRY_RUN=1       print the JSON instead of posting it (used by the tests)
+#   WHY_RED_JSON_TOOL       force "jq" or "python3" (default: jq if present, else python3)
 #
 # Reporting must never break a build: on any problem this prints one warning line and exits 0.
 # The secret is only sent in the request header and is never printed.
@@ -31,7 +31,7 @@ set -euo pipefail
 TAIL_BYTES=65536   # the ingest endpoint rejects log text over 64 KB, so we send only the end of the log
 tmp=''
 
-warn() { echo "same-cause: warning: $*. The build result is not affected." >&2; }
+warn() { echo "why-red: warning: $*. The build result is not affected." >&2; }
 
 # Always leave the build alone: clean up, say what went wrong, and exit 0 whatever happened above.
 finish() {
@@ -67,13 +67,13 @@ else
   exit 0
 fi
 
-if [ "${SAME_CAUSE_DRY_RUN:-}" != "1" ] && { [ -z "${SAME_CAUSE_URL:-}" ] || [ -z "${SAME_CAUSE_SECRET:-}" ]; }; then
-  warn "SAME_CAUSE_URL or SAME_CAUSE_SECRET is not set, nothing was reported"
+if [ "${WHY_RED_DRY_RUN:-}" != "1" ] && { [ -z "${WHY_RED_URL:-}" ] || [ -z "${WHY_RED_SECRET:-}" ]; }; then
+  warn "WHY_RED_URL or WHY_RED_SECRET is not set, nothing was reported"
   exit 0
 fi
 
 # 2. Pick the JSON tool before doing any work.
-json_tool="${SAME_CAUSE_JSON_TOOL:-}"
+json_tool="${WHY_RED_JSON_TOOL:-}"
 if [ -z "$json_tool" ]; then
   if command -v jq > /dev/null 2>&1; then json_tool=jq; elif command -v python3 > /dev/null 2>&1; then json_tool=python3; fi
 fi
@@ -91,15 +91,15 @@ SC_PR_NUMBER=''
 SC_PR_TARGET=''
 SC_PR_STATE=''
 SC_PR_OPENED_AT=''
-SC_RUNNER_IMAGE="${SAME_CAUSE_RUNNER_IMAGE:-}"
-status_raw="${SAME_CAUSE_STATUS:-}"
+SC_RUNNER_IMAGE="${WHY_RED_RUNNER_IMAGE:-}"
+status_raw="${WHY_RED_STATUS:-}"
 
 if [ "$SC_CI" = "github" ]; then
   SC_REPO="${GITHUB_REPOSITORY:-}"
   # In a pull request run, GITHUB_REF_NAME is "12/merge"; the real branch is GITHUB_HEAD_REF.
   SC_BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}"
-  SC_SHA="${SAME_CAUSE_SHA:-${GITHUB_SHA:-}}"
-  SC_JOB="${SAME_CAUSE_JOB:-${GITHUB_JOB:-build}}"
+  SC_SHA="${WHY_RED_SHA:-${GITHUB_SHA:-}}"
+  SC_JOB="${WHY_RED_JOB:-${GITHUB_JOB:-build}}"
   SC_ATTEMPT="${GITHUB_RUN_ATTEMPT:-1}"
   SC_RUN_ID="${GITHUB_RUN_ID:-}"
   SC_RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/${SC_REPO}/actions/runs/${SC_RUN_ID}"
@@ -108,18 +108,18 @@ if [ "$SC_CI" = "github" ]; then
   fi
   case "${GITHUB_EVENT_NAME:-}" in
     pull_request*)
-      SC_PR_NUMBER="${SAME_CAUSE_PR_NUMBER:-}"
+      SC_PR_NUMBER="${WHY_RED_PR_NUMBER:-}"
       if [ -z "$SC_PR_NUMBER" ] && [[ "${GITHUB_REF:-}" =~ ^refs/pull/([0-9]+)/ ]]; then SC_PR_NUMBER="${BASH_REMATCH[1]}"; fi
       SC_PR_TARGET="${GITHUB_BASE_REF:-}"
-      SC_PR_STATE="${SAME_CAUSE_PR_STATE:-open}"
-      SC_PR_OPENED_AT="${SAME_CAUSE_PR_OPENED_AT:-}"
+      SC_PR_STATE="${WHY_RED_PR_STATE:-open}"
+      SC_PR_OPENED_AT="${WHY_RED_PR_OPENED_AT:-}"
       ;;
   esac
 else
   SC_REPO="${BITBUCKET_REPO_FULL_NAME:-}"
   SC_BRANCH="${BITBUCKET_BRANCH:-${BITBUCKET_TAG:-}}"
-  SC_SHA="${SAME_CAUSE_SHA:-${BITBUCKET_COMMIT:-}}"
-  SC_JOB="${SAME_CAUSE_JOB:-build}"
+  SC_SHA="${WHY_RED_SHA:-${BITBUCKET_COMMIT:-}}"
+  SC_JOB="${WHY_RED_JOB:-build}"
   SC_ATTEMPT="${BITBUCKET_STEP_RUN_NUMBER:-1}"
   uuid="${BITBUCKET_PIPELINE_UUID:-${BITBUCKET_BUILD_NUMBER}}"
   uuid="${uuid#\{}"
@@ -141,14 +141,14 @@ case "$SC_PR_STATE" in open | closed | merged) ;; *) SC_PR_STATE='' ;; esac
 case "$status_raw" in
   success | passed | 0) SC_STATUS=passed ;;
   cancelled | canceled | skipped)
-    echo "same-cause: the job was ${status_raw}, nothing was reported."
+    echo "why-red: the job was ${status_raw}, nothing was reported."
     exit 0
     ;;
-  '') warn "SAME_CAUSE_STATUS is empty, nothing was reported"; exit 0 ;;
+  '') warn "WHY_RED_STATUS is empty, nothing was reported"; exit 0 ;;
   *) SC_STATUS=failed ;;
 esac
 
-SC_DEFAULT_BRANCH="${SAME_CAUSE_DEFAULT_BRANCH:-}"
+SC_DEFAULT_BRANCH="${WHY_RED_DEFAULT_BRANCH:-}"
 if [ -z "$SC_DEFAULT_BRANCH" ]; then
   SC_DEFAULT_BRANCH="$(git symbolic-ref --short refs/remotes/origin/HEAD 2> /dev/null || true)"
   SC_DEFAULT_BRANCH="${SC_DEFAULT_BRANCH#origin/}"
@@ -159,7 +159,7 @@ fi
 # on a shallow clone it fails and we send an empty list (GitHub: use fetch-depth: 0).
 SC_BRANCH_SHAS="$(git rev-list --max-count=50 "origin/${SC_DEFAULT_BRANCH}..HEAD" 2> /dev/null || true)"
 
-SC_STARTED_AT="${SAME_CAUSE_STARTED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+SC_STARTED_AT="${WHY_RED_STARTED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 
 # 4. Failed runs carry the end of the log and of the JUnit report; passed runs carry neither.
 tmp="$(mktemp -d)"
@@ -168,8 +168,8 @@ SC_JUNIT_FILE="$tmp/junit.xml"
 : > "$SC_LOG_FILE"
 : > "$SC_JUNIT_FILE"
 if [ "$SC_STATUS" = "failed" ]; then
-  tail_file "${SAME_CAUSE_LOG:-}" "$SC_LOG_FILE"
-  tail_file "${SAME_CAUSE_JUNIT:-}" "$SC_JUNIT_FILE"
+  tail_file "${WHY_RED_LOG:-}" "$SC_LOG_FILE"
+  tail_file "${WHY_RED_JUNIT:-}" "$SC_JUNIT_FILE"
 fi
 
 export SC_CI SC_REPO SC_BRANCH SC_DEFAULT_BRANCH SC_SHA SC_BRANCH_SHAS SC_PR_NUMBER SC_PR_TARGET SC_PR_STATE \
@@ -232,15 +232,15 @@ sys.stdout.write("\n")
 fi
 
 # 6. Print (dry run) or post.
-if [ "${SAME_CAUSE_DRY_RUN:-}" = "1" ]; then
+if [ "${WHY_RED_DRY_RUN:-}" = "1" ]; then
   cat "$payload"
   exit 0
 fi
 
 if curl --fail --silent --show-error --max-time 20 \
-  -H "Content-Type: application/json" -H "X-Same-Cause-Secret: $SAME_CAUSE_SECRET" \
-  --data-binary @"$payload" "$SAME_CAUSE_URL" > /dev/null 2> "$tmp/curl.err"; then
-  echo "same-cause: reported this ${SC_STATUS} run."
+  -H "Content-Type: application/json" -H "X-Why-Red-Secret: $WHY_RED_SECRET" \
+  --data-binary @"$payload" "$WHY_RED_URL" > /dev/null 2> "$tmp/curl.err"; then
+  echo "why-red: reported this ${SC_STATUS} run."
 else
   rc=$?
   warn "could not post this run (curl exit $rc)"

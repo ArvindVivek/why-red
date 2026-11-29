@@ -178,9 +178,9 @@ export async function writeDocument(input: WriteInput, s: Switches) {
   // Date.now() always increases between two writes, which is all updateSequenceNumber needs here.
   const usn = Math.max(Date.now(), (previous?.updateSequenceNumber ?? 0) + 1);
   const text = input.removed
-    ? 'This Same Cause spike document was removed.'
+    ? 'This Why Red spike document was removed.'
     : [
-        'Same Cause spike SC1 document.',
+        'Why Red spike SC1 document.',
         `Unique word: ${word}`,
         `Linked work item: ${issueKey} ${summary}`.trim(),
         `Written ${new Date().toISOString()} with principal ${s.principal}, associations as ${s.associations}.`,
@@ -269,7 +269,7 @@ export async function deleteDocument(docId: string, s: Switches) {
 
 // VERIFY in SC1 (NOT CHECKED): field name from a community post; the fragment type name is a guess.
 // Operation names must be `<company>_<operation>`.
-const TEAMWORK_GRAPH_QUERY = `query samecause_linkedPullRequests($id: ID!) {
+const TEAMWORK_GRAPH_QUERY = `query whyred_linkedPullRequests($id: ID!) {
   graphStore {
     jiraWorkItemLinkedExternalPullRequests(id: $id, first: 10) {
       edges {
@@ -287,7 +287,7 @@ const TEAMWORK_GRAPH_QUERY = `query samecause_linkedPullRequests($id: ID!) {
 
 // VERIFY in SC1: the older Atlassian GraphQL gateway relation, asked only for ids and type names so it cannot
 // fail on a guessed field. If it returns nodes, paste a `custom` query for that type to get the created time.
-const AGG_GRAPH_STORE_QUERY = `query samecause_issuePrs($id: ID!) {
+const AGG_GRAPH_STORE_QUERY = `query whyred_issuePrs($id: ID!) {
   graphStore {
     issueAssociatedPr(id: $id, first: 10) {
       edges { node { id data { __typename } } }
@@ -350,11 +350,11 @@ export async function graphRead(input: GraphReadInput, s: Switches, cloudId: str
   const issueAri = `ari:cloud:jira:${cloudId}:issue/${issueId}`;
 
   let query = TEAMWORK_GRAPH_QUERY;
-  let operationName = 'samecause_linkedPullRequests';
+  let operationName = 'whyred_linkedPullRequests';
   let variables: Record<string, unknown> = { id: issueAri };
   if (s.graphQuery === 'aggGraphStore') {
     query = AGG_GRAPH_STORE_QUERY;
-    operationName = 'samecause_issuePrs';
+    operationName = 'whyred_issuePrs';
   } else if (s.graphQuery === 'custom') {
     if (!input.customQuery?.trim()) return { ok: false, reason: 'Paste a query first.' };
     query = input.customQuery;

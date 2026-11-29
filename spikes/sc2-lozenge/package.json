@@ -1,5 +1,5 @@
 {
-  "name": "same-cause-sc2-lozenge",
+  "name": "why-red-sc2-lozenge",
   "version": "0.0.1",
   "private": true,
   "description": "Spike SC2: when does an issueContext dynamicProperties lozenge show, and does a read-only custom field show without a click.",

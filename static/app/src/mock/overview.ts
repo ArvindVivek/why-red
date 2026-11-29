@@ -186,7 +186,7 @@ function overview(): Overview {
   if (!state.hasData) {
     return {
       counts: { redBuilds: 0, causes: 0, issues: 0, banners: 0, perTest: 0 }, banner: null, causes: [],
-      connection: { connected: state.connected, name: state.connected ? 'Same Cause' : undefined, synced: 0, total: 0 },
+      connection: { connected: state.connected, name: state.connected ? 'Why Red' : undefined, synced: 0, total: 0 },
       evals: { weekA: null, weekB: null }, ai: { mode: 'ai', calls: 0, costUsd: 0 }, hasSampleData: false, source: 'none',
     };
   }
@@ -203,7 +203,7 @@ function overview(): Overview {
     },
     causes,
     connection: state.connected
-      ? { connected: true, name: 'Same Cause', synced: total, total, lastSyncAt: '2026-12-05T09:14:00.000Z' }
+      ? { connected: true, name: 'Why Red', synced: total, total, lastSyncAt: '2026-12-05T09:14:00.000Z' }
       : { connected: false, synced: 0, total },
     evals: { weekA, weekB: null },
     ai: { mode: 'ai', calls: weekAClaude.metrics.aiCalls, costUsd: weekAClaude.metrics.aiCostUsd },

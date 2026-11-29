@@ -72,8 +72,8 @@ describe('ingest web trigger', () => {
 
   it('reads the secret header in any case, as a list or a plain string', async () => {
     const { handler } = setup();
-    expect((await handler(post(livePayload(), { 'X-Same-Cause-Secret': SECRET }))).statusCode).toBe(202);
-    expect((await handler(post(livePayload({ runId: '1002' }), { 'x-same-cause-secret': [SECRET] }))).statusCode).toBe(202);
+    expect((await handler(post(livePayload(), { 'X-Why-Red-Secret': SECRET }))).statusCode).toBe(202);
+    expect((await handler(post(livePayload({ runId: '1002' }), { 'x-why-red-secret': [SECRET] }))).statusCode).toBe(202);
   });
 
   it('answers 413 for a body over 128 KB, before checking the secret', async () => {

@@ -1,4 +1,4 @@
-# Same Cause: build plan
+# Why Red: build plan
 
 **This file is the source of truth for order, ownership and acceptance.** `docs/design.md` is the source of truth for behavior, copy and contracts. `docs/research.md` holds the evidence. When they disagree, this file wins on "who and when", design.md wins on "what".
 
@@ -11,7 +11,7 @@
 - Default go. The entry stops only if:
   - **G1** fails: kill gate SC1, one graph Document in Rovo Search within 30 minutes on a fresh site, by Dec 3. If the owner unlock misses its deadline (Dec 1, 18:00), G1 slips day for day, and the entry stops if SC1 has not passed by **Dec 6** (section 11).
   - **G2** fails: the Dec 7 one-hour rival re-read shows Déjà-vu CI, ShipProof or FlakeLens now writes causes to the graph or gives an evidence-backed "Not your change".
-- Same Cause is the **first cut** at the Dec 11 checkpoint.
+- Why Red is the **first cut** at the Dec 11 checkpoint.
 
 ---
 
@@ -30,7 +30,7 @@
 | 10 | Small, visible AI with two implementations | WP-F4; proof strip shows calls and cost; rules-only mode is acceptance check 9 |
 | 11 | Bitbucket Pipelines as a source | WP-C1 (`ci/bitbucket-pipelines.yml`) |
 | 12 | Video second half order | docs/video-script.md |
-| 13 | Rename to Same Cause, check the name | research.md records the check. Re-check Marketplace and Devpost on Dec 7 (lead, 5 minutes) |
+| 13 | Rename to Why Red, check the name | research.md records the check. Re-check Marketplace and Devpost on Dec 7 (lead, 5 minutes) |
 | 10-final 1.4 | Lead with the verdict and the graph; change the opening scene | Video 0:00–0:40 opens on SHOP-142. The collapse moves to 0:40 |
 | Cuts (review section 7) | DevOps Builds tab, Build objects, `rovo:mcp`, LogChunks, CODEOWNERS, hours-avoided chart, "please confirm" issues, live public repo, Jenkins and Slack, the word "flaky" early | None of these appear in any work package. A cut item that shows up in a PR is rejected |
 
@@ -88,10 +88,10 @@ Each spike is a minimal Forge app in its own folder. The spike agent writes the 
 ```
 npm install -g @forge/cli                       # local only, no unlock needed
 forge login                                     # owner, once
-forge register --name "Same Cause SC1"          # in spikes/sc1-graph
+forge register --name "Why Red SC1"          # in spikes/sc1-graph
 forge deploy -e development                     # in each spike folder
 forge install --site <build-site>.atlassian.net --product jira -e development
-# then the admin Connect click: admin.atlassian.com → Apps → Site → Connected apps → Same Cause SC1 → Connections → Connect
+# then the admin Connect click: admin.atlassian.com → Apps → Site → Connected apps → Why Red SC1 → Connections → Connect
 ```
 
 ---
@@ -114,7 +114,7 @@ forge install --site <build-site>.atlassian.net --product jira -e development
 - US English, plain language, no emojis.
 ```
 
-The repo root is `R=/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause`. Briefs write it out in full; never use a shell variable.
+The repo root is `R=/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red`. Briefs write it out in full; never use a shell variable.
 
 ### 4.1 Frozen resolver contract (`src/resolverContracts.ts`, written by WP-00)
 ```ts
@@ -212,7 +212,7 @@ Each function calls the kit's `defineJob` with the job types in design 3.3.
 | **WP-F7** | **fable** | Hero and collapse polish | `static/app/src/components/Collapse.tsx`, `static/app/src/motion.ts`; after F5 and F6 merge, a copy and spacing pass on `src/frontend/verdict.tsx` and `static/app/src/components/CauseCard.tsx` (ownership moves) | design 1.1 expanded panel, 1.2 item 3, 2; `CauseCard.runTileIds` | A 2.5 s FLIP collapse at devicePixelRatio, reduced-motion cross-fade, counters tick; screenshots and a screen recording on the build site; the lead's honest review | F5, F6, deploy |
 | **WP-F8** | sonnet medium | Seeder, sample controls, on-site eval | `src/seed/seedJob.ts`, `src/seed/rewriteKeys.ts`, `src/seed/unseed.ts`, `src/seed/oneMore.ts`, `src/jobs/evalOnSite.ts`, `test/seed/seedJob.test.ts`, `test/seed/rewriteKeys.test.ts`, `test/seed/unseed.test.ts`, `test/seed/oneMore.test.ts`, `test/jobs/evalOnSite.test.ts` (never `test/seed/weekA-shape.test.ts`, which is WP-D2's) | design 3.3 (`sc.seed`, `sc.unseed`, `sc.evalOnSite`), 7, 8; kit `ensureProject`, `ensureIssue`, `withSeedTag`, `removeAll`, `runEval`, `lastEval`, `canRerun` | `npx vitest run test/seed/seedJob.test.ts test/seed/rewriteKeys.test.ts test/seed/unseed.test.ts test/seed/oneMore.test.ts test/jobs/evalOnSite.test.ts` → ≥ 15 green, including: a second load is a no-op; branch keys are rewritten to real keys; "one more" adds one comment action and no create; unseed removes only `weekA` and `weekB` rows | F1, F2, F3 |
 | **WP-F9** (optional) | opus high | The one graph read (design 6.7): PR-open time from the work item's linked pull request, for Bitbucket runs | `src/graph/prOpened.ts` (replaces the WP-00 stub), `test/graph/prOpened.test.ts`. The lead adds the two read scopes to `manifest.yml`; F5's `verdictResolver.ts` already calls `prOpenedFromGraph` | design 6.7; `Store.setPrOpenedAt`; the one-hour query check result in `spikes/RESULTS.md` | `npx vitest run test/graph/prOpened.test.ts` → ≥ 10 green, including: branch mismatch stores nothing; empty result, error and 2 s timeout leave the verdict unchanged; a found time can turn `possibly_yours` into `not_yours` only through `verdictFor` on stored rows | Go decided Dec 3 (SC1 passed by Dec 2); F5 |
-| **WP-C1** | sonnet low | CI snippets and the post script | `ci/same-cause-post.sh`, `ci/github-actions.yml`, `ci/bitbucket-pipelines.yml`, `test/ci/payload.test.ts` | `IngestPayload`; GitHub `github.event.pull_request.created_at` for `prOpenedAt`; `git rev-list --max-count=50 origin/<default>..HEAD` for `branchShas`; tail 64 KB; `curl --fail -H "X-Same-Cause-Secret: …"`. Bitbucket sends no `prOpenedAt` | `npx vitest run test/ci` → the script's JSON output validates against the contract for both CIs (run with fake env vars) | WP-00 |
+| **WP-C1** | sonnet low | CI snippets and the post script | `ci/why-red-post.sh`, `ci/github-actions.yml`, `ci/bitbucket-pipelines.yml`, `test/ci/payload.test.ts` | `IngestPayload`; GitHub `github.event.pull_request.created_at` for `prOpenedAt`; `git rev-list --max-count=50 origin/<default>..HEAD` for `branchShas`; tail 64 KB; `curl --fail -H "X-Why-Red-Secret: …"`. Bitbucket sends no `prOpenedAt` | `npx vitest run test/ci` → the script's JSON output validates against the contract for both CIs (run with fake env vars) | WP-00 |
 | **WP-J1** | sonnet medium | Judge guide | `docs/judge-guide.md`, `docs/shots/*.png` (captured by the lead) | Section 7 outline; SC1 Connect timing and screenshots | The lead follows it on a fresh site (section 6) | Dec 10 |
 
 ### 4.3 Scenarios WP-D2 must encode (the hero and the video depend on them)
@@ -294,7 +294,7 @@ All times are UTC on the sample week's days 1–5. Run ids are 4400–4650. Repo
 ## 7. Judge guide outline (`docs/judge-guide.md`, WP-J1)
 1. **What it does,** in two sentences, plus the one-line rule: "We say 'Not your change' only with proof."
 2. **Install** (the link). This needs a site admin; the Teamwork Graph scopes need an org admin (VERIFIED, research). Time: about 2 minutes.
-3. **Load the sample week:** Apps → Same Cause → "Load sample week". It takes about N minutes (from SC3); watch the progress bar.
+3. **Load the sample week:** Apps → Why Red → "Load sample week". It takes about N minutes (from SC3); watch the progress bar.
 4. **The developer's view:** open SHOP-142, then SHOP-150. What to look for.
 5. **Turn on search, once:** the exact Connect click path with a screenshot, about M minutes (from SC1). Then wait for indexing (up to 30 minutes). What to type in Rovo Search ("tsc"). The Rovo Chat questions to ask ("What is breaking our builds this week?" and "Which causes touch SHOP-142?"). The "version {n}" on each card, and how the regression's Document changes to "Fixed on main" (design 6). Whether the app reads the graph (design 6.7) or writes only, said plainly.
 6. **See it work live:** "Send one more failure" → the comment on SHOP-201.
@@ -351,7 +351,7 @@ All times are UTC on the sample week's days 1–5. Run ids are 4400–4650. Repo
 | Org admin needed for graph scopes | Certain (VERIFIED) | Judges without org admin cannot connect | The judge guide says it up front; demo sites have it (Atlassian staff, 2026-11-11, per `research/marketplace-bonus.md`) | J1 |
 | Forge SQL or queue limits during seeding | Low | Seeding fails | Payload stays in SQL per the kit (C10); chunks of 25 | F1 |
 | Claude spend | Low | Cost | Kit caps, app caps, Console spend limit, no loops; about $0.003 per load (INFERRED) | F4 |
-| Same Cause is the first cut | Real | The entry is not submitted | Engine and data work finish by Dec 7 (Week B scored Dec 8 morning); the Forge wave is parallel; the checkpoint is honest | Main |
+| Why Red is the first cut | Real | The entry is not submitted | Engine and data work finish by Dec 7 (Week B scored Dec 8 morning); the Forge wave is parallel; the checkpoint is honest | Main |
 
 ---
 
@@ -368,14 +368,14 @@ All times are UTC on the sample week's days 1–5. Run ids are 4400–4650. Repo
 2. `forge login` once in a terminal (owner's API token).
 3. In the repo root:
    ```
-   forge register --name "Same Cause"
+   forge register --name "Why Red"
    forge variables set --environment development --encrypt ANTHROPIC_API_KEY <key from .secrets.env, typed by the owner>
    forge deploy -e development
    forge install --site <build-site>.atlassian.net --product jira -e development
    forge install --upgrade --site <build-site>.atlassian.net --product jira -e development   # after scope changes
    forge webtrigger                                                       # prints the ingest URL for the CI snippets
    ```
-4. **The admin Connect click** on each site: Atlassian Administration → Apps → Site → Connected apps → Same Cause → Connections → Connect. Needs an org admin. Browser access for the agent, or the owner does it (about 2 minutes).
+4. **The admin Connect click** on each site: Atlassian Administration → Apps → Site → Connected apps → Why Red → Connections → Connect. Needs an org admin. Browser access for the agent, or the owner does it (about 2 minutes).
 5. **Browser checks** of Rovo Search and Chat as the admin and as a second non-admin user (SC1 and check 11).
 6. **Fresh sites** for SC1 (×2 if retried), the fresh-site tests (Dec 12 and 13) and the video site: `forge site provision` or the developer site sign-up.
 7. **Production:**

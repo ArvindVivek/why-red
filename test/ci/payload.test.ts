@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BRAND } from '../../src/brand';
 import type { IngestPayload } from '../../src/contracts';
 
-const SCRIPT = resolve(__dirname, '../../ci/same-cause-post.sh');
+const SCRIPT = resolve(__dirname, '../../ci/why-red-post.sh');
 const SECRET = 'sekret-Zm9vYmFyYmF6cXV4-never-print-me';
 const MAX_BYTES = 65536;
 const run = promisify(execFile);
@@ -35,7 +35,7 @@ const git = (...args: string[]): string =>
   }).trim();
 
 beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), 'same-cause-ci-'));
+  root = mkdtempSync(join(tmpdir(), 'why-red-ci-'));
   repo = join(root, 'repo');
   logDir = join(root, 'logs');
   mkdirSync(repo);
@@ -79,10 +79,10 @@ function githubPr(extra: Record<string, string> = {}): Record<string, string> {
     GITHUB_SERVER_URL: 'https://github.com',
     ImageOS: 'ubuntu22',
     ImageVersion: '20241111.1',
-    SAME_CAUSE_STATUS: 'failure',
-    SAME_CAUSE_PR_OPENED_AT: '2026-11-20T09:30:00Z',
-    SAME_CAUSE_STARTED_AT: '2026-11-21T10:00:00Z',
-    SAME_CAUSE_DEFAULT_BRANCH: 'main',
+    WHY_RED_STATUS: 'failure',
+    WHY_RED_PR_OPENED_AT: '2026-11-20T09:30:00Z',
+    WHY_RED_STARTED_AT: '2026-11-21T10:00:00Z',
+    WHY_RED_DEFAULT_BRANCH: 'main',
     ...extra,
   };
 }
@@ -95,9 +95,9 @@ function bitbucketBranch(extra: Record<string, string> = {}): Record<string, str
     BITBUCKET_BRANCH: 'feature/PAY-7',
     BITBUCKET_COMMIT: '0123456789abcdef0123456789abcdef01234567',
     BITBUCKET_EXIT_CODE: '1',
-    SAME_CAUSE_RUNNER_IMAGE: 'node:22',
-    SAME_CAUSE_JOB: 'build',
-    SAME_CAUSE_STARTED_AT: '2026-11-21T11:00:00Z',
+    WHY_RED_RUNNER_IMAGE: 'node:22',
+    WHY_RED_JOB: 'build',
+    WHY_RED_STARTED_AT: '2026-11-21T11:00:00Z',
     ...extra,
   };
 }
@@ -107,7 +107,7 @@ interface Result { status: number | null; stdout: string; stderr: string }
 function runScript(env: Record<string, string>, cwd: string = repo): Result {
   const r = spawnSync('bash', [SCRIPT], {
     cwd,
-    env: baseEnv({ SAME_CAUSE_DRY_RUN: '1', SAME_CAUSE_SECRET: SECRET, ...env }),
+    env: baseEnv({ WHY_RED_DRY_RUN: '1', WHY_RED_SECRET: SECRET, ...env }),
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });
@@ -154,10 +154,10 @@ function expectIngestPayload(p: Record<string, unknown>): asserts p is Record<st
   }
 }
 
-describe('ci/same-cause-post.sh payload', () => {
+describe('ci/why-red-post.sh payload', () => {
   it('builds a valid payload for a failed GitHub pull request run', () => {
     const log = writeLog('gh.log', 'step 1\nError: connect ECONNREFUSED 127.0.0.1:5432\n');
-    const p = payloadOf(githubPr({ SAME_CAUSE_LOG: log }));
+    const p = payloadOf(githubPr({ WHY_RED_LOG: log }));
     expectIngestPayload(p);
     expect(p).toMatchObject({
       ci: 'github', repo: 'acme/web', branch: 'feature/PAY-7', defaultBranch: 'main',
@@ -172,7 +172,7 @@ describe('ci/same-cause-post.sh payload', () => {
 
   it('builds a valid payload for a failed Bitbucket branch run and sends no PR open time', () => {
     const log = writeLog('bb.log', 'npm ERR! code ELIFECYCLE\n');
-    const p = payloadOf(bitbucketBranch({ SAME_CAUSE_LOG: log, SAME_CAUSE_PR_OPENED_AT: '2026-01-01T00:00:00Z' }));
+    const p = payloadOf(bitbucketBranch({ WHY_RED_LOG: log, WHY_RED_PR_OPENED_AT: '2026-01-01T00:00:00Z' }));
     expectIngestPayload(p);
     expect(p).toMatchObject({
       ci: 'bitbucket', repo: 'acme/api', branch: 'feature/PAY-7', defaultBranch: 'main', branchShas,
@@ -192,12 +192,12 @@ describe('ci/same-cause-post.sh payload', () => {
   it('sends a passed run with no logTail and no junitXml, even when files exist', () => {
     const log = writeLog('pass.log', 'all green\n');
     const junit = writeLog('pass.xml', '<testsuites/>');
-    const p = payloadOf(githubPr({ SAME_CAUSE_STATUS: 'success', SAME_CAUSE_LOG: log, SAME_CAUSE_JUNIT: junit }));
+    const p = payloadOf(githubPr({ WHY_RED_STATUS: 'success', WHY_RED_LOG: log, WHY_RED_JUNIT: junit }));
     expectIngestPayload(p);
     expect(p.status).toBe('passed');
     expect(p).not.toHaveProperty('logTail');
     expect(p).not.toHaveProperty('junitXml');
-    const bb = payloadOf(bitbucketBranch({ BITBUCKET_EXIT_CODE: '0', SAME_CAUSE_LOG: log }));
+    const bb = payloadOf(bitbucketBranch({ BITBUCKET_EXIT_CODE: '0', WHY_RED_LOG: log }));
     expect(bb.status).toBe('passed');
     expect(bb).not.toHaveProperty('logTail');
   });
@@ -209,8 +209,8 @@ describe('ci/same-cause-post.sh payload', () => {
     expect(Buffer.byteLength(big)).toBeGreaterThan(MAX_BYTES * 5);
     const expectedTail = big.slice(-MAX_BYTES); // ASCII only, so characters equal bytes
     const p = payloadOf(githubPr({
-      SAME_CAUSE_LOG: writeLog('big.log', big),
-      SAME_CAUSE_JUNIT: writeLog('big.xml', `<a>${'x'.repeat(200000)}</a>`),
+      WHY_RED_LOG: writeLog('big.log', big),
+      WHY_RED_JUNIT: writeLog('big.xml', `<a>${'x'.repeat(200000)}</a>`),
     }));
     expectIngestPayload(p);
     expect(Buffer.byteLength(p.logTail as string)).toBe(MAX_BYTES);
@@ -221,13 +221,13 @@ describe('ci/same-cause-post.sh payload', () => {
 
   it('round-trips quotes, backslashes, newlines, tabs, control characters and Unicode exactly', () => {
     const tricky = 'say "hi"\\n C:\\temp\\file\nline2\ttabbed\r\nbell\u0007 esc\u001b[31mred\u001b[0m \u00e9\u4e2d\ud83d\ude00 {"a":[1,2]}\n';
-    const p = payloadOf(githubPr({ SAME_CAUSE_LOG: writeLog('tricky.log', tricky) }));
+    const p = payloadOf(githubPr({ WHY_RED_LOG: writeLog('tricky.log', tricky) }));
     expect(p.logTail).toBe(tricky);
   });
 
   it('drops invalid UTF-8 and NUL bytes so the JSON stays valid', () => {
     const raw = Buffer.concat([Buffer.from('before '), Buffer.from([0xff, 0xfe, 0x00, 0xc3]), Buffer.from(' after\n')]);
-    const p = payloadOf(githubPr({ SAME_CAUSE_LOG: writeLog('bad.log', raw) }));
+    const p = payloadOf(githubPr({ WHY_RED_LOG: writeLog('bad.log', raw) }));
     expectIngestPayload(p);
     expect(p.logTail).toBe('before  after\n');
   });
@@ -244,27 +244,27 @@ describe('ci/same-cause-post.sh payload', () => {
   });
 
   it('uses the ISO time of now when no start time is given', () => {
-    const p = payloadOf(githubPr({ SAME_CAUSE_STARTED_AT: '' }));
+    const p = payloadOf(githubPr({ WHY_RED_STARTED_AT: '' }));
     expect(isIso(p.startedAt)).toBe(true);
   });
 
   it.skipIf(!hasJq || !hasPython)('builds the same JSON with jq and with python3', () => {
     const log = writeLog('both.log', 'a "quoted" \\ value\nsecond line\u0001\n');
-    const env = githubPr({ SAME_CAUSE_LOG: log, SAME_CAUSE_JUNIT: writeLog('both.xml', '<x a="1"/>') });
-    const viaJq = JSON.parse(runScript({ ...env, SAME_CAUSE_JSON_TOOL: 'jq' }).stdout) as unknown;
-    const viaPy = JSON.parse(runScript({ ...env, SAME_CAUSE_JSON_TOOL: 'python3' }).stdout) as unknown;
+    const env = githubPr({ WHY_RED_LOG: log, WHY_RED_JUNIT: writeLog('both.xml', '<x a="1"/>') });
+    const viaJq = JSON.parse(runScript({ ...env, WHY_RED_JSON_TOOL: 'jq' }).stdout) as unknown;
+    const viaPy = JSON.parse(runScript({ ...env, WHY_RED_JSON_TOOL: 'python3' }).stdout) as unknown;
     expect(viaPy).toEqual(viaJq);
   });
 
   it.skipIf(!hasPython)('works with python3 alone', () => {
     const tricky = 'q"uote \\ back\nnew\n';
-    const p = payloadOf(githubPr({ SAME_CAUSE_JSON_TOOL: 'python3', SAME_CAUSE_LOG: writeLog('py.log', tricky) }));
+    const p = payloadOf(githubPr({ WHY_RED_JSON_TOOL: 'python3', WHY_RED_LOG: writeLog('py.log', tricky) }));
     expectIngestPayload(p);
     expect(p.logTail).toBe(tricky);
   });
 
   it('prints one plain warning and exits 0 when no JSON tool is available', () => {
-    const r = runScript(githubPr({ SAME_CAUSE_JSON_TOOL: 'nothing' }));
+    const r = runScript(githubPr({ WHY_RED_JSON_TOOL: 'nothing' }));
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
     expect(r.stderr.trim().split('\n')).toHaveLength(1);
@@ -272,29 +272,29 @@ describe('ci/same-cause-post.sh payload', () => {
   });
 });
 
-describe('ci/same-cause-post.sh posting', () => {
+describe('ci/why-red-post.sh posting', () => {
   it('exits 0 with a warning when the URL is missing (not a dry run)', () => {
-    const r = runScript(githubPr({ SAME_CAUSE_DRY_RUN: '0' }));
+    const r = runScript(githubPr({ WHY_RED_DRY_RUN: '0' }));
     expect(r.status).toBe(0);
-    expect(r.stderr).toMatch(/warning: SAME_CAUSE_URL or SAME_CAUSE_SECRET is not set/);
+    expect(r.stderr).toMatch(/warning: WHY_RED_URL or WHY_RED_SECRET is not set/);
     expect(r.stderr.trim().split('\n')).toHaveLength(1);
   });
 
   it('exits 0 with a warning when the server cannot be reached, and never prints the secret', () => {
-    const r = runScript(githubPr({ SAME_CAUSE_DRY_RUN: '0', SAME_CAUSE_URL: 'http://127.0.0.1:1/ingest' }));
+    const r = runScript(githubPr({ WHY_RED_DRY_RUN: '0', WHY_RED_URL: 'http://127.0.0.1:1/ingest' }));
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/warning: could not post/);
     expect(r.stdout + r.stderr).not.toContain(SECRET);
   });
 
   it('exits 0 outside a supported CI', () => {
-    const r = runScript({ SAME_CAUSE_STATUS: 'failure' });
+    const r = runScript({ WHY_RED_STATUS: 'failure' });
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/no supported CI/);
   });
 
   it('never prints the secret in a dry run', () => {
-    const r = runScript(githubPr({ SAME_CAUSE_LOG: writeLog('s.log', 'x\n') }));
+    const r = runScript(githubPr({ WHY_RED_LOG: writeLog('s.log', 'x\n') }));
     expect(r.status).toBe(0);
     expect(r.stdout + r.stderr).not.toContain(SECRET);
   });
@@ -316,9 +316,9 @@ describe('ci/same-cause-post.sh posting', () => {
       const { stdout, stderr } = await run('bash', [SCRIPT], {
         cwd: repo,
         env: baseEnv(githubPr({
-          SAME_CAUSE_URL: `http://127.0.0.1:${port}/ingest`,
-          SAME_CAUSE_SECRET: SECRET,
-          SAME_CAUSE_LOG: writeLog('post.log', 'boom\n'),
+          WHY_RED_URL: `http://127.0.0.1:${port}/ingest`,
+          WHY_RED_SECRET: SECRET,
+          WHY_RED_LOG: writeLog('post.log', 'boom\n'),
         })),
       });
       expect(seen).toHaveLength(1);

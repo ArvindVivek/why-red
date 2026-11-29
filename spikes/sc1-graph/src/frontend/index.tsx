@@ -89,7 +89,7 @@ const App = () => {
       ) : (
         <SectionMessage appearance="warning" title="Not connected yet">
           <Text>
-            Do the admin Connect click: Atlassian Administration, Apps, Site, Connected apps, Same Cause SC1,
+            Do the admin Connect click: Atlassian Administration, Apps, Site, Connected apps, Why Red SC1,
             Connections, Connect. Then press Refresh.
           </Text>
         </SectionMessage>

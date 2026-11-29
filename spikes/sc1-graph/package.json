@@ -1,5 +1,5 @@
 {
-  "name": "same-cause-sc1-graph",
+  "name": "why-red-sc1-graph",
   "version": "0.0.1",
   "private": true,
   "description": "Spike SC1 (kill gate G1): one atlassian:document through graph:connector, found in Rovo Search.",

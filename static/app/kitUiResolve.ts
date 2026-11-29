@@ -14,7 +14,7 @@ const anchor = path.join(appSrc, 'main.tsx');
 
 export function kitUiResolve(): Plugin {
   return {
-    name: 'same-cause-kit-ui-resolve',
+    name: 'why-red-kit-ui-resolve',
     enforce: 'pre',
     async resolveId(source, importer, options) {
       if (!importer || !importer.startsWith(kitUi)) return null;

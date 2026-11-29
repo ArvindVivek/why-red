@@ -1,4 +1,4 @@
-# Same Cause manifest (design 3.1; lead-owned). Display names here mirror src/brand.ts, because Forge cannot
+# Why Red manifest (design 3.1; lead-owned). Display names here mirror src/brand.ts, because Forge cannot
 # import TypeScript. Keys marked "verify" are settled by spike SC1 (spikes/sc1-graph) before the Dec 8 deploy.
 app:
   id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register` (owner unlock)
@@ -25,7 +25,7 @@ modules:
       interval: day
   jira:issueContext:
     - key: verdict
-      title: Same Cause
+      title: Why Red
       label: Build check
       resource: verdict-ui
       render: native
@@ -34,17 +34,17 @@ modules:
       dynamicProperties:
         function: verdict-dynamic
   jira:globalPage:
-    - key: same-cause
-      title: Same Cause
+    - key: why-red
+      title: Why Red
       resource: app-ui
       resolver:
         function: app-resolver
   graph:connector:
-    - key: same-cause-causes
-      name: Same Cause
+    - key: why-red-causes
+      name: Why Red
       icons:
-        light: https://example.invalid/same-cause-light.svg # verify in SC1: https URL or resource:
-        dark: https://example.invalid/same-cause-dark.svg
+        light: https://example.invalid/why-red-light.svg # verify in SC1: https URL or resource:
+        dark: https://example.invalid/why-red-dark.svg
       objectTypes:
         - atlassian:document
       datasource:
@@ -55,8 +55,8 @@ modules:
         syncFidelity: upsert
         supportsIncrementalSync: true
   rovo:agent:
-    - key: same-cause-agent
-      name: Same Cause
+    - key: why-red-agent
+      name: Why Red
       description: Tells you whether a red build on a Jira work item is your change, and shows the evidence.
       prompt: resource:agent;prompt.md
       conversationStarters:
@@ -80,7 +80,7 @@ modules:
           title: CI run link
           type: string
           required: false
-          description: The link to a CI run that Same Cause has seen.
+          description: The link to a CI run that Why Red has seen.
   function:
     - key: ingest-fn
       handler: index.ingest

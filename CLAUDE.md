@@ -1,4 +1,4 @@
-# Same Cause: build manual
+# Why Red: build manual
 
 Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integration. A Forge app on Jira:
 - It tells a developer, on their own work item, whether a red CI build is their change, with proof.
@@ -16,7 +16,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **Next:** the spikes as soon as the owner unlocks, then WP-F3 and WP-F5; WP-D3 after the Dec 6 freeze.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
-  - Same Cause is the portfolio's first cut at the Dec 11 checkpoint.
+  - Why Red is the portfolio's first cut at the Dec 11 checkpoint.
 - **Blocked on the owner unlock:** all cloud steps (build-plan section 11). **Unlock deadline: Dec 1, 18:00.** If it is missed, G1 slips day for day, and the entry stops if SC1 has not passed by Dec 6.
 - **Week B:** captured Dec 6 18:00 to Dec 7; scored once on Dec 8 morning, before the deploy.
 - **Advisor review applied 2026-11-28** (build-plan section 13): honest data wording, hold-out disclosure, early Rovo shot, graph depth plus an optional read (design 6.7, WP-F9), plum accent.
@@ -55,7 +55,7 @@ static/app/                  the app page (Custom UI)
 seed/                        weekA/, weekB/ payloads, *.truth.json, FROZEN.json
 demo/                        sources/ (real failing repos), capture/, raw/, schedule.ts, scenarios.ts, build-seed.ts
 eval/results/                eval outputs (weekA.rules.json …)
-ci/                          same-cause-post.sh, github-actions.yml, bitbucket-pipelines.yml
+ci/                          why-red-post.sh, github-actions.yml, bitbucket-pipelines.yml
 spikes/                      sc1-graph, sc2-lozenge, sc3-ingest, RESULTS.md
 test/                        mirrors src/; property tests in test/engine/verdict.property.test.ts
 docs/                        research, design, build-plan, video-script, submission-form, judge-guide (Dec 10)
@@ -64,13 +64,13 @@ docs/                        research, design, build-plan, video-script, submiss
 ## Commands
 All commands run from the repo root through `npm --prefix`. Never use a `cd … &&` chain.
 ```
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run gate:local   # typecheck, lint, test, build, kit:check
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run gate         # gate:local + forge lint
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" test
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run eval -- --week A --ai rules
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run seed:build -- --week A
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause" run freeze       # lead only, Dec 6
-node "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/scripts/sync-kit.mjs" --check   # from Dec 1 only
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red" run gate:local   # typecheck, lint, test, build, kit:check
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red" run gate         # gate:local + forge lint
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red" test
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red" run eval -- --week A --ai rules
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red" run seed:build -- --week A
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red" run freeze       # lead only, Dec 6
+node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit.mjs" --check   # from Dec 1 only
 ```
 - **Before the Dec 1 kit sync,** `scripts/sync-kit.mjs` does not exist and `gate:local` skips `kit:check`. Report "kit check skipped (pre-sync)". On Dec 1 the lead adds the script as a thin wrapper that calls the kit's own sync script, and puts `kit:check` back.
 - **Syncing the kit (lead, Dec 1):** follow the kit's CLAUDE.md, "Releasing a kit version", with tag `v0.1.0`.

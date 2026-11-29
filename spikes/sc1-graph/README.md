@@ -42,18 +42,18 @@ Every unsettled API detail is marked `// VERIFY in SC1:` in the code. Search for
 
 ### 1. Install and type-check (local, no unlock needed)
 ```
-npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc1-graph" install --no-audit --no-fund
-npx --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc1-graph" tsc --noEmit -p "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc1-graph/tsconfig.json"
+npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc1-graph" install --no-audit --no-fund
+npx --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc1-graph" tsc --noEmit -p "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc1-graph/tsconfig.json"
 ```
 Expect no output from `tsc` (0 errors).
 
 ### 2. Register, lint, deploy, install (owner unlock)
 The Forge CLI works on the folder it is run in, so open a terminal in this folder first:
 ```
-cd "/Users/arvind/Documents/Hackathons/Codegeist 2026/same-cause/spikes/sc1-graph"
+cd "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/spikes/sc1-graph"
 forge settings set usage-analytics false     # once per Mac; the first run otherwise stops on a consent prompt
 forge login                                  # owner, once
-forge register --name "Same Cause SC1"       # rewrites app.id in manifest.yml
+forge register --name "Why Red SC1"       # rewrites app.id in manifest.yml
 forge lint
 forge deploy -e development
 forge install --site <site>.atlassian.net --product jira -e development
@@ -71,7 +71,7 @@ Pick `sc1-trigger`. Keep the URL private (anyone with it can write a spike Docum
 ### 4. The Connect click, timed as a judge would do it
 A judge reads one sentence and clicks. Do the same, and do not hurry or skip ahead.
 1. In the admin browser, open `https://admin.atlassian.com`. **Start the stopwatch** when the page has loaded.
-2. Click **Apps**, then **Site** (pick `<site>` if asked), then **Connected apps**, then **Same Cause SC1**, then
+2. Click **Apps**, then **Site** (pick `<site>` if asked), then **Connected apps**, then **Why Red SC1**, then
    the **Connections** tab, then **Connect**. Type the nickname `SC1` and confirm.
 3. **Stop the stopwatch** when the page shows the connection as connected. Note the wall-clock time `T_connect`.
 4. Screenshot every screen on the way: `shots/sc1-connect-1.png`, `shots/sc1-connect-2.png`, … The last one must

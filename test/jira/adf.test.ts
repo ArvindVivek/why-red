@@ -91,7 +91,7 @@ describe('toAdf', () => {
       'Error: Cannot find module `left-pad`',
       '```',
       '',
-      'Filed by Same Cause because: main failed 2 times in a row.',
+      'Filed by Why Red because: main failed 2 times in a row.',
     ].join('\n');
     const link = (u: string) => t(u, [{ type: 'link', attrs: { href: u } }]);
     expect(toAdf(text)).toEqual(doc(
@@ -105,7 +105,7 @@ describe('toAdf', () => {
         ],
       },
       { type: 'codeBlock', content: [t('Error: Cannot find module `left-pad`')] },
-      p(t('Filed by Same Cause because: main failed 2 times in a row.')),
+      p(t('Filed by Why Red because: main failed 2 times in a row.')),
     ));
   });
 });

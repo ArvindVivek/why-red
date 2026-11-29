@@ -1,4 +1,4 @@
-# Same Cause: research
+# Why Red: research
 
 Researched 2026-11-27 (planning repo) and 2026-11-28 (this pass). Every claim carries a label:
 - **VERIFIED**: read on the primary source. The note says who read it and when.
@@ -7,7 +7,7 @@ Researched 2026-11-27 (planning repo) and 2026-11-28 (this pass). Every claim ca
 
 Planning sources (read-only, outside this repo): `../codegeist-2026/docs/entries/flake-atlas.md`, `../codegeist-2026/docs/research/review-flake-atlas.md`, `../codegeist-2026/docs/10-final-ideas.md` (sections 1, 4, 5, 6, 8), `../codegeist-2026/docs/research/market-size.md` (section 4).
 
-**One sentence, one user (review, required change 3):** "Your build is red. Same Cause tells you whether it is your change, and files one Jira issue for the real cause instead of forty."
+**One sentence, one user (review, required change 3):** "Your build is red. Why Red tells you whether it is your change, and files one Jira issue for the real cause instead of forty."
 
 ---
 
@@ -143,7 +143,7 @@ About 10 contest repos declare `graph:connector` in a manifest:
 ### Feature table (capabilities as rows)
 Legend: **Yes** / **No** / **Partly** (explained) / **?** (not stated in the source we read).
 
-| Capability | **Same Cause** | Déjà-vu CI | ShipProof | FlakeLens | Trunk | Datadog | Bitbucket (Tests + Rovo) | Marketplace per-test apps |
+| Capability | **Why Red** | Déjà-vu CI | ShipProof | FlakeLens | Trunk | Datadog | Bitbucket (Tests + Rovo) | Marketplace per-test apps |
 |---|---|---|---|---|---|---|---|---|
 | Verdict on the developer's own Jira work item | **Yes**: status lozenge in the issue sidebar, plus a panel (spike SC2) | Partly: issue context text plus a panel | Partly (an issue panel shows the failure category on the story; no "is it my change" answer) | No | No (PR comment) | No | No | No |
 | "Not your change" backed by a **named run that cannot contain the change** | **Yes**: a rule, with an evidence line and run link | Partly: "predates that fix" is factual; "unrelated to your PR" is "Probably" | No | No | No | No | No | No |

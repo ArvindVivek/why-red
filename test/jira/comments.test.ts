@@ -116,7 +116,7 @@ describe('applyComment', () => {
 
     await applyComment(store, action, { cause, runs });
 
-    expect(fake.kitState.seedTags).toEqual(['same-cause-sample']);
+    expect(fake.kitState.seedTags).toEqual(['why-red-sample']);
   });
 });
 
