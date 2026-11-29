@@ -10,14 +10,16 @@
 //   index.whyRed              src/rovo/whyRed.ts             (WP-F5)
 //   kit handlers              re-exported from src/kit after the Dec 1 sync (kit contract C10 names:
 //                             jobConsumer as kitJobConsumer, reaperTrigger as kitReaper, installTrigger as kitInstall)
+import { BRAND } from './brand';
 import { registerAllJobs } from './jobs/registry';
 
 registerAllJobs();
 
 function notReady(name: string) {
   return async (): Promise<{ statusCode: number; body: string }> => {
-    console.error(`[same-cause] handler ${name} is not built yet`);
-    return { statusCode: 503, body: JSON.stringify({ message: 'Same Cause is still being set up. Try again later.' }) };
+    console.error(`[${BRAND.slug}] handler ${name} is not built yet`);
+    const message = `${BRAND.displayName} is still being set up. Try again later.`;
+    return { statusCode: 503, body: JSON.stringify({ message }) };
   };
 }
 
@@ -28,7 +30,7 @@ export const verdictResolver = notReady('verdictResolver');
 export const verdictDynamic = notReady('verdictDynamic');
 export const appResolver = notReady('appResolver');
 export const onConnectionChange = async (): Promise<{ success: boolean }> => {
-  console.error('[same-cause] handler onConnectionChange is not built yet');
+  console.error(`[${BRAND.slug}] handler onConnectionChange is not built yet`);
   return { success: false };
 };
 export const whyRed = notReady('whyRed');
