@@ -15,3 +15,6 @@ export { issueActionsFor, commentTextFor } from './issueRules';
 export { perTestCount } from './baseline';
 export { verdictFor } from './verdict';
 export { nextStepFor, nextStepWithoutCause, type NextStepContext } from './nextStep';
+export { processRun, failureRecordsFor, CAUSE_ID_PREFIX, type ProcessResult } from './pipeline';
+export { replay, runRecordOf, idemKeyOf, comparePayloads, DRY_JIRA_PREFIX, type ReplayOptions, type ReplayResult } from './replay';
+export { rulesHash, rulesHashOf, rulesInput, canonicalJson, RULES_HASH_HEX_LEN } from './rulesHash';

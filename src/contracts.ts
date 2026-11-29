@@ -79,4 +79,7 @@ export declare function nextStepFor(v: Pick<Verdict, 'verdict'>, cause: Cause, c
 export declare function perTestCount(runs: RunRecord[], failures: FailureRecord[]): number;
 export declare function rulesHash(): string;
 export declare function processRun(store: Store, ai: CauseAI, run: RunRecord, extracted: ExtractedFailure[]): Promise<{ causeIds: string[]; actions: IssueAction[]; verdicts: Verdict[] }>;
-export declare function replay(payloads: IngestPayload[], ai: CauseAI, store?: Store): Promise<{ store: Store; actions: IssueAction[] }>;
+// opts: { source?: RunSource (default 'weekA'); dryJira?: boolean (default true: fake EVAL-n keys so later runs see filed issues) }.
+// verdicts: every verdict computed along the way, which the eval scores.
+export declare function replay(payloads: IngestPayload[], ai: CauseAI, store?: Store,
+  opts?: { source?: RunSource; dryJira?: boolean }): Promise<{ store: Store; actions: IssueAction[]; verdicts: Verdict[] }>;
