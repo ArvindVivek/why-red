@@ -67,12 +67,12 @@ Layout: a single page with one main column and one rail. On narrow screens the r
    - The AI title, if AI is on.
    It writes nothing to Jira.
 2. **Proof strip:**
-   - "Tuning week (A): precision 0.97, recall 0.94, 6 of 6 causes."
-   - "Hold-out week (B), never tuned on: precision P, recall R, n of 5 causes."
+   - "Tuning week (A): Found 6 of 6 real causes, 0 wrong groupings."
+   - "Hold-out week (B), never tuned on: Found n of 5 real causes, n wrong groupings."
    - "Wrong 'Not your change': 0."
    - "AI: 21 calls, $0.003."
    - Under the lines, in small text: "We chose the hold-out causes; the rules were frozen before any of its logs existed." (section 8).
-   "How we measured" opens the per-cause table and `rules_hash`. Numbers are illustrative here; the page shows real ones.
+   "How we measured" opens what the two counts mean, each week's precision and recall, the per-cause table and `rules_hash`. The help button beside the title carries the same precision and recall, each with one plain line on what it means. Numbers are illustrative here; the page shows real ones. (Plain counts lead since the 2026-11-29 polish pass; the two week lines printed precision and recall before.)
 3. **Setup:**
    - (a) "Add to your CI": GitHub Actions and Bitbucket Pipelines tabs. Each has a copy button, the per-install web trigger URL and secret (masked, with a reveal), and "Send a test post".
    - (b) The **Connect card** (section 6.6).
@@ -672,8 +672,10 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
   | Causes found | 6/6 | reported |
 
 - **Proof strip copy** (section 1.2, rail item 2), exactly:
-  - "Tuning week (A): precision {P}, recall {R}, {n} of 6 causes."
-  - "Hold-out week (B), never tuned on: precision {P}, recall {R}, {n} of 5 causes."
+  - "Tuning week (A): Found {n} of 6 real causes, {w} wrong groupings."
+  - "Hold-out week (B), never tuned on: Found {n} of 5 real causes, {w} wrong groupings."
+  - A week with no score reads "Not scored yet." `{n}` is `causesFound`. `{w}` counts the groups that mix failures from more than one real cause: the distinct `perCause[].predicted` whose purity is under 1, and at least 1 whenever precision is under 1 (`wrongGroupings` in `static/app/src/components/ProofStrip.tsx`). One reads "1 wrong grouping."
+  - Precision and recall are one step away, never on the lines: the help button shows "Precision {P}: of the failures we grouped together, how many truly share a cause." and "Recall {R}: of the failures that truly share a cause, how many we grouped together.", and "How we measured" shows them per week.
   - "Wrong 'Not your change': {n}."
   - "AI: {calls} calls, ${cost}."
   - The disclosure line: "We chose the hold-out causes; the rules were frozen before any of its logs existed." It is always shown, never behind "How we measured". It is honest about the limit: Week B holds out the logs, not the choice of causes.

@@ -42,7 +42,7 @@ describe('App', () => {
     expect(screen.queryByTestId('page-skeleton')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).filter((h) => h.className === 'sc-cause-title')).toHaveLength(6);
     expect(screen.getByTestId('outage-banner').textContent).toContain('Simulated for the demo.');
-    expect(screen.getByTestId('proof-strip').textContent).toContain('Tuning week (A): precision 1.00, recall 1.00, 6 of 6 causes.');
+    expect(screen.getByTestId('proof-strip').textContent).toContain('Tuning week (A): Found 6 of 6 real causes, 0 wrong groupings.');
     expect(document.title).toBe('Why Red');
   });
 

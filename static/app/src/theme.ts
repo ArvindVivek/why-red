@@ -249,6 +249,8 @@ export const PAGE_CSS = `${SHELL_CSS}
 .sc-proof strong { font-weight: 600; }
 .sc-proof .sc-proof-week > strong { display: block; }
 .sc-proof-why { display: flex; align-items: center; gap: ${space.s050}; margin-top: 2px; font: ${fonts.small}; color: ${colors.textSubtle}; }
+/* A tooltip that says more than one thing: one line each. */
+.sc-tip { display: flex; flex-direction: column; gap: ${space.s050}; }
 
 .sc-setup { padding: ${space.s200} 0 0; overflow: hidden; }
 .sc-setup > .sc-section-title { padding: 0 ${space.s200}; margin-bottom: ${space.s150}; }

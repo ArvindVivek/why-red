@@ -9,25 +9,69 @@ import type { EvalView, Overview } from '../../../../src/resolverContracts';
 /** Design 8: shown always, never behind "How we measured". It is honest about the limit of the hold-out. */
 export const DISCLOSURE = 'We chose the hold-out causes; the rules were frozen before any of its logs existed.';
 
-/** The two scoring words, in plain English at first contact (the eval scores pairs of failures, design 8). */
-export const SCORE_HELP = 'Precision: of the failures we grouped together, how many truly share a cause. '
-  + 'Recall: of the failures that truly share a cause, how many we grouped together. 1.00 is a perfect score.';
+// The two scoring words, each in one plain line (the eval scores pairs of failures, design 8). The panel leads with
+// plain counts, so these and the exact scores sit one step away: on the help button and under "How we measured".
+const PRECISION_MEANS = 'of the failures we grouped together, how many truly share a cause.';
+const RECALL_MEANS = 'of the failures that truly share a cause, how many we grouped together.';
+const PERFECT = '1.00 is a perfect score.';
+export const SCORE_HELP = `Precision: ${PRECISION_MEANS} Recall: ${RECALL_MEANS} ${PERFECT}`;
+
+/** What the panel's two plain counts mean. The 80% is FOUND_SHARE and FOUND_PURITY in src/eval/score.ts (design 8). */
+export const COUNT_HELP = 'A real cause counts as found when one of our groups holds at least 80% of its failures, '
+  + 'and at least 80% of that group is that cause. A wrong grouping is a group that mixes failures from more than one real cause.';
 
 const score = (n: number): string => n.toFixed(2);
+
+// A score that came through JSON on its way here can sit a hair under 1; anything closer than this is a clean 1.
+const CLEAN = 1 - 1e-9;
+
+/**
+ * How many groups mix failures from more than one real cause. Each per-cause row names the group that holds most of
+ * that cause and how much of the group is that cause, so a row under 100% is a mixed group. A precision under 1 with
+ * no such row means a smaller group is mixed, and the count is then 1, never a false 0.
+ */
+export function wrongGroupings(view: EvalView): number {
+  const mixed = new Set(view.perCause.filter((r) => r.purity < CLEAN).map((r) => r.predicted));
+  return Math.max(mixed.size, view.precision < CLEAN ? 1 : 0);
+}
+
+/** A week's result in plain counts: "Found 6 of 6 real causes, 0 wrong groupings." */
+function plainScore(view: EvalView): string {
+  const wrong = wrongGroupings(view);
+  return `Found ${view.causesFound} of ${view.causesTotal} real causes, ${wrong} wrong ${wrong === 1 ? 'grouping' : 'groupings'}.`;
+}
 
 /** The four proof lines, with the exact wording from design 8. */
 export function proofLines(evals: Overview['evals'], ai: Overview['ai']): string[] {
   const { weekA, weekB } = evals;
   const wrong = (weekA?.wrongNotYours ?? 0) + (weekB?.wrongNotYours ?? 0);
   return [
-    weekA
-      ? `Tuning week (A): precision ${score(weekA.precision)}, recall ${score(weekA.recall)}, ${weekA.causesFound} of ${weekA.causesTotal} causes.`
-      : 'Tuning week (A): not scored yet.',
-    weekB
-      ? `Hold-out week (B), never tuned on: precision ${score(weekB.precision)}, recall ${score(weekB.recall)}, ${weekB.causesFound} of ${weekB.causesTotal} causes.`
-      : 'Hold-out week (B), never tuned on: not scored yet.',
+    `Tuning week (A): ${weekA ? plainScore(weekA) : 'Not scored yet.'}`,
+    `Hold-out week (B), never tuned on: ${weekB ? plainScore(weekB) : 'Not scored yet.'}`,
     weekA || weekB ? `Wrong 'Not your change': ${wrong}.` : "Wrong 'Not your change': not scored yet.",
     `AI: ${ai.calls} calls, $${ai.costUsd.toFixed(3)}.`,
+  ];
+}
+
+/** One week's exact scores: "Precision 1.00, recall 1.00." */
+export function exactScore(view: EvalView): string {
+  return `Precision ${score(view.precision)}, recall ${score(view.recall)}.`;
+}
+
+/**
+ * The help button's lines: each scoring word with its number and its meaning. One scored week reads "Precision 1.00:
+ * ..."; two read "Precision 1.00 (tuning week), 0.90 (hold-out week): ..."; none gives the meanings alone.
+ */
+export function scoreHelp(evals: Overview['evals']): string[] {
+  const weeks = [{ name: 'tuning week', view: evals.weekA }, { name: 'hold-out week', view: evals.weekB }]
+    .flatMap((w) => (w.view ? [{ name: w.name, view: w.view }] : []));
+  if (weeks.length === 0) return [`Precision: ${PRECISION_MEANS}`, `Recall: ${RECALL_MEANS}`];
+  const numbers = (pick: (v: EvalView) => number): string =>
+    weeks.map((w) => (weeks.length === 1 ? score(pick(w.view)) : `${score(pick(w.view))} (${w.name})`)).join(', ');
+  return [
+    `Precision ${numbers((v) => v.precision)}: ${PRECISION_MEANS}`,
+    `Recall ${numbers((v) => v.recall)}: ${RECALL_MEANS}`,
+    PERFECT,
   ];
 }
 
@@ -59,6 +103,7 @@ function PerCause({ title, view }: { title: string; view: EvalView }) {
   return (
     <div className="sc-stack">
       <h4 className="sc-label" style={{ margin: 0 }}>{title}</h4>
+      <p className="sc-p">{exactScore(view)}</p>
       <table style={{ width: '100%', borderCollapse: 'collapse', font: 'inherit', margin: 0 }}>
         <thead>
           <tr className="sc-sub">
@@ -70,7 +115,8 @@ function PerCause({ title, view }: { title: string; view: EvalView }) {
         <tbody>
           {view.perCause.map((r) => (
             <tr key={r.trueCause} className="sc-p">
-              <td style={{ padding: '2px 8px 2px 0' }}>{r.trueCause}</td>
+              {/* The label this cause has in the eval's answer key: an id, so it is set as code. */}
+              <td style={{ padding: '2px 8px 2px 0' }}><span className="sc-code sc-code-word">{r.trueCause}</span></td>
               <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{r.failures}</td>
               <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Math.round(r.purity * 100)}%</td>
             </tr>
@@ -90,12 +136,15 @@ export function ProofStrip({ evals, ai }: { evals: Overview['evals']; ai: Overvi
   const id = useId();
   const [tuning, holdOut, wrong, aiLine] = proofLines(evals, ai);
   const wait = holdOutWait(evals);
+  const help = (
+    <span className="sc-tip">{scoreHelp(evals).map((line) => <span key={line}>{line}</span>)}</span>
+  );
   return (
     <section className="sc-card" aria-labelledby={`${id}-t`} data-testid="proof-strip">
       <div className="sc-row" style={{ gap: 4, marginBottom: 8 }}>
         <h2 id={`${id}-t`} className="sc-section-title" style={{ marginBottom: 0 }}>Proof</h2>
-        <Tooltip content={SCORE_HELP}>
-          <button type="button" className="sc-help" aria-label="What do precision and recall mean?"><HelpIcon label="" /></button>
+        <Tooltip content={help}>
+          <button type="button" className="sc-help" aria-label="The exact scores: precision and recall"><HelpIcon label="" /></button>
         </Tooltip>
       </div>
       <ul className="sc-proof">
@@ -118,7 +167,10 @@ export function ProofStrip({ evals, ai }: { evals: Overview['evals']; ai: Overvi
       </button>
       {open ? (
         <div id={`${id}-d`} className="sc-stack" style={{ marginTop: 8, gap: 16 }}>
-          <p className="sc-sub">{SCORE_HELP}</p>
+          <div className="sc-stack">
+            <p className="sc-sub">{COUNT_HELP}</p>
+            <p className="sc-sub">{SCORE_HELP}</p>
+          </div>
           {evals.weekA ? <PerCause title="Tuning week (A)" view={evals.weekA} /> : null}
           {evals.weekB ? <PerCause title="Hold-out week (B)" view={evals.weekB} /> : null}
           {!evals.weekA && !evals.weekB ? <p className="sc-sub">Nothing has been scored on this site yet.</p> : null}

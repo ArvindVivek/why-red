@@ -12,7 +12,7 @@ import { CauseList } from './CauseList';
 import { CollapseSlot } from './CollapseSlot';
 import { ConnectCard } from './ConnectCard';
 import { CountStrip, sourceNote } from './CountStrip';
-import { DISCLOSURE, ProofStrip, SCORE_HELP, holdOutWait, proofLines } from './ProofStrip';
+import { COUNT_HELP, DISCLOSURE, ProofStrip, SCORE_HELP, exactScore, holdOutWait, proofLines, scoreHelp, wrongGroupings } from './ProofStrip';
 import { OutageBanner } from './OutageBanner';
 
 let overview: Overview;
@@ -196,8 +196,8 @@ describe('ConnectCard', () => {
 describe('ProofStrip', () => {
   it('prints the four lines from design 8, character for character', () => {
     expect(proofLines(overview.evals, overview.ai)).toEqual([
-      'Tuning week (A): precision 1.00, recall 1.00, 6 of 6 causes.',
-      'Hold-out week (B), never tuned on: not scored yet.',
+      'Tuning week (A): Found 6 of 6 real causes, 0 wrong groupings.',
+      'Hold-out week (B), never tuned on: Not scored yet.',
       "Wrong 'Not your change': 0.",
       'AI: 18 calls, $0.001.',
     ]);
@@ -207,8 +207,23 @@ describe('ProofStrip', () => {
     const weekA = overview.evals.weekA;
     if (!weekA) throw new Error('mock has week A');
     const lines = proofLines({ weekA, weekB: { ...weekA, precision: 0.9, recall: 0.8, causesFound: 4, causesTotal: 5, wrongNotYours: 1 } }, overview.ai);
-    expect(lines[1]).toBe('Hold-out week (B), never tuned on: precision 0.90, recall 0.80, 4 of 5 causes.');
+    expect(lines[1]).toBe('Hold-out week (B), never tuned on: Found 4 of 5 real causes, 1 wrong grouping.');
     expect(lines[2]).toBe("Wrong 'Not your change': 1.");
+  });
+
+  it('counts wrong groupings from the scores: each mixed group once, and never 0 when precision is under 1', () => {
+    const weekA = overview.evals.weekA;
+    if (!weekA) throw new Error('mock has week A');
+    const row = (trueCause: string, predicted: string, purity: number) => ({ trueCause, predicted, failures: 10, purity });
+    expect(weekA.precision).toBe(1);
+    expect(wrongGroupings(weekA)).toBe(0);
+    // Two real causes landed in one group: that is one wrong grouping, not two.
+    expect(wrongGroupings({ ...weekA, precision: 0.7, perCause: [row('a', 'g1', 0.6), row('b', 'g1', 0.4), row('c', 'g2', 1)] })).toBe(1);
+    expect(wrongGroupings({ ...weekA, precision: 0.7, perCause: [row('a', 'g1', 0.6), row('b', 'g2', 0.9), row('c', 'g3', 1)] })).toBe(2);
+    // A small mixed group that is no cause's main group still lowers precision, so the count is not a false 0.
+    expect(wrongGroupings({ ...weekA, precision: 0.98, perCause: [row('a', 'g1', 1), row('b', 'g2', 1)] })).toBe(1);
+    // A 1 that lost a hair to rounding on its way through storage is still a clean score.
+    expect(wrongGroupings({ ...weekA, precision: 1 - 1e-12, perCause: [row('a', 'g1', 1 - 1e-12)] })).toBe(0);
   });
 
   it('always shows the disclosure line, and opens the per-cause table and rules version on demand', () => {
@@ -237,16 +252,46 @@ describe('ProofStrip', () => {
 
   it('explains precision and recall in plain words, on the help button and under How we measured', () => {
     render(<ProofStrip evals={overview.evals} ai={overview.ai} />);
-    expect(screen.getByRole('button', { name: 'What do precision and recall mean?' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'The exact scores: precision and recall' })).toBeTruthy();
     expect(screen.queryByText(SCORE_HELP)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'How we measured' }));
     expect(screen.getByText(SCORE_HELP)).toBeTruthy();
   });
 
+  it('leads with plain counts: the two scoring words and the exact scores wait on the help button and under How we measured', () => {
+    render(<ProofStrip evals={overview.evals} ai={overview.ai} />);
+    const strip = screen.getByTestId('proof-strip');
+    expect(strip.textContent).toContain('Found 6 of 6 real causes, 0 wrong groupings.');
+    expect(strip.textContent).not.toMatch(/precision|recall/i);
+    fireEvent.click(screen.getByRole('button', { name: 'How we measured' }));
+    // What "found" and "wrong grouping" mean, then the exact scores of each scored week.
+    expect(screen.getByText(COUNT_HELP)).toBeTruthy();
+    expect(screen.getByText('Precision 1.00, recall 1.00.')).toBeTruthy();
+  });
+
+  it('puts each exact score on the help button with one plain line on what it means', () => {
+    const weekA = overview.evals.weekA;
+    if (!weekA) throw new Error('mock has week A');
+    expect(scoreHelp(overview.evals)).toEqual([
+      'Precision 1.00: of the failures we grouped together, how many truly share a cause.',
+      'Recall 1.00: of the failures that truly share a cause, how many we grouped together.',
+      '1.00 is a perfect score.',
+    ]);
+    const both = scoreHelp({ weekA, weekB: { ...weekA, precision: 0.9, recall: 0.8 } });
+    expect(both[0]).toBe('Precision 1.00 (tuning week), 0.90 (hold-out week): of the failures we grouped together, how many truly share a cause.');
+    expect(both[1]).toBe('Recall 1.00 (tuning week), 0.80 (hold-out week): of the failures that truly share a cause, how many we grouped together.');
+    expect(exactScore({ ...weekA, precision: 0.9, recall: 0.8 })).toBe('Precision 0.90, recall 0.80.');
+    // Nothing scored: the meanings alone, with no made-up numbers.
+    expect(scoreHelp({ weekA: null, weekB: null })).toEqual([
+      'Precision: of the failures we grouped together, how many truly share a cause.',
+      'Recall: of the failures that truly share a cause, how many we grouped together.',
+    ]);
+  });
+
   it('says not scored yet instead of showing zeros when nothing was scored', () => {
     expect(proofLines({ weekA: null, weekB: null }, { mode: 'rules', calls: 0, costUsd: 0 })).toEqual([
-      'Tuning week (A): not scored yet.',
-      'Hold-out week (B), never tuned on: not scored yet.',
+      'Tuning week (A): Not scored yet.',
+      'Hold-out week (B), never tuned on: Not scored yet.',
       "Wrong 'Not your change': not scored yet.",
       'AI: 0 calls, $0.000.',
     ]);
