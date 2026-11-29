@@ -221,6 +221,17 @@ describe('extractFailures: one signature per real cause', () => {
     expect(b[0].signatureHash).toBe(a[0].signatureHash);
   });
 
+  it('gives npm network timeouts one signature, not one per debug-log timestamp', () => {
+    const npmLog = (stamp: string) => ['npm error code FETCH_ERROR', 'npm error errno FETCH_ERROR',
+      'npm error network timeout at: http://npm-mirror.internal/yocto-queue/-/yocto-queue-0.1.0.tgz',
+      `npm error A complete log of this run can be found in: /root/.npm/_logs/${stamp}-debug-0.log`].join('\n');
+    const a = fromLog(npmLog('2026-11-29T03_01_48_693Z'));
+    const b = fromLog(npmLog('2026-11-29T03_08_52_963Z'), { repo: 'shop/web' });
+    expect(a[0]).toMatchObject({ patternClass: 'network' });
+    expect(a[0].errorLine).toContain('network timeout at');
+    expect(b[0].signatureHash).toBe(a[0].signatureHash);
+  });
+
   it('gives 14 fixture-race tests on one shared SQLite file one signature and 14 test names', () => {
     const out = fromLog(sqliteRaceLog());
     expect(out).toHaveLength(14);

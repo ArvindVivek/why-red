@@ -56,6 +56,7 @@ describe('classify keeps matching real error lines', () => {
     ['Expected: "cancelled"', 'assertion-expect'],
     ['dial tcp 10.255.255.1:443: i/o timeout', 'network-named'],
     ['Get "https://registry-1.docker.io/v2/": dial tcp [2600:1f18::1]:443: i/o timeout', 'network-named'],
+    ['npm error network timeout at: http://npm-mirror.internal/yocto-queue/-/yocto-queue-0.1.0.tgz', 'network-named'],
     ['/home/runner/work/_temp/a.sh: line 1: tsc: command not found', 'missing-tool-not-found'],
     ['Error: Process completed with exit code 127.', 'missing-tool-exit-127'],
   ];

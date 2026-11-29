@@ -35,7 +35,10 @@ export const PATTERNS: readonly ErrorPattern[] = [
     id: 'network-named',
     source: 'getaddrinfo|socket hang up|Could not resolve host|Temporary failure in name resolution'
       // Addresses hold colons ("[2600:1f18::1]:443"), so the gap is any run of at most 200 characters.
-      + '|Connection reset by peer|TLS handshake timeout|dial tcp[^\\n]{0,200}: i/o timeout|Network is unreachable',
+      + '|Connection reset by peer|TLS handshake timeout|dial tcp[^\\n]{0,200}: i/o timeout|Network is unreachable'
+      // npm's FETCH_ERROR wording ("npm error network timeout at: <url>"); without it the line falls back to npm's
+      // "A complete log ... <timestamp>-debug-0.log" trailer, and every run gets its own signature.
+      + '|\\bnetwork timeout at\\b',
     flags: 'i',
     patternClass: 'network',
   },
