@@ -1,3 +1,17 @@
 // Pure engine barrel (design 11, "Pure engine API"). No Forge imports anywhere under src/engine/.
-// WP-00 stub: each package adds its exports here as it lands; after WP-E5 the lead owns this file.
+// Named re-exports, not `export *`, so module-private helpers never leak or collide; the lead owns this file.
 export * from './constants';
+export { redact, REDACTED, REDACTION_RULES } from './redact';
+export { normalize } from './normalize';
+export { PATTERNS, classify, type ErrorPattern } from './patterns';
+export { signatureOf } from './signature';
+export { extractFailures, EMPTY_LOG_ERROR_LINE } from './extract';
+export { workItemKeyOf } from './workItemKey';
+export { parseJunit } from './junit';
+export { tokens, jaccard, tokenJaccard } from './similarity';
+export { signatureStats, groupSignatures, type SignatureStats, type CauseGroup } from './group';
+export { kindFor } from './kinds';
+export { issueActionsFor, commentTextFor } from './issueRules';
+export { perTestCount } from './baseline';
+export { verdictFor } from './verdict';
+export { nextStepFor, nextStepWithoutCause, type NextStepContext } from './nextStep';
