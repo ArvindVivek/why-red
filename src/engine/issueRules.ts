@@ -120,9 +120,12 @@ export function issueActionsFor(
     if (gate.met) {
       const commit = cause.kind === 'code_regression' && cause.firstBadSha
         ? ` (commit ${sha7(cause.firstBadSha)})` : '';
+      // The description already lists these failures, so the first comment must start after the newest one.
+      const newest = sortRunsByEventTime(failing).at(-1);
       actions.push({
         type: 'create', causeId: cause.id, summary: `${cause.title}${commit}`,
         description: describe(cause, runs, failures, failing, gate.rule),
+        throughEventAt: newest ? newest.startedAt : cause.firstSeenAt,
       });
     } else {
       reason = gate.reason;

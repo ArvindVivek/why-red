@@ -38,7 +38,8 @@ export interface Verdict {
   nextStep: string; causeIds: string[]; computedAt: string;
 }
 export type IssueAction =
-  | { type: 'create'; causeId: string; summary: string; description: string /* plain text; jira/ converts to ADF */ }
+  | { type: 'create'; causeId: string; summary: string; description: string /* plain text; jira/ converts to ADF */;
+      throughEventAt: string /* newest failure the description covers; the writer logs it as the comment baseline */ }
   | { type: 'comment'; causeId: string; jiraKey: string; runIds: string[]; throughEventAt: string }
   | { type: 'banner'; causeId: string }
   | { type: 'none'; causeId: string; reason: string };

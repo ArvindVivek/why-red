@@ -181,6 +181,18 @@ describe('issueActionsFor: code_regression', () => {
       '```\nexpected 3 to be 4\n```',
       'Filed by Same Cause because: main failed 2 times in a row starting at commit 9f3e1c2.',
     ].join('\n\n'));
+    expect(create.throughEventAt).toBe(at(20));
+  });
+
+  it('starts the first comment after the failures the Bug description already lists', () => {
+    const { runs, failures } = regression();
+    const create = decide(runs, failures)[0] as Extract<IssueAction, { type: 'create' }>;
+    const later = mkRun('304', { sha: sha('3333333'), startedAt: at(60) });
+    const filed = { ...causeFor(runs, failures), jiraKey: 'SHOP-9' };
+    const actions = issueActionsFor(filed, [...runs, later], [...failures, mkFail(later)], create.throughEventAt);
+    expect(actions).toEqual([
+      { type: 'comment', causeId: filed.id, jiraKey: 'SHOP-9', runIds: [later.id], throughEventAt: at(60) },
+    ]);
   });
 
   it('still creates for a fixed regression that met the threshold, and records fixedSha', () => {
