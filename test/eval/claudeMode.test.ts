@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { budgetedLlm } from '../../src/eval/budget';
-import { kvs } from '../../src/eval/shims/kvs';
-import { sql } from '../../src/eval/shims/sql';
+import { readLimits, record } from '../../src/kit';
+import { useNodeRuntime } from '../../src/kit/testing/node';
 import type { LlmProvider, LlmRequest, LlmResult } from '../../src/kit/types';
 
 const REQ: LlmRequest = {
@@ -42,17 +42,18 @@ describe('eval CLI Claude mode', () => {
     expect(b.spentUsd()).toBe(0);
   });
 
-  it('the KVS stand-in supports what the kit cache, lock and caps use', async () => {
-    await kvs.set('t:lock', 1, { keyPolicy: 'FAIL_IF_EXISTS' });
-    await expect(kvs.set('t:lock', 2, { keyPolicy: 'FAIL_IF_EXISTS' })).rejects.toThrow();
-    await kvs.transact().set('t:a', { n: 1 }, undefined, { ttl: 1 }).set('t:b', { n: 2 }).execute();
-    expect(await kvs.get('t:a')).toEqual({ n: 1 });
-    expect(await kvs.get('t:b')).toEqual({ n: 2 });
-    await kvs.delete('t:lock');
-    expect(await kvs.get('t:lock')).toBeUndefined();
-  });
-
-  it('the SQL stand-in accepts the kit trace insert', async () => {
-    await expect(sql.prepare('INSERT INTO kit_ai_call (a) VALUES (?)').bindParams(1).execute()).resolves.toEqual({ rows: [] });
+  // The rc1 shims lacked a working cap write, so every call logged "cap record failed". Under vitest the kit is in
+  // strict mode, where a failed cap write throws KitCapError, so this passing means the caps really count.
+  it('the kit node runtime records spend in the kit caps', async () => {
+    const runtime = useNodeRuntime({ installId: 'eval-test' });
+    try {
+      const before = await readLimits('eval-test');
+      await record('eval-test', {
+        provider: 'claude', model: 'claude-haiku-5-5', tokensIn: 100, tokensOut: 10, costUsd: 0.001, cached: false, ms: 5,
+      });
+      expect((await readLimits('eval-test')).usedTokens).toBe(before.usedTokens + 110);
+    } finally {
+      runtime.restore();
+    }
   });
 });

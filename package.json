@@ -17,7 +17,7 @@
     "sync-kit": "node scripts/sync-kit.mjs --from \"/Users/arvind/Documents/Hackathons/Codegeist 2026/forge-agent-kit\"",
     "gate:local": "npm run typecheck && npm run lint && npm run test && npm run build && npm run kit:check",
     "gate": "npm run gate:local && forge lint",
-    "eval": "tsx --import ./src/eval/shims/register.mjs src/eval/cli.ts",
+    "eval": "tsx src/eval/cli.ts",
     "seed:build": "tsx demo/build-seed.ts",
     "freeze": "tsx src/eval/freeze.ts"
   },

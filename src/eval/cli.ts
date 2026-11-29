@@ -44,15 +44,20 @@ function countingAi(ai: CauseAI): { ai: CauseAI; calls: () => number } {
 }
 
 /**
- * Claude mode: the real kit getLlm() (run outside Forge through shims/register.mjs), wrapped so one run can never
- * spend more than `maxUsd`. Past it every call answers cap_reached, which claudeCauseAi turns into the rules answer.
+ * Claude mode: the real kit getLlm(), run in plain Node through the kit's node runtime (C19: in-memory KVS and SQL
+ * for its cache, caps and trace), wrapped so one run can never spend more than `maxUsd`. Past it every call answers
+ * cap_reached, which claudeCauseAi turns into the rules answer.
  */
 async function claudeAi(maxUsd: number): Promise<{ ai: CauseAI; spentUsd: () => number; calls: () => number }> {
   if (!process.env.ANTHROPIC_API_KEY) throw new CliError('Claude mode needs ANTHROPIC_API_KEY in the environment.');
-  // Loaded only here, so rules mode never touches the kit or the Forge stand-ins.
-  const [{ getLlm }, { setKitRuntime }, { claudeCauseAi }, { createCaps, memoryCounter }] = await Promise.all([
-    import('../kit/llm'), import('../kitAdapter'), import('../ai/claudeCauseAi'), import('../ai/caps'),
-  ]);
+  // Loaded only here, so rules mode never touches the kit.
+  const [{ getLlm }, { useNodeRuntime }, { setKitRuntime }, { claudeCauseAi }, { createCaps, memoryCounter }] =
+    await Promise.all([
+      import('../kit'), import('../kit/testing/node'), import('../kitAdapter'), import('../ai/claudeCauseAi'),
+      import('../ai/caps'),
+    ]);
+  // Kept for the life of the process; the CLI exits when the run ends.
+  useNodeRuntime();
   const budget = budgetedLlm(getLlm(), maxUsd);
   setKitRuntime({ getLlm: () => budget.llm });
   // The production caps (30 pair calls per hour), counted in memory instead of Forge SQL.
