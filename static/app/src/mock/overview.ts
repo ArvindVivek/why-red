@@ -213,7 +213,7 @@ function overview(): Overview {
 
 function setup(): SetupView {
   return {
-    isAdmin: true, webtriggerUrl: 'https://sample-site.example/webtrigger/6f1c2a9e', secretMasked: '•'.repeat(12),
+    isAdmin: true, webtriggerUrl: 'https://sample-site.example/webtrigger/6f1c2a9e', secretMasked: '•'.repeat(12), hasSecret: true,
     projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'ai',
   };
 }

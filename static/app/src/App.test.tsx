@@ -105,7 +105,7 @@ describe('App', () => {
 });
 
 describe('SetupPanel', () => {
-  const base: SetupView = { isAdmin: false, webtriggerUrl: '', secretMasked: '', projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'ai' };
+  const base: SetupView = { isAdmin: false, webtriggerUrl: '', secretMasked: '', hasSecret: true, projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'ai' };
   let overview: Overview;
   beforeEach(async () => { overview = (await mockInvoke('getOverview', {})) as Overview; });
 
@@ -113,6 +113,8 @@ describe('SetupPanel', () => {
     render(<SetupPanel setup={base} overview={overview} onChanged={() => undefined} />);
     expect(screen.getByText(/Only a Jira admin can see the address and secret/)).toBeTruthy();
     expect(screen.queryByText('Secret')).toBeNull();
+    expect(screen.queryByTestId('secret-value')).toBeNull();
+    expect(screen.getByTestId('secret-status').textContent).toBe('Secret: Set');
     expect((screen.getByRole('button', { name: 'Rules only' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByLabelText('Project key') as HTMLInputElement).disabled).toBe(true);
   });

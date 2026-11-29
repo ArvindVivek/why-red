@@ -53,13 +53,14 @@ async function visibleIssueKeys(keys: string[]): Promise<Set<string>> {
 
 async function setupInput(isAdmin: boolean): Promise<SetupInput> {
   const s = await loadSettings();
+  const base = { projectKey: s.projectKey, issueTypeName: s.issueTypeName, aiMode: s.aiMode };
+  if (!isAdmin) {
+    // A non-admin learns only whether a secret is set; the value and the CI address stay here (design 9).
+    return { ...base, isAdmin, webtriggerUrl: '', secret: null, hasSecret: (await readSecret(forgeSecretKvs())) !== null };
+  }
   // The secret is made on the first app-page load by an admin (design 9); others never trigger it.
-  const secret = isAdmin ? await ensureSecret(forgeSecretKvs()) : await readSecret(forgeSecretKvs());
-  return {
-    isAdmin,
-    webtriggerUrl: isAdmin ? await webTrigger.getUrl(INGEST_TRIGGER_KEY) : '',
-    secret, projectKey: s.projectKey, issueTypeName: s.issueTypeName, aiMode: s.aiMode,
-  };
+  const secret = await ensureSecret(forgeSecretKvs());
+  return { ...base, isAdmin, webtriggerUrl: await webTrigger.getUrl(INGEST_TRIGGER_KEY), secret, hasSecret: true };
 }
 
 /** The committed `npm run eval` result, shown until this site scores Week A itself. */

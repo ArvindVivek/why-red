@@ -139,7 +139,10 @@ export function CiSnippets({ setup }: { setup: SetupView }) {
           </div>
         </div>
       ) : (
-        <p className="sc-note">Only a Jira admin can see the address and secret. Ask an admin to add this step.</p>
+        <div className="sc-stack" style={{ gap: 4 }}>
+          <p className="sc-p" data-testid="secret-status">Secret: {setup.hasSecret ? 'Set' : 'Not set'}</p>
+          <p className="sc-note">Only a Jira admin can see the address and secret. Ask an admin to add this step.</p>
+        </div>
       )}
       {note ? <p className={note.ok ? 'sc-note' : 'sc-note warn'} role="status">{note.text}</p> : null}
     </div>

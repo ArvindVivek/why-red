@@ -23,7 +23,8 @@ export interface EvalView { precision: number; recall: number; causesFound: numb
   perCause: { trueCause: string; predicted: string; failures: number; purity: number }[] }
 export interface CheckLogResult { errorLine: string; patternClass: PatternClass; signatureHash: string;
   match: { causeId: string; title: string } | null; aiTitle: string | null; note: string }
-export interface SetupView { isAdmin: boolean; webtriggerUrl: string; secretMasked: string;
+// webtriggerUrl and secretMasked are '' for a non-admin; hasSecret is all a non-admin learns about the secret.
+export interface SetupView { isAdmin: boolean; webtriggerUrl: string; secretMasked: string; hasSecret: boolean;
   projectKey: string | null; issueTypeName: string | null; aiMode: 'ai' | 'rules' }
 export interface VerdictView {
   state: 'none' | 'ready';

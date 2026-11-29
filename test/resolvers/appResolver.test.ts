@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Cause, CauseAI, FailureRecord, IngestPayload, RunRecord, Store } from '../../src/contracts';
 import { extractFailures } from '../../src/engine';
+import type { SetupView } from '../../src/resolverContracts';
 import { KIND_COPY } from '../../src/kindCopy';
 import {
   ADMIN_ONLY_MESSAGE, checkLogFrom, createAppResolver, maskSecret, overviewFrom, setAppDeps, setupFrom,
@@ -184,7 +185,7 @@ describe('checkLogFrom', () => {
 });
 
 describe('setupFrom', () => {
-  const base = { webtriggerUrl: 'https://x.example/hook', secret: 'abcd1234efgh', projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'ai' as const };
+  const base = { webtriggerUrl: 'https://x.example/hook', secret: 'abcd1234efgh', hasSecret: true, projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'ai' as const };
 
   it('shows an admin the address and a masked secret that never contains the secret', () => {
     const v = setupFrom({ ...base, isAdmin: true });
@@ -196,7 +197,7 @@ describe('setupFrom', () => {
 
   it('hides the address and secret from a non-admin', () => {
     const v = setupFrom({ ...base, isAdmin: false });
-    expect(v).toMatchObject({ isAdmin: false, webtriggerUrl: '', secretMasked: '' });
+    expect(v).toMatchObject({ isAdmin: false, webtriggerUrl: '', secretMasked: '', hasSecret: true });
   });
 
   it('masks nothing when there is no secret yet', () => {
@@ -212,6 +213,16 @@ describe('appResolver functions', () => {
 
   const call = (functionKey: string, payload: unknown = {}) =>
     createAppResolver().getDefinitions()({ call: { functionKey, payload }, context: {} as never });
+
+  it('a non-admin getSetup response holds no secret and no web trigger address, only whether a secret is set', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // Wiring hands the resolver the full admin input even for a non-admin, to prove setupFrom alone drops it.
+    const full = { webtriggerUrl: 'https://x.example/hook', secret: 'abcd1234efgh', hasSecret: true, projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'ai' as const };
+    setAppDeps({ isAdmin: async () => false, setupInput: async (isAdmin: boolean) => ({ ...full, isAdmin }) });
+    const v = (await call('getSetup', {})) as SetupView;
+    expect(JSON.stringify(v)).not.toMatch(/abcd1234efgh|x\.example/);
+    expect(v).toMatchObject({ isAdmin: false, webtriggerUrl: '', secretMasked: '', hasSecret: true });
+  });
 
   it('throws not_ready for every function when no dependencies are installed', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -284,7 +295,7 @@ describe('appResolver functions', () => {
     const saveSettings = vi.fn(async () => undefined);
     setAppDeps({
       isAdmin: async () => true, startSeed, saveSettings,
-      setupInput: async (isAdmin: boolean) => ({ ...{ webtriggerUrl: 'u', secret: null, projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'rules' as const }, isAdmin }),
+      setupInput: async (isAdmin: boolean) => ({ ...{ webtriggerUrl: 'u', secret: null, hasSecret: false, projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'rules' as const }, isAdmin }),
     });
     expect(await call('startSeed', { week: 'B' })).toEqual({ jobId: 'job-B' });
     expect(await call('startSeed', { week: 'nonsense' })).toEqual({ jobId: 'job-A' });

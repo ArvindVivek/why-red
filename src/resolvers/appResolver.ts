@@ -133,7 +133,8 @@ export async function checkLogFrom(text: string, store: Store, ai: CauseAI | nul
 }
 
 export interface SetupInput {
-  isAdmin: boolean; webtriggerUrl: string; secret: string | null;
+  /** `secret` is read for an admin only; a non-admin's input carries just `hasSecret`. */
+  isAdmin: boolean; webtriggerUrl: string; secret: string | null; hasSecret: boolean;
   projectKey: string | null; issueTypeName: string | null; aiMode: 'ai' | 'rules';
 }
 
@@ -141,12 +142,16 @@ export function maskSecret(secret: string | null): string {
   return secret ? '•'.repeat(12) : '';
 }
 
-/** Only an admin sees the CI address and the secret; everyone else gets empty strings and a note in the page. */
+/**
+ * Only an admin sees the CI address and the masked secret; everyone else gets empty strings and only whether a secret
+ * is set. Anyone holding the secret could post fake CI results, so its value never reaches a non-admin.
+ */
 export function setupFrom(i: SetupInput): SetupView {
   return {
     isAdmin: i.isAdmin,
     webtriggerUrl: i.isAdmin ? i.webtriggerUrl : '',
     secretMasked: i.isAdmin ? maskSecret(i.secret) : '',
+    hasSecret: i.isAdmin ? i.secret !== null : i.hasSecret,
     projectKey: i.projectKey, issueTypeName: i.issueTypeName, aiMode: i.aiMode,
   };
 }
