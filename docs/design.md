@@ -49,7 +49,7 @@ Module: `jira:issueContext` (key `verdict`). It sits in the right-hand context a
 ### 1.2 The app page (`jira:globalPage`, Custom UI)
 Layout: a single page with one main column and one rail. On narrow screens the rail goes under the column. It has no tabs, so the page reads top to bottom.
 
-**Main column:**
+**Main column:** (order changed in the 2026-11-28 polish pass: the count strip comes first, then the banner, so the funnel is the first thing anyone sees; the numbered items below keep their old numbers.)
 1. **Outage banner** (only while an outside-outage cause was active in the last 24 hours of event time). For example: "Outside service down: npm registry timeouts in 4 repos since 09:10. Rerun later. No Jira issue yet; we file one if it happens on 3 separate days." When the cause is simulated, add the note "Simulated for the demo."
 2. **Count strip:** "This week: 214 red builds → 6 causes → 5 Jira issues, 1 banner. A tool that files one issue per test would file 41." The "?" next to "per test" explains: "Counts each distinct failing test, plus each failing job with no test name." Numbers tick up when data loads.
 3. **The collapse.** This plays the first time a sample week finishes loading, and can be replayed. A grid of small red tiles, one per red build, flies into the cause cards using the FLIP technique while the counters tick. It lasts 2.5 s. With `prefers-reduced-motion`, it cross-fades instead.
