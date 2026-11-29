@@ -62,7 +62,12 @@ export {
 
 // ---- resolvers (C14) ----
 export { registerKitResolvers, isSiteAdmin, KIT_GET_JOB, KIT_LIMITS, KIT_SET_AI_ENABLED } from './resolvers';
-export type { KitResolverOptions, KitResolverRequest } from './resolvers';
+export type { JobStateFilter, KitResolverOptions, KitResolverRequest } from './resolvers';
+
+// ---- the site (v0.1.1) ----
+// This site's installation id, read per call from the Forge context; it throws outside Forge
+// rather than fall back to an id that other sites would share.
+export { getInstallId } from './internal/install';
 
 // ---- handlers for the manifest (C10) ----
 export { jobConsumer, reaperTrigger, installTrigger } from './jobs/handlers';

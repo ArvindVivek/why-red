@@ -11,6 +11,11 @@ export interface ErrorStateProps {
   /** The app's name, used in the default title: "<appName> hit a problem. Try again." */
   appName?: string;
   onRetry: () => void;
+  /**
+   * v0.1.1. `'center'` (the default) centers the icon, title and button in a roomy block, for a
+   * whole page. `'left'` lines them up on the left with less padding, for a panel or a list row.
+   */
+  align?: 'center' | 'left';
 }
 
 function defaultTitle(appName?: string): string {
@@ -31,12 +36,22 @@ function plainTitle(title: unknown, appName?: string): string {
 }
 
 /** The themed failure state. It never shows raw error text; log the real error before rendering this. */
-export function ErrorState({ title, appName, onRetry }: ErrorStateProps) {
+export function ErrorState({ title, appName, onRetry, align = 'center' }: ErrorStateProps) {
+  const left = align === 'left';
   return (
     <div
       role="alert"
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: space.s150, padding: `${space.s400} ${space.s300}`, color: colors.text }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: left ? 'flex-start' : 'center',
+        textAlign: left ? 'left' : 'center',
+        gap: space.s150,
+        padding: left ? `${space.s200} 0` : `${space.s400} ${space.s300}`,
+        color: colors.text,
+      }}
       data-testid="kit-error-state"
+      data-align={align === 'left' ? 'left' : 'center'}
     >
       <span style={iconBadge} aria-hidden="true">
         <ErrorIcon label="" color={colors.iconDanger} />

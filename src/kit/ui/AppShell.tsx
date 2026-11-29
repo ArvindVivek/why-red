@@ -10,8 +10,14 @@ export interface AppShellProps {
   children?: ReactNode;
   /** Minimum height of the frame, for example `'100vh'`. By default the frame is only as tall as its content. */
   minHeight?: CSSProperties['minHeight'];
-  /** Space around the content. Defaults to 24px; pass `0` to lay out edge to edge. */
+  /** Space around the content. Defaults to 24px (12px when `compact`); pass `0` to lay out edge to edge. */
   padding?: CSSProperties['padding'];
+  /**
+   * v0.1.1. For small surfaces (an issue panel, a glance, a dashboard gadget): 12px padding, a
+   * 16px title with the accent mark beside it on one row, and a tighter gap below the header.
+   * It never sets a minimum height; `minHeight` and `padding` still win when passed.
+   */
+  compact?: boolean;
 }
 
 // The page itself: no browser margin, and the themed background, text color and font on the body, so
@@ -26,7 +32,7 @@ const BASE_PAGE_CSS =
  * so every token follows the person's light or dark setting. Put `<LimitsLine />` in `children`
  * where the app wants it.
  */
-export function AppShell({ accent: accentColor, title, actions, children, minHeight, padding }: AppShellProps) {
+export function AppShell({ accent: accentColor, title, actions, children, minHeight, padding, compact = false }: AppShellProps) {
   useEffect(() => {
     // Tokens only resolve once the theme is enabled. A failure leaves the light fallbacks in place.
     view.theme.enable().catch((e: unknown) => console.error('[forge-agent-kit/ui] theme.enable failed', e));
@@ -36,26 +42,42 @@ export function AppShell({ accent: accentColor, title, actions, children, minHei
     ...(accentColor ? { [ACCENT_VAR]: accentColor } : {}),
     boxSizing: 'border-box',
     ...(minHeight === undefined ? {} : { minHeight }),
-    padding: padding ?? space.s300,
+    padding: padding ?? (compact ? space.s150 : space.s300),
     background: colors.surface,
     color: colors.text,
     font: fonts.body,
   } as CSSProperties;
 
+  const actionsBox = actions ? <div style={{ display: 'flex', alignItems: 'center', gap: space.s100 }}>{actions}</div> : null;
+  // Compact: a short vertical accent mark beside a small title, all on one row.
+  const header = compact ? (
+    <header style={{ marginBottom: space.s150 }} data-kit-compact="">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space.s150, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: space.s100, minWidth: 0 }}>
+          <div aria-hidden="true" style={{ width: 4, height: 16, borderRadius: 2, background: accent, flexShrink: 0 }} />
+          <h1 style={{ margin: 0, font: fonts.headingSmall, color: colors.text }}>{title}</h1>
+        </div>
+        {actionsBox}
+      </div>
+    </header>
+  ) : (
+    <header style={{ marginBottom: space.s300 }}>
+      <div
+        aria-hidden="true"
+        style={{ width: 32, height: 4, borderRadius: 2, background: accent, marginBottom: space.s150 }}
+      />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space.s200, flexWrap: 'wrap' }}>
+        <h1 style={{ margin: 0, font: fonts.heading, color: colors.text }}>{title}</h1>
+        {actionsBox}
+      </div>
+    </header>
+  );
+
   return (
     <>
       <style data-kit-base-css="">{BASE_PAGE_CSS}</style>
       <div style={root} data-testid="kit-app-shell">
-        <header style={{ marginBottom: space.s300 }}>
-          <div
-            aria-hidden="true"
-            style={{ width: 32, height: 4, borderRadius: 2, background: accent, marginBottom: space.s150 }}
-          />
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space.s200, flexWrap: 'wrap' }}>
-            <h1 style={{ margin: 0, font: fonts.heading, color: colors.text }}>{title}</h1>
-            {actions ? <div style={{ display: 'flex', alignItems: 'center', gap: space.s100 }}>{actions}</div> : null}
-          </div>
-        </header>
+        {header}
         <main>{children}</main>
       </div>
     </>

@@ -9,5 +9,9 @@ export { ErrorState } from './ErrorState';
 export type { ErrorStateProps } from './ErrorState';
 export { SampleLimitReached } from './SampleLimitReached';
 export { LimitsLine } from './LimitsLine';
+export type { LimitsLineProps } from './LimitsLine';
 export { JobProgress } from './JobProgress';
 export type { JobProgressProps } from './JobProgress';
+// v0.1.1: what kit.getJob answers and JobProgress hands to onDone, and the CommonJS default helper.
+export type { JobStatus } from '../types';
+export { unwrapDefault } from './theme';

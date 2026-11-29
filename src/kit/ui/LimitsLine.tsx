@@ -19,15 +19,26 @@ function isLimitsInfo(v: unknown): v is LimitsInfo {
   return typeof s.aiOn === 'boolean' && typeof s.usedTokens === 'number' && typeof s.dailyLimit === 'number';
 }
 
+export interface LimitsLineProps {
+  /**
+   * v0.1.1. What shows once today's limit is used up. `'message'` (the default) puts
+   * `SampleLimitReached` in the line's place. `'line'` keeps the one plain line ("AI used today:
+   * 100% of today's limit. Resets at ..."), for an app that shows its own limit message elsewhere
+   * or has no room for the panel.
+   */
+  atLimit?: 'message' | 'line';
+}
+
 /**
  * One plain line about today's AI use, read from `kit.limits`:
  * - normal: "AI used today: N% of today's limit. Resets at <local time>."
  * - AI off: "AI is turned off for this site."
  * - limit used up: `SampleLimitReached` takes the line's place, so only one limit message ever shows.
  *   An app that mounts `LimitsLine` therefore does not also mount `SampleLimitReached`.
+ *   With `atLimit="line"` the plain line stays instead.
  * - lookup failed: nothing (the detail goes to the console).
  */
-export function LimitsLine() {
+export function LimitsLine({ atLimit = 'message' }: LimitsLineProps = {}) {
   // undefined = still loading, null = nothing to show (the lookup failed).
   const [limits, setLimits] = useState<LimitsInfo | null | undefined>(undefined);
 
@@ -51,7 +62,7 @@ export function LimitsLine() {
     return <div aria-hidden="true" style={{ minHeight: 16 }} />;
   }
   if (limits === null) return null;
-  if (limits.aiOn && isLimitReached(limits)) return <SampleLimitReached resetsAt={limits.resetsAt} />;
+  if (atLimit !== 'line' && limits.aiOn && isLimitReached(limits)) return <SampleLimitReached resetsAt={limits.resetsAt} />;
 
   return (
     <p style={{ margin: 0, font: fonts.small, color: colors.textSubtle }} data-testid="kit-limits-line">

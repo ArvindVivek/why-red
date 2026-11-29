@@ -8,7 +8,11 @@ import { token } from '@atlaskit/tokens';
  * Some bundlers (Vite with `"type": "module"` in the app's package.json) hand back a CommonJS
  * module's whole exports object, `{ default: Component }`, for `import X from '...'`. Atlaskit's
  * icon files are CommonJS only, so unwrap the default when it comes wrapped; otherwise the
- * component renders as "Element type is invalid" in an app.
+ * component renders as "Element type is invalid" in an app (minified React error #130 in a
+ * production build; the dev server and vitest hide it). Exported from `src/kit/ui` since v0.1.1:
+ *   import IconModule from '@atlaskit/icon/core/status-error';
+ *   const ErrorIcon = unwrapDefault(IconModule);
+ * Or turn on `kitUiVitePreset({ cjsInterop: true })` to fix every default import in the build.
  */
 export function unwrapDefault<T>(m: T | { default: T }): T {
   return typeof m === 'object' && m !== null && 'default' in m ? (m as { default: T }).default : (m as T);

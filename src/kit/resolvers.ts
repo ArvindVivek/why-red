@@ -27,14 +27,26 @@ export interface KitResolverOptions {
    * Decides whether the caller may turn AI on or off for the site. The default asks the product,
    * as the calling user, whether they are a site admin (isSiteAdmin). Any error means no.
    */
-  isAdmin?: (req: KitResolverRequest) => Promise<boolean>;
+  isAdmin?: (req: KitResolverRequest) => boolean | Promise<boolean>;
   /**
    * Lets a caller who did not start a job see its saved state and messages, for example a site
    * admin on an admin-only page, or anyone for a job whose results are shared on purpose. The
    * person who started the job always may. Any error means no.
    */
   canViewJob?: (req: KitResolverRequest, job: JobInfo) => boolean | Promise<boolean>;
+  /**
+   * v0.1.1. Filters a finished job's saved state before `kit.getJob` sends it to a caller who may
+   * view the job (the owner, or a `canViewJob` yes). One function for every job type (switch on
+   * `job.type`), or a map from job type to function; a type with no entry in the map is sent as
+   * saved. Return the state to send, or `undefined` to send none. Any error sends none.
+   * Keep job state to counts and ids the caller may already see: state is read as the app, so
+   * issue or page content in it can reach a person who may not open that issue or page.
+   */
+  stateFor?: JobStateFilter | Record<string, JobStateFilter>;
 }
+
+/** v0.1.1. What `stateFor` gets: the request, the job, and the state the last step saved. */
+export type JobStateFilter = (req: KitResolverRequest, job: JobInfo, state: unknown) => unknown;
 
 // What kit.getJob tells a caller who may not see the job's own messages: progress only.
 export const JOB_STATUS_ONLY_MESSAGES: Record<JobStatus['status'], string> = {
@@ -58,6 +70,25 @@ async function mayViewJob(req: KitResolverRequest, job: JobInfo, canViewJob: Kit
   } catch (e) {
     logWarn('resolvers', 'canViewJob threw', { error: e instanceof Error ? e.name : 'unknown' });
     return false;
+  }
+}
+
+// The filter for this job's type, if the app gave one.
+function filterFor(stateFor: KitResolverOptions['stateFor'], type: string): JobStateFilter | undefined {
+  if (stateFor === undefined) return undefined;
+  if (typeof stateFor === 'function') return stateFor;
+  return Object.prototype.hasOwnProperty.call(stateFor, type) ? stateFor[type] : undefined;
+}
+
+// Runs the app's state filter. A throw (or a rejected promise) sends no state: fail closed.
+async function filteredState(req: KitResolverRequest, job: JobInfo, state: unknown, stateFor: KitResolverOptions['stateFor']): Promise<unknown> {
+  const filter = filterFor(stateFor, job.type);
+  if (!filter) return state;
+  try {
+    return await filter(req, job, state);
+  } catch (e) {
+    logWarn('resolvers', 'stateFor threw', { error: e instanceof Error ? e.name : 'unknown' });
+    return undefined;
   }
 }
 
@@ -100,10 +131,12 @@ export function registerKitResolvers(resolver: Resolver, options: KitResolverOpt
       return { status: job.status, step: job.step, total: job.total, message: JOB_STATUS_ONLY_MESSAGES[job.status] };
     }
     // A job's saved state goes to the UI only once the job is done, so polls stay small.
-    if (job.status === 'done' || job.state === undefined) return job;
+    if (job.state === undefined) return job;
     const rest: JobStatus = { ...job };
     delete rest.state;
-    return rest;
+    if (job.status !== 'done') return rest;
+    const state = await filteredState(req, info, job.state, options.stateFor);
+    return state === undefined ? rest : { ...rest, state };
   });
 
   resolver.define(KIT_LIMITS, async (): Promise<LimitsInfo> => readLimits(getInstallId()));
