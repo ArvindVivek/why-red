@@ -22,7 +22,7 @@ export interface SetupPanelProps {
   onChanged: () => void;
   /** False on a site with no builds, where the page itself shows the CI step (CiCard) and this panel does not repeat it. */
   showCi?: boolean;
-  /** True when today's AI limit is used up. The page already shows the notice, so this panel does not repeat it. */
+  /** True when today's AI limit is used up. The page already shows the notice, so this panel keeps only the kit's plain line. */
   aiCapped?: boolean;
   /** See SampleData: the page's two sets of sample buttons share one lock. */
   sampleLocked?: boolean;
@@ -113,7 +113,7 @@ export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped
           <Button appearance={aiMode === 'rules' ? 'primary' : 'default'} isSelected={aiMode === 'rules'} isDisabled={!setup.isAdmin || saving}
             onClick={() => { void save({ aiMode: 'rules' }, 'ai'); }}>Rules only</Button>
         </div>
-        {aiCapped ? <p className="sc-sub">Today&apos;s AI limit is used up. The limit resets every day.</p> : <LimitsLine />}
+        <LimitsLine atLimit="line" />
         {setup.isAdmin ? null : <p className="sc-sub">Only a Jira admin can change this.</p>}
         {noteFor('ai')}
       </Part>

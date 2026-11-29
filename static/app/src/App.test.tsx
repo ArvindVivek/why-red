@@ -94,12 +94,11 @@ describe('App', () => {
     render(<App />);
     await screen.findByTestId('count-strip');
     expect(screen.getByTestId('kit-sample-limit').textContent).toBe("This sample has used today's AI limit. Everything else still works. The limit resets every day.");
-    // One notice only: Setup says it in a line of its own and does not mount the kit's second copy.
+    // One notice only: Setup keeps the kit's plain usage line (atLimit="line"), not a second copy of the notice.
     openRow('AI titles and merging');
-    expect(screen.getByText("Today's AI limit is used up. The limit resets every day.")).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 20));
+    const line = await screen.findByTestId('kit-limits-line');
+    expect(line.textContent).toMatch(/^AI used today: 100% of today's limit\./);
     expect(screen.getAllByTestId('kit-sample-limit')).toHaveLength(1);
-    expect(screen.queryByTestId('kit-limits-line')).toBeNull();
   });
 
   it('leads with the funnel: notices sit under it, so it is where the skeleton drew it', async () => {
