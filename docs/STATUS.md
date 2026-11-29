@@ -1,4 +1,4 @@
-# Status (2026-11-28, after the kit v0.1.0 move and the app page polish)
+# Status (2026-11-28, after the kit v0.1.1 move)
 
 ## Gate
 `npm run gate:local` (with `/opt/homebrew/bin/node`) exits 0:
@@ -6,7 +6,7 @@
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
 - **test:** vitest 703 passed and 1 skipped (704 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
-- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.0`, commit 3d4614f).
+- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.1`, commit d6faeef).
 - **forge lint:** pending unlock.
 
 **Week A eval** (rules_hash `72d4eacf2f53373b`, 135 red builds):
@@ -126,6 +126,22 @@ Synced with `scripts/sync-kit.mjs` to tag `v0.1.0` (commit 3d4614f); `src/kit/` 
 - `static/app/src/kitBridge.ts`: it ships in the bundle (real bridge inside Forge, the app mock elsewhere), and app bundles must never import `src/kit/testing`.
 - `kitUiResolve`: `kitUiVitePreset()` only dedupes, and `src/kit/ui` sits outside `static/app`, so its bare imports and its `@forge/bridge` still need the plugin. The preset is now spread into `vite.config.ts`.
 - The app test fakes (`test/jira/fakeStore.ts`): they stub at the `kitAdapter` seam; the kit fakes stub the Forge packages.
+
+## Kit v0.1.1 (2026-11-28)
+Synced to tag `v0.1.1` (d6faeef); `src/kit/` was not edited. The sync alone changed no behavior.
+
+**Adopted, workarounds deleted:**
+- `getInstallId` (through `kit().getInstallId()`): replaces `installId()` in `src/wiring.ts`, which stringified the whole installation ARI. Seed idempotency keys now use the bare install id; nothing was deployed, so no stored key changes.
+- `LimitsLine atLimit="line"`: replaces the Setup panel's own "Today's AI limit is used up" text. At the limit the page shows one kit notice in the main column and Setup keeps the plain usage line.
+- `AppShell compact` and `ErrorState align="left"`: replace the `SHELL_CSS` `!important` overrides in `theme.ts` (kept only a max-width rule) and the unused `headingMedium` font. The title is now the kit's 16px, not 20px.
+- `kitUiVitePreset({ cjsInterop: true })`: the production build renders every icon and button with plain Atlaskit default imports, so the app's `unwrapDefault` and its 12 call sites are gone (proven by the 34-scene production-build screenshot run).
+
+**Kept, with the reason:**
+- `kitUiResolve`: the kit's own note says it needs a separate design.
+- Own test fakes: the app stubs at `kitAdapter`; the bridge fake additions replace nothing here (the UI tests use the app mock backend).
+- `runInJob`, `stateFor`: no matching app code (no test calls the internal job context; job state holds counts and the app's own results, and every job is owner or admin only).
+
+**Screenshots:** retaken with `static/app/scripts/screens.mjs` (production build), 34 of 34 pass 4.5:1; light and dark of ready, cap and setup-open reviewed by eye.
 
 ## Kit rc1 findings (for Main; the kit was never edited)
 - **(a)** rc1 is the full kit, not a slice.

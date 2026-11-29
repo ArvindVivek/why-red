@@ -14,6 +14,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 ## Status (keep this true)
 - **2026-11-28:** kit `v0.1.0-rc1` vendored; WP-00, E1–E6, C1, S (not run), F1, F2, F4, F6, F8, D1+D2 committed locally, plus a security pass (admin-only mutations, viewer-filtered Jira links, no secret for non-admins). Renamed to Why Red; the seed-retry, work-item-key and duplicated comment-rule gaps are fixed; every app state is captured in `docs/screens/` (`static/app/scripts/screens.mjs`, 4.5:1 contrast checked). `gate:local` is green (after the 2026-11-28 polish pass: vitest 703 passed + 1 skipped in 43 files; kit check clean; 34/34 screenshots pass 4.5:1). Week A eval, rules and live Claude: precision 1.000, recall 1.000, 6/6 causes, 5/5 issues, wrong "Not yours" 0; the Claude run spent $0.0007. Details in `docs/STATUS.md`.
 - **2026-11-28, later:** moved to kit `v0.1.0` (3d4614f): issue keys from `ensureIssue`, job owners plus an admin `canViewJob`, eval view rebuilt from the kit eval row (no KVS copy), eval shims replaced by the kit node runtime. Gate and both Week A evals unchanged (see "Kit v0.1.0" in `docs/STATUS.md`).
+- **2026-11-28, kit v0.1.1** (d6faeef): adopted `getInstallId`, `LimitsLine atLimit="line"`, `AppShell compact`, `ErrorState align="left"` and `kitUiVitePreset({ cjsInterop: true })`; the app's own `unwrapDefault`, header CSS override and limit text are deleted. Screenshots retaken, 34/34 pass 4.5:1. See "Kit v0.1.1" in `docs/STATUS.md` for gate numbers.
 - **Next:** the spikes as soon as the owner unlocks, then WP-F3 and WP-F5; WP-D3 after the Dec 6 freeze.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
@@ -74,7 +75,7 @@ npm --prefix "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red" run fre
 node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit.mjs" --check   # from Dec 1 only
 ```
 - **Before the Dec 1 kit sync,** `scripts/sync-kit.mjs` does not exist and `gate:local` skips `kit:check`. Report "kit check skipped (pre-sync)". On Dec 1 the lead adds the script as a thin wrapper that calls the kit's own sync script, and puts `kit:check` back.
-- **Syncing the kit (lead, Dec 1):** follow the kit's CLAUDE.md, "Releasing a kit version", with tag `v0.1.0`.
+- **Syncing the kit (lead, Dec 1):** follow the kit's CLAUDE.md, "Releasing a kit version", with tag `v0.1.1` (now vendored): `node scripts/sync-kit.mjs --from "<kit path>" --tag <tag>`. Keep `kitUiResolve` (static/app/kitUiResolve.ts): the kit UI sits outside `static/app`, and its `@forge/bridge` import must reach `kitBridge.ts`.
 - **Cloud commands** (`forge login`, `register`, `deploy`, `install`, `variables set`, `webtrigger`) need the owner unlock. The exact list is in build-plan section 11.
 
 ## The full gate (run it before claiming anything works)
@@ -171,4 +172,6 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **Scripts with top-level await** run under tsx only as `.mts`; a `.ts` file outside the repo is compiled as CommonJS.
 - **The kit's `getLlm()` outside Forge** (`npm run eval -- --ai claude`): the CLI calls `useNodeRuntime()` from `src/kit/testing/node`, which gives the kit cache, caps and trace in-memory KVS and SQL. Only the `claude` provider works there, so run it with `LLM_PROVIDER=claude`. Under vitest the kit is strict: a failed cap write throws `KitCapError` instead of logging "cap record failed".
 - **`kit.getJob` is owner-only (kit v0.1.0).** Every `enqueue` from a resolver passes `{ owner: req.context.accountId }`, or `JobProgress` gets nothing back. Admin-only jobs are also viewable by any site admin through `canViewJob` (`ADMIN_JOB_TYPES` in `appResolver.ts`).
+- **Atlaskit icons import plainly** (`import Icon from '@atlaskit/icon/core/...'`) because `static/app/vite.config.ts` sets `kitUiVitePreset({ cjsInterop: true })`. Without it a production build crashes with React error #130 (CommonJS default comes wrapped); dev and vitest hide it, so check with the screens script (production build), not the dev server.
+- **Wall-clock tests flake on a busy machine** (checked 2026-11-28, load average 40 to 110 from other agents): the App "loads the sample week" test (mock job runs on `Date.now`) and the 50 ms pattern-linearity test in `test/engine/patterns.test.ts` fail only under heavy load and pass with `--maxWorkers=3` or when the machine is quiet. Re-run before blaming a change.
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.
