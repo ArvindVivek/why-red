@@ -1,10 +1,10 @@
-# Status (2026-11-28, after the kit v0.1.1 move)
+# Status (2026-11-29, after the second app page polish pass)
 
 ## Gate
 `npm run gate:local` (with `/opt/homebrew/bin/node`) exits 0:
 - **typecheck:** 0 errors (`tsconfig.json` and `tsconfig.ui.json`).
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
-- **test:** vitest 703 passed and 1 skipped (704 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
+- **test:** vitest 711 passed and 1 skipped (712 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
 - **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.1`, commit d6faeef).
 - **forge lint:** pending unlock.
@@ -55,6 +55,7 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 | Comment rule (`8f90005`) | `pendingComment` in `engine/issueRules` is the one 30-minute rule for the issue rules and the flush job | 691 + 1 skipped |
 | Screens (`cee45a4`) | `static/app/scripts/screens.mjs`: 15 mock states, light and dark, 2x, into `docs/screens/`, with a 4.5:1 contrast check (30 of 30 pass) | 691 + 1 skipped |
 | App page polish (`36099fc`, `dafc170`, `1fa3a66`, `c100e5b`, `eb86d8e`) | the ten review items (see "App page polish" below); 17 mock states, light and dark, retaken (34 of 34 pass 4.5:1) | 703 + 1 skipped |
+| App page polish, second pass (`128afb8`, `1492dbf`, `b8f490c`, `a2ce5df`, `63a2c14`, `dc4a80a`, `baf42c4`) | plain-count Proof lines, a placeholder that holds its place on a first visit and on a phone, whole code chips, the log box in dark mode (see "second pass" below); 20 mock states, light and dark, retaken (40 of 40 pass 4.5:1) | 711 + 1 skipped |
 
 ## Security review (2026-11-28)
 - **Every mutation in the app resolver is admin-only:** `revealSecret`, `rotateSecret`, `saveSettings`, `sendTestPost`, `startSeed`, `removeSample`, `sendOneMore` and `rescore`. A non-admin gets the themed "Only a Jira admin can do this." The page disables those buttons with a tooltip.
@@ -95,7 +96,7 @@ The ten review items are done. Verified on the production build with `static/app
 
 **No jump between loading and loaded.** The loaded page stores its shape in `localStorage` (`why-red.layout`: window width, the funnel's top row, the notice height, a pinned Connect card's height) and the next placeholder draws it (`static/app/src/layoutMemory.ts`). Measured at 1280px on a return visit: the header, funnel, list top, cards 1 to 4, log box and Proof do not move; the Setup card changes height only where its row count differs.
 
-**Still weak:**
+**Still weak (as of 2026-11-28; the second pass below fixed the first-visit notice, the phone placeholder and the code chip):**
 - A first visit cannot know about a banner or a Connect card, so the list moves down once by that height. A first visit to an empty site shows the funnel placeholder, then the empty state.
 - On a phone the placeholder cards are shorter than the real ones (their text wraps), so the page grows under the first card.
 - In the 380px rail the CI snippet still wraps four long lines.
@@ -103,6 +104,31 @@ The ten review items are done. Verified on the production build with `static/app
 - A short code chip can break at its hyphen on a phone ("shop-" / "api").
 
 **Kit needs (not edited here):** a compact header option on `AppShell`; a stacked-card layout for `LoadingState` (the page draws its own placeholder until then); a compact tinted variant of `SampleLimitReached`.
+
+## App page polish, second pass (2026-11-29)
+Verified on the production build with `static/app/scripts/screens.mjs` (exit 0; 40 of 40 images pass 4.5:1; the 8 loading captures each report "nothing moved when the data landed"). Looked at by eye, in light and dark: ready and loading (first and return visit) at 1280px and 390px, and proof-open at 1280px.
+
+**What changed:**
+1. **Proof in plain words.** Each week reads "Found 6 of 6 real causes, 0 wrong groupings." (`plainScore` in `ProofStrip.tsx`). A wrong grouping is a group that mixes failures from more than one real cause (`wrongGroupings`: the per-cause rows under 100% clean, or at least 1 when precision is under 1). Precision and recall are on the help button, each with one plain line, and in "How we measured" above the per-cause table. Design 1.2 and 8 and the video script quote the new lines.
+2. **No shift on a first visit.** With nothing remembered, the placeholder draws the sample week's shape: its note in the funnel's top row, its outage notice (set in the notice's own words, so it is as tall at any width) and six cards. Measured at 1280px and 390px: the funnel, list heading, six cards, log box, Proof and Setup do not move when the data lands.
+3. **Phone placeholder as tall as the page.** Bars are set in stand-in words as long as the real lines, so they wrap where the text wraps, and a wrapped bar is one stripe per row (`.sc-skel-lines`). The layout memory (`why-red.layout`) now keeps each card's five part heights (up to 8 cards), valid for one window width; at another width the page draws what the last page held (note, notice, pinned card), in words.
+4. **Also fixed:** a one-word code chip stays whole on a phone ("shop-api" no longer splits at its hyphen); the eval's cause ids are set as code; in dark mode the log box no longer stays light for 0.2 s after the theme lands (Atlaskit's textarea fade, measured frame by frame).
+
+**The screens script now guards this:** for each loading capture it holds the mock answer back, records where each block sits, and fails the run if any block moves more than 1px when the data lands.
+
+**A test was replaced, not weakened:** "draws the plain page when nothing usable is remembered for this window width" described the old first-visit behavior, which was the shift. Its clamp assertion moved into "reads a remembered shape safely", and the first visit is pinned by "draws the sample week on a first visit".
+
+**Still weak:**
+- A first visit to a site that is not the sample week still moves once: an unconnected site (the Connect card pushes the log box down), a site at the AI limit (the limit notice pushes the list down 86px at 1280px, 126px at 390px), and a site with no outage (the reserved notice slot closes). A fresh install paints the funnel-and-cards placeholder, then the empty page. Each is exact from the second visit on.
+- In dark mode the page paints light for about 40 ms before the theme lands (measured in the preview; not measured inside Jira). The kit's `AppShell` turns the theme on after the first paint.
+- The Setup placeholder always has five rows, so the Setup card can change height at the foot of the rail.
+- A return visit's placeholder leaves the sample-week note's place empty (the height is held, no bar is drawn).
+- In the 380px rail the CI snippet still wraps four long lines.
+- The kit's `SampleLimitReached` is a bordered card with large padding, next to the page's tinted outage banner; the two notices do not match.
+- "Searchable in Rovo · version 4" on each card is a version number most readers will not need (the wording is set in `docs/design.md`, so the lead decides).
+- The hold-out line reads "Not scored yet." until Week B is scored on Dec 8, so today the Proof card proves only the tuning week.
+
+**Kit needs (for Main):** `AppShell` could turn the theme on before the first paint; the earlier three still stand.
 
 ## Kit v0.1.0 (2026-11-28)
 Synced with `scripts/sync-kit.mjs` to tag `v0.1.0` (commit 3d4614f); `src/kit/` was not edited. Gate above is after the move.
