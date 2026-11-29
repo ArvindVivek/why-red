@@ -286,8 +286,13 @@ export const PAGE_CSS = `${SHELL_CSS}
 .sc-skel { display: block; position: relative; color: transparent; max-width: 100%; user-select: none; }
 .sc-skel::after { content: ""; position: absolute; left: 0; right: 0; top: 3px; bottom: 3px; border-radius: 4px;
   background: ${colors.neutral}; }
-/* The slot a notice took on the last visit (layoutMemory.ts). */
+/* A bar set in words that wrap is one stripe per row of text, not one tall block: the mask cuts the 6px between rows. */
+.sc-skel-lines::after {
+  -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0, #000 calc(1lh - 6px), transparent calc(1lh - 6px), transparent 1lh);
+  mask-image: repeating-linear-gradient(to bottom, #000 0, #000 calc(1lh - 6px), transparent calc(1lh - 6px), transparent 1lh); }
+/* The slot of a notice or a pinned card: as tall as on the last visit (layoutMemory.ts), or as tall as the words in it. */
 .sc-skel-block { border-radius: 8px; background: ${colors.neutral}; }
+.sc-skel-block, .sc-skel-block .sc-p { color: transparent; user-select: none; }
 @media (prefers-reduced-motion: no-preference) { .sc-skel::after, .sc-skel-block { animation: sc-pulse 1.4s ease-in-out infinite; } }
 @keyframes sc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 `;

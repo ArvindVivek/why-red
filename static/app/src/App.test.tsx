@@ -5,8 +5,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { formatResetTime } from '../../../src/kit/ui/format';
 import type { SetupView } from '../../../src/resolverContracts';
 import { App } from './App';
+import { KIND_COPY } from '../../../src/kindCopy';
 import { LIST_SUB, LIST_TITLE } from './components/CauseList';
-import { readLayout, writeLayout } from './layoutMemory';
+import { sourceNote } from './components/CountStrip';
+import { SIMULATED_NOTE } from './components/OutageBanner';
+import { MAX_CARDS, measureLayout, readLayout, readSeen, writeLayout } from './layoutMemory';
 import { SetupPanel } from './components/SetupPanel';
 import { ADMIN_ONLY_TIP } from './components/SampleData';
 import { mockInvoke, resetMock, setMockJobMs, setMockLatency } from './mock/overview';
@@ -114,10 +117,15 @@ describe('App', () => {
   it('draws the shape this browser saw last time, so a return visit does not jump', async () => {
     resetMock('ready');
     setMockLatency(40);
-    writeLayout(window.innerWidth, { heroTop: 52, notices: 64, railTop: 320 });
+    writeLayout(window.innerWidth, { heroTop: 52, note: true, notices: 64, railTop: 320, cards: [[24, 40, 16, 40, 72], [24, 20, 0, 20, 24]] });
     render(<App />);
     const skeleton = screen.getByTestId('page-skeleton');
     expect(screen.getByTestId('notice-skeleton').style.height).toBe('64px');
+    // As many cards as last time, each part as tall as it was; a card with no meaning line has none here either.
+    const cards = Array.from(skeleton.querySelectorAll<HTMLElement>('li.sc-cause'));
+    expect(cards.map((c) => Array.from(c.children).map((p) => (p as HTMLElement).style.height))).toEqual([
+      ['24px', '40px', '16px', '40px', '72px'], ['24px', '20px', '20px', '24px'],
+    ]);
     // The slot of the card pinned above the log box, so the log box does not move under someone typing in it.
     const rail = screen.getByRole('complementary', { name: 'Tools' });
     expect(Array.from(rail.children).map((c) => c.getAttribute('data-testid'))).toEqual(['pinned-skeleton', 'paste-box', 'proof-skeleton', 'setup-skeleton']);
@@ -131,18 +139,113 @@ describe('App', () => {
     expect(screen.queryByTestId('pinned-skeleton')).toBeNull();
   });
 
-  it('draws the plain page when nothing usable is remembered for this window width', () => {
+  it('draws the sample week on a first visit: its note and its notice hold their place in words, so the list does not move', () => {
     resetMock('ready');
-    writeLayout(window.innerWidth + 200, { heroTop: 52, notices: 64, railTop: 320 });
     expect(readLayout(window.innerWidth)).toBeNull();
+    expect(readSeen()).toBeNull();
     render(<App />);
-    expect(screen.getByTestId('page-skeleton')).toBeTruthy();
-    expect(screen.queryByTestId('notice-skeleton')).toBeNull();
+    const skeleton = screen.getByTestId('page-skeleton');
+    // The slot is the banner's own box around the notice's words, so it is as tall as the notice at any width.
+    const slot = screen.getByTestId('notice-skeleton');
+    expect(slot.className).toBe('sc-banner sc-skel-block');
+    expect(slot.style.height).toBe('');
+    expect(slot.textContent).toContain('Outside service down: ');
+    expect(slot.textContent).toContain(SIMULATED_NOTE);
+    expect(slot.getAttribute('aria-hidden')).toBe('true');
+    expect(skeleton.querySelector('.sc-hero-top')?.textContent).toContain(sourceNote('weekA', true));
+    // The sample week's six cards in stand-in words: the evidence line and the three-part foot wrap the way a real
+    // card's do. The first four are each a new kind and spell it out; the last two repeat a kind and do not.
+    const cards = Array.from(skeleton.querySelectorAll<HTMLElement>('li.sc-cause'));
+    expect(cards).toHaveLength(6);
+    const PARTS = ['sc-cause-head', 'sc-cause-title', 'sc-sub', 'sc-p', 'sc-cause-foot'];
+    cards.forEach((c, i) => {
+      expect(Array.from(c.children).map((p) => PARTS.find((cls) => p.classList.contains(cls)))).toEqual(
+        i < 4 ? PARTS : ['sc-cause-head', 'sc-cause-title', 'sc-p', 'sc-cause-foot'],
+      );
+      // A bar set in words is drawn as one stripe per row of text.
+      expect(c.querySelector('.sc-p')?.classList.contains('sc-skel-lines')).toBe(true);
+      expect(c.querySelector('.sc-p')?.textContent?.length).toBeGreaterThan(60);
+      expect(Array.from(c.querySelectorAll('.sc-meta > .sc-skel')).map((b) => b.textContent)).toEqual(['38 failures · 5 repos · 3 days', 'Searchable in Rovo · version 4']);
+    });
+    expect(cards.slice(0, 4).map((c) => c.children[2]?.textContent)).toEqual(
+      (['recurring_flaky', 'environment_change', 'outside_outage', 'code_regression'] as const).map((k) => KIND_COPY[k].meaning),
+    );
+    // Nothing says a card is pinned above the log box, so none is drawn.
     expect(screen.queryByTestId('pinned-skeleton')).toBeNull();
+  });
+
+  it('at a window width it has not seen, draws what the last page held, in words', () => {
+    resetMock('ready');
+    // The last page, at another width: no note, no notice, and a card pinned above the log box.
+    writeLayout(window.innerWidth + 200, { heroTop: 16, note: false, notices: 0, railTop: 230, cards: [[24, 20, 16, 20, 24]] });
+    expect(readLayout(window.innerWidth)).toBeNull();
+    expect(readSeen()).toEqual({ notice: false, note: false, railTop: 230 });
+    render(<App />);
+    const skeleton = screen.getByTestId('page-skeleton');
+    expect(screen.queryByTestId('notice-skeleton')).toBeNull();
+    expect(skeleton.querySelector('.sc-hero-top')?.children).toHaveLength(1);
+    // Heights from another width do not fit this one: the cards are back to stand-in words.
+    expect(skeleton.querySelectorAll('li.sc-cause')).toHaveLength(6);
+    expect(skeleton.querySelector<HTMLElement>('li.sc-cause .sc-p')?.style.height).toBe('');
+    // The rail is one width on every wide screen, so the pinned card's height still fits.
+    expect(screen.getByTestId('pinned-skeleton').style.height).toBe('230px');
+    cleanup();
+    writeLayout(window.innerWidth + 200, { heroTop: 52, note: true, notices: 64, railTop: 0, cards: [] });
+    expect(readSeen()).toEqual({ notice: true, note: true, railTop: 0 });
+    render(<App />);
+    expect(screen.getByTestId('notice-skeleton').style.height).toBe('');
+    expect(screen.getByTestId('page-skeleton').querySelector('.sc-hero-top')?.children).toHaveLength(2);
+    expect(screen.queryByTestId('pinned-skeleton')).toBeNull();
+  });
+
+  it('reads a remembered shape safely: bad values are clamped or dropped, and unreadable storage is nothing remembered', () => {
     localStorage.setItem('why-red.layout', 'not json');
     expect(readLayout(window.innerWidth)).toBeNull();
-    writeLayout(1280, { heroTop: -4, notices: 99999, railTop: Number.NaN });
-    expect(readLayout(1280)).toEqual({ heroTop: 0, notices: 600, railTop: 0 });
+    expect(readSeen()).toBeNull();
+    localStorage.setItem('why-red.layout', 'null');
+    expect(readSeen()).toBeNull();
+    writeLayout(1280, { heroTop: -4, note: false, notices: 99999, railTop: Number.NaN, cards: [] });
+    expect(readLayout(1280)).toEqual({ heroTop: 0, note: false, notices: 600, railTop: 0, cards: [] });
+    // A page written by an older version has no note and no cards: it reads as a page without them.
+    localStorage.setItem('why-red.layout', JSON.stringify({ width: 1280, heroTop: 52, notices: 64, railTop: 320 }));
+    expect(readLayout(1280)).toEqual({ heroTop: 52, note: false, notices: 64, railTop: 320, cards: [] });
+    // Cards: at most the first eight, each with all five parts, each part a sane number.
+    const cards = Array.from({ length: MAX_CARDS + 3 }, () => [24, 20, 16, 40, 72]);
+    localStorage.setItem('why-red.layout', JSON.stringify({ width: 390, heroTop: 52, note: true, notices: 124, railTop: 0, cards: [[24, 20], 'x', [24, -5, 16, 99999, '72'], ...cards] }));
+    const read = readLayout(390);
+    expect(read?.cards).toHaveLength(MAX_CARDS);
+    expect(read?.cards[0]).toEqual([24, 0, 16, 600, 0]);
+    expect(read?.cards[1]).toEqual([24, 20, 16, 40, 72]);
+  });
+
+  it('measures the loaded page for the next visit: the top row, the notices, the pinned card and each card part', () => {
+    const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) });
+    const el = (cls: string, top: number, height: number, kids: HTMLElement[] = []): HTMLElement => {
+      const node = document.createElement(cls.startsWith('li.') ? 'li' : 'div');
+      node.className = cls.replace('li.', '');
+      node.getBoundingClientRect = () => box(top, height);
+      node.append(...kids);
+      return node;
+    };
+    const card = (top: number, withMeaning: boolean): HTMLElement => el('li.sc-card sc-cause', top, 238, [
+      el('sc-cause-head', 0, 24), el('sc-cause-title', 0, 40), ...(withMeaning ? [el('sc-sub', 0, 16)] : []), el('sc-p', 0, 40), el('sc-cause-foot', 0, 72),
+      // An open card's grouping panel: its lines are not parts of the card's own shape.
+      el('', 0, 90, [el('sc-p', 0, 20), el('sc-sub', 0, 16)]),
+    ]);
+    const hero = el('sc-card sc-hero', 0, 200, [el('sc-hero-top', 0, 52, [el('sc-eyebrow', 0, 16), el('sc-sub', 0, 32)])]);
+    const main = el('sc-main', 0, 900, [hero, el('sc-banner', 216, 124), el('', 356, 600, [card(430, true), card(680, false)])]);
+    main.style.rowGap = '16px';
+    document.body.append(main);
+    try {
+      expect(measureLayout(main, el('sc-card', 0, 230))).toEqual({
+        heroTop: 52, note: true, notices: 124, railTop: 230, cards: [[24, 40, 16, 40, 72], [24, 40, 0, 40, 72]],
+      });
+      // The empty page has no funnel: nothing to hold a place for.
+      const empty = el('sc-main', 0, 400, [el('sc-card', 0, 222), el('sc-card', 238, 206)]);
+      expect(measureLayout(empty, null)).toEqual({ heroTop: 0, note: false, notices: 0, railTop: 0, cards: [] });
+    } finally {
+      main.remove();
+    }
   });
 
   it('keeps the log box usable while the page loads, and keeps what was typed into it', async () => {

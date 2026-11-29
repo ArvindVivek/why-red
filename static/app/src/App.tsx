@@ -3,7 +3,7 @@ import { AppShell, EmptyState, ErrorState, SampleLimitReached } from '@kit/ui';
 import { BRAND } from '../../../src/brand';
 import type { Overview, SetupView } from '../../../src/resolverContracts';
 import { invoke, reportError } from './api';
-import { measureLayout, readLayout, writeLayout } from './layoutMemory';
+import { measureLayout, readLayout, readSeen, writeLayout } from './layoutMemory';
 import { PAGE_CSS, SHELL_PADDING, useAccent } from './theme';
 import { CiCard } from './components/CiCard';
 import { CollapseSlot } from './components/CollapseSlot';
@@ -75,10 +75,12 @@ export function App() {
     const o = !loading && overview.status === 'ready' ? overview.data : null;
     const capped = limits.status === 'ready' && limits.data.aiOn && limits.data.usedTokens >= limits.data.dailyLimit;
     const isAdmin = setup.status === 'ready' && setup.data.isAdmin;
+    // While loading: the shape seen at this window width, or failing that what the last page held at another width.
     const last = o === null ? readLayout(window.innerWidth) : null;
+    const seen = o === null && !last ? readSeen() : null;
     body = (
       <div className="sc-page">
-        {o === null ? <MainSkeleton layout={last} /> : (
+        {o === null ? <MainSkeleton layout={last} seen={seen} /> : (
           <div className="sc-main" ref={mainRef}>
             {isEmpty(o) ? (
               <>
@@ -111,7 +113,7 @@ export function App() {
         {/* The rail keeps one child per slot in both states, so the log box is the same box before and after the
             data lands: it works while the rest loads, and text typed into it survives. */}
         <aside className="sc-rail" aria-label="Tools" ref={railRef}>
-          {o === null ? <PinnedSkeleton layout={last} /> : o.connection.connected ? null : <ConnectCard connection={o.connection} />}
+          {o === null ? <PinnedSkeleton layout={last} seen={seen} /> : o.connection.connected ? null : <ConnectCard connection={o.connection} />}
           <PasteBox />
           {o === null ? <ProofSkeleton /> : <ProofStrip evals={o.evals} ai={o.ai} />}
           {o === null ? <SetupSkeleton /> : setup.status === 'ready' ? (
