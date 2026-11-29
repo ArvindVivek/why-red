@@ -58,7 +58,7 @@ describe('handler map', () => {
     }
   });
   it('registers the built job types at load', () => {
-    expect(defined).toEqual(['sc.processRun']);
+    expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.evalOnSite']);
   });
   it('answers a stub call with a plain message, not a raw error', async () => {
     const res = await handlers.whyRed();

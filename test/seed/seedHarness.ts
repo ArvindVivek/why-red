@@ -1,0 +1,59 @@
+// Shared setup for the WP-F8 tests: the Jira fake from test/jira plus the kit seed calls (ensureProject, removeAll),
+// the fake job runner, an in-memory KVS and the seed jobs registered against a memory store.
+import type { KitRuntime } from '../../src/kitAdapter';
+import { setKitRuntime } from '../../src/kitAdapter';
+import { rulesOnlyCauseAi } from '../../src/ai/rulesOnlyCauseAi';
+import { registerProcessRun } from '../../src/jobs/processRun';
+import { registerSeedJobs, SEED_JOB } from '../../src/seed/seedJob';
+import type { SampleWeek, Week } from '../../src/seed/weeks';
+import { DEFAULT_SETTINGS, type AppSettings, type SettingsKvs } from '../../src/settings';
+import { memoryStore } from '../../src/store/memoryStore';
+import { makeFakeKit } from '../jira/fakeStore';
+import { makeFakeJobs } from '../jobs/fakeJobs';
+
+export function memoryKv(): SettingsKvs & { data: Map<string, unknown> } {
+  const data = new Map<string, unknown>();
+  return {
+    data,
+    async get(key) { return data.get(key); },
+    async set(key, value) { data.set(key, JSON.parse(JSON.stringify(value)) as unknown); },
+  };
+}
+
+export function seedHarness(opts: { settings?: AppSettings; loadWeek?: (w: Week) => SampleWeek | null } = {}) {
+  const store = memoryStore();
+  const kv = memoryKv();
+  const jira = makeFakeKit();
+  const jobs = makeFakeJobs();
+  const projects: string[] = [];
+  const removals: string[] = [];
+  const seedKit: Partial<KitRuntime> = {
+    async ensureProject(key) {
+      if (!projects.includes(key)) projects.push(key);
+      return '10000';
+    },
+    async removeAll(tag) {
+      removals.push(tag);
+      const removed = jira.kitState.issues.size + jira.kitState.comments.size + projects.length;
+      jira.kitState.issues.clear();
+      jira.kitState.comments.clear();
+      projects.length = 0;
+      return { removed };
+    },
+  };
+  setKitRuntime({ ...jira.runtime, ...jobs.runtime, ...seedKit });
+  const settings = opts.settings ?? DEFAULT_SETTINGS;
+  const deps = {
+    getStore: async () => store, getSettings: async () => settings, getCauseAi: () => rulesOnlyCauseAi(),
+  };
+  registerProcessRun(deps);
+  registerSeedJobs({ ...deps, kv, loadWeek: opts.loadWeek });
+
+  /** Runs sc.seed for a week as a fresh job, the way a load after the idempotency window would. */
+  async function seed(week: Week = 'A', idemKey = `seed:${week}:${jobs.jobs.length}`): Promise<string> {
+    const { jobId } = await jobs.runtime.enqueue!(SEED_JOB, { week }, idemKey);
+    await jobs.run(jobId);
+    return jobId;
+  }
+  return { store, kv, jira, jobs, projects, removals, seed };
+}

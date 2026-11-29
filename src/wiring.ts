@@ -1,14 +1,23 @@
 // The lead's wiring (build-plan 4.1): binds the real Forge store, settings and secret to the handlers and to the
 // app page's AppDeps. Each function is small and names the package that owns it. What a later package adds
 // (seeding, rescore, the graph connection) stays absent here until it lands, and the page shows its themed
-// "not ready" state for it.
-import { asUser, route, webTrigger } from '@forge/api';
+// "not ready" state for it. Seeding, "Send one more failure" and rescore landed with WP-F8.
+import { asUser, getAppContext, route, webTrigger } from '@forge/api';
 import type { CauseAI, Store } from './contracts';
+import type { EvalView } from './resolverContracts';
+import { toEvalView, type EvalScore } from './eval/score';
 import { jiraBaseUrl } from './jira/baseUrl';
 import { ensureSecret, forgeSecretKvs, readSecret, rotateSecret } from './ingest/secret';
+import { EVAL_ON_SITE_JOB, evalIdemKey, evalSetId, onSiteEval } from './jobs/evalOnSite';
+import { kit } from './kitAdapter';
 import type { AppDeps, OverviewCtx, SetupInput } from './resolvers/appResolver';
-import { causeAiFor, loadSettings, saveSettings } from './settings';
+import { sendOneMore } from './seed/oneMore';
+import { SEED_JOB } from './seed/seedJob';
+import { seedGeneration, UNSEED_JOB } from './seed/unseed';
+import { loadWeek, type Week } from './seed/weeks';
+import { causeAiFor, forgeSettingsKvs, loadSettings, saveSettings } from './settings';
 import { sqlStore, type SqlStore } from './store/sqlStore';
+import weekARules from '../eval/results/weekA.rules.json';
 
 /** Manifest `webtrigger` key for ingest (design 3.1). */
 export const INGEST_TRIGGER_KEY = 'ingest';
@@ -44,15 +53,43 @@ async function setupInput(isAdmin: boolean): Promise<SetupInput> {
   };
 }
 
+/** The committed `npm run eval` result, shown until this site scores Week A itself. */
+function bundledWeekA(): EvalView {
+  const r = weekARules as unknown as EvalScore & { rulesHash: string; frozen: boolean; ranAt: string };
+  return toEvalView(r, { rulesHash: r.rulesHash, frozen: r.frozen, ranAt: r.ranAt, onSite: false });
+}
+
 async function overviewContext(): Promise<OverviewCtx> {
   const s = await loadSettings();
+  const kv = forgeSettingsKvs();
   return {
     jiraBase: await jiraBaseUrl(),
-    // WP-F3 (graph connection) and WP-F8 (on-site eval) fill these in.
+    // WP-F3 (graph connection) fills this in.
     connection: { connected: false, synced: 0, total: 0 },
-    evals: { weekA: null, weekB: null },
+    // Week B has no bundled result until it is scored on Dec 8.
+    evals: { weekA: (await onSiteEval(kv, 'A')) ?? bundledWeekA(), weekB: await onSiteEval(kv, 'B') },
     ai: { mode: s.aiMode, calls: 0, costUsd: 0 },
   };
+}
+
+function installId(): string {
+  return String(getAppContext().installationAri);
+}
+
+/** Design 3.3: `seed:{week}:{installId}`, plus the removal count so a load after "Remove sample data" runs again. */
+async function seedIdemKey(week: Week): Promise<string> {
+  const gen = await seedGeneration(forgeSettingsKvs());
+  return `seed:${week}:${installId()}${gen > 0 ? `:${gen}` : ''}`;
+}
+
+async function startSeed(week: Week): Promise<{ jobId: string }> {
+  if (!loadWeek(week)) throw new Error(`seed: week ${week} is not bundled yet`);
+  return kit().enqueue(SEED_JOB, { week }, await seedIdemKey(week));
+}
+
+async function rescore(week: Week): Promise<{ jobId: string } | { allowed: false }> {
+  if (!loadWeek(week) || !(await kit().canRerun(evalSetId(week)))) return { allowed: false };
+  return kit().enqueue(EVAL_ON_SITE_JOB, { week }, evalIdemKey(week, Date.now()));
 }
 
 export function appDeps(): Partial<AppDeps> {
@@ -65,5 +102,9 @@ export function appDeps(): Partial<AppDeps> {
     revealSecret: async () => ensureSecret(forgeSecretKvs()),
     rotateSecret: async () => rotateSecret(forgeSecretKvs()),
     saveSettings: async (s) => saveSettings({ projectKey: s.projectKey || null, issueTypeName: s.issueTypeName || 'Bug', aiMode: s.aiMode }),
+    startSeed,
+    removeSample: async () => kit().enqueue(UNSEED_JOB, {}, `unseed:${Date.now()}`),
+    sendOneMore: async () => sendOneMore({ getStore, kv: forgeSettingsKvs() }),
+    rescore,
   };
 }

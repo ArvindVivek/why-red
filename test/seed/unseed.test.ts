@@ -1,0 +1,59 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setKitRuntime } from '../../src/kitAdapter';
+import { BRAND } from '../../src/brand';
+import { ingestPayload } from '../../src/ingest/ingestPayload';
+import { SEED_GEN_KV, SEED_KEYS_KV, UNSEED_JOB, seedGeneration } from '../../src/seed/unseed';
+import { livePayload } from '../ingest/payloads';
+import { seedHarness } from './seedHarness';
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  setKitRuntime(null);
+  vi.restoreAllMocks();
+});
+
+async function unseed(h: ReturnType<typeof seedHarness>) {
+  const { jobId } = await h.jobs.runtime.enqueue!(UNSEED_JOB, {}, `unseed:${h.jobs.jobs.length}`);
+  return h.jobs.run(jobId) as Promise<{ removed: number; rows: number }>;
+}
+
+describe('sc.unseed', () => {
+  it('removes only the weekA and weekB rows; live builds and their failures stay', async () => {
+    const h = seedHarness();
+    await h.seed('A');
+    await ingestPayload(livePayload({ runId: '9001' }), 'live', { store: h.store });
+    const live = (await h.store.runs({})).filter((r) => r.source === 'live');
+    expect(live).toHaveLength(1);
+    const liveFailures = await h.store.failures({ runId: live[0].id });
+
+    const out = await unseed(h);
+    const left = await h.store.runs({});
+    expect(left.map((r) => r.id)).toEqual([live[0].id]);
+    expect(await h.store.failures({ runId: live[0].id })).toEqual(liveFailures);
+    expect(out.rows).toBe(243);
+  });
+
+  it('asks the kit to delete everything under the seed tag, and forgets the work item keys', async () => {
+    const h = seedHarness();
+    await h.seed('A');
+    expect(h.kv.data.get(SEED_KEYS_KV)).toBeTruthy();
+    const out = await unseed(h);
+    expect(h.removals).toEqual([BRAND.seedTag]);
+    expect(out.removed).toBeGreaterThanOrEqual(15);
+    expect(h.jira.kitState.issues.size).toBe(0);
+    expect(h.kv.data.get(SEED_KEYS_KV)).toBeNull();
+  });
+
+  it('bumps the seed generation so the next "Load sample week" is a new job, and loading again works', async () => {
+    const h = seedHarness();
+    expect(await seedGeneration(h.kv)).toBe(0);
+    await h.seed('A');
+    await unseed(h);
+    expect(h.kv.data.get(SEED_GEN_KV)).toBe(1);
+    await h.seed('A');
+    expect((await h.store.runs({})).length).toBe(243);
+    expect([...h.jira.kitState.issues.keys()].filter((k) => k.startsWith('sc-wi-'))).toHaveLength(10);
+  });
+});

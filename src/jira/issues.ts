@@ -19,7 +19,7 @@ export interface CreateCtx {
 /** 'skipped' means another worker holds the claim, the cause is gone, or it already has an issue. */
 export type CreateOutcome = 'created' | 'skipped' | 'failed';
 
-const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
+export const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 /**
  * The kit's idempotency key for a cause's issue. A retry after a crash passes the same key, so the kit hands back

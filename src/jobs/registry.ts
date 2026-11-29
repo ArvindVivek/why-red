@@ -4,8 +4,10 @@
 //   registerGraphSync()   from src/graph/sync.ts        (WP-F3)  -> sc.graphSync
 //   registerSeedJobs()    from src/seed/seedJob.ts      (WP-F8)  -> sc.seed, sc.unseed
 //   registerEvalOnSite()  from src/jobs/evalOnSite.ts   (WP-F8)  -> sc.evalOnSite
-import { causeAiFor, loadSettings } from '../settings';
+import { registerSeedJobs } from '../seed/seedJob';
+import { causeAiFor, forgeSettingsKvs, loadSettings } from '../settings';
 import { getStore } from '../wiring';
+import { registerEvalOnSite } from './evalOnSite';
 import { registerProcessRun } from './processRun';
 
 export const JOB_TYPES = ['sc.processRun', 'sc.graphSync', 'sc.seed', 'sc.unseed', 'sc.evalOnSite'] as const;
@@ -17,4 +19,7 @@ export function registerAllJobs(): void {
   if (registered) return;
   registered = true;
   registerProcessRun({ getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor });
+  registerSeedJobs({ getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor, kv: forgeSettingsKvs() });
+  // seed/FROZEN.json does not exist before the Dec 6 freeze; `npm run freeze` is when this compares rules_hash.
+  registerEvalOnSite({ kv: forgeSettingsKvs(), frozen: () => false });
 }
