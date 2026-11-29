@@ -73,7 +73,9 @@ export interface RequestFields {
 // ---- Part 2: added types used by added exports ----
 
 // The exact return shape of Part 1's getJob(), named so the resolver and UI can share it.
-export interface JobStatus { status: 'queued' | 'running' | 'done' | 'failed'; step: number; total: number; message: string }
+// v0.1.0 adds `state`: the state the last finished step returned (absent before the first step
+// finishes). The kit.getJob resolver sends it only once the job is done, to keep polls small.
+export interface JobStatus { status: 'queued' | 'running' | 'done' | 'failed'; step: number; total: number; message: string; state?: unknown }
 
 // C11: one migration. `name` is stable forever; a schema change is a new name.
 export interface Migration { name: string; ddl: string }

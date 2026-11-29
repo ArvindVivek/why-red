@@ -20,6 +20,7 @@ import { runInJob } from '../internal/context';
 import { isKitUserError } from '../internal/errors';
 import { newId, sha256Hex } from '../internal/hash';
 import { logSafe, logWarn } from '../internal/log';
+import { currentAccountId } from '../internal/runtime';
 import { isDuplicateKeyError } from '../internal/sql';
 import type { JobStatus, JobStep, JobStepContext } from '../types';
 import { jobStore, type JobRow } from './store';
@@ -61,7 +62,22 @@ export function defineJob<P, S>(type: string, steps: JobStep<P, S>[]): void {
   registry.set(type, steps as unknown as AnyStep[]);
 }
 
-export async function enqueue<P>(type: string, payload: P, idemKey: string): Promise<{ jobId: string }> {
+export interface EnqueueOptions {
+  /**
+   * The account id of the person starting the job, normally `req.context.accountId` in a
+   * resolver. kit.getJob shows the job's saved state and messages only to this person (or to
+   * whoever the app's canViewJob allows). Left out, the kit reads the invoking user from the Forge
+   * runtime; null records no owner, as for a job a trigger starts.
+   */
+  owner?: string | null;
+}
+
+function ownerFor(options: EnqueueOptions | undefined): string | null {
+  if (options && options.owner !== undefined) return typeof options.owner === 'string' && options.owner !== '' ? options.owner : null;
+  return currentAccountId() ?? null;
+}
+
+export async function enqueue<P>(type: string, payload: P, idemKey: string, options?: EnqueueOptions): Promise<{ jobId: string }> {
   const steps = registry.get(type);
   if (!steps) throw new Error(`forge-agent-kit: job type "${type}" is not defined; call defineJob at module load`);
   const payloadJson = JSON.stringify(payload ?? null);
@@ -85,6 +101,7 @@ export async function enqueue<P>(type: string, payload: P, idemKey: string): Pro
     heartbeatAt: null,
     createdAt: at,
     updatedAt: at,
+    owner: ownerFor(options),
   };
   try {
     await jobStore.insert(row);
@@ -99,13 +116,29 @@ export async function enqueue<P>(type: string, payload: P, idemKey: string): Pro
 }
 
 export async function getJob(jobId: string): Promise<JobStatus> {
+  return (await readJob(jobId)).status;
+}
+
+/** Who a job belongs to, for the kit.getJob access check. Null when the job was not found. */
+export interface JobInfo {
+  jobId: string;
+  type: string;
+  /** The account id recorded by enqueue, or null (a trigger's job, or an rc1 row). */
+  owner: string | null;
+}
+
+/** getJob plus the job's type and owner (internal: the kit.getJob resolver uses it). */
+export async function readJob(jobId: string): Promise<{ status: JobStatus; info: JobInfo | null }> {
   try {
     const row = jobId ? await jobStore.get(jobId) : null;
-    if (!row) return { status: 'failed', step: 0, total: 0, message: JOB_NOT_FOUND_MESSAGE };
-    return { status: row.status, step: row.step, total: row.total, message: row.message };
+    if (!row) return { status: { status: 'failed', step: 0, total: 0, message: JOB_NOT_FOUND_MESSAGE }, info: null };
+    const status: JobStatus = { status: row.status, step: row.step, total: row.total, message: row.message };
+    // The state the last finished step returned; absent until a step has saved one.
+    if (row.stateJson !== null) status.state = JSON.parse(row.stateJson) as unknown;
+    return { status, info: { jobId: row.id, type: row.type, owner: row.owner } };
   } catch (e) {
     logWarn('jobs', 'getJob could not read kit_job', { error: errorName(e) });
-    return { status: 'queued', step: 0, total: 0, message: JOB_SETTING_UP_MESSAGE };
+    return { status: { status: 'queued', step: 0, total: 0, message: JOB_SETTING_UP_MESSAGE }, info: null };
   }
 }
 

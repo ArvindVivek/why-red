@@ -23,6 +23,23 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
+// ---- The eval hashes (contract C12). Apps import these so their reference files match. ----
+
+/** One model call's prompt fingerprint: sha256(model + system + canonical JSON of the schema). */
+export function callPromptHash(model: string, system: string, schema: unknown): string {
+  return sha256Hex(model + system + canonicalJson(schema));
+}
+
+/** An eval run's promptHash: sha256 of the canonical JSON of the sorted, de-duplicated call hashes. */
+export function promptHash(callHashes: Iterable<string>): string {
+  return sha256Hex(canonicalJson([...new Set(callHashes)].sort()));
+}
+
+/** An eval set's labelsHash: sha256 of the canonical JSON of the labels, in item order. */
+export function labelsHash(labels: readonly unknown[]): string {
+  return sha256Hex(canonicalJson(labels));
+}
+
 /** A new random UUID (v4). */
 export function newId(): string {
   return randomUUID();

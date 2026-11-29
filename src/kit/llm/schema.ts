@@ -39,8 +39,11 @@ function typesOf(node: Node): unknown[] {
 
 /**
  * Lists every way `schema` breaks Claude's strict mode (contract C4); [] means it is valid.
- * Every object needs `additionalProperties: false` and every property listed in `required`;
- * `maxItems` is not allowed. Recurses into properties, items, anyOf/oneOf/allOf and $defs.
+ * Every object needs `additionalProperties: false` and every property listed in `required`.
+ * Limits Claude refuses (DROPPED_KEYWORDS, minItems above 1, unknown formats) are allowed here:
+ * toClaudeSchema strips them from the copy Claude sees, and schemaMismatches checks them on the
+ * answer, with one corrective retry before 'invalid_output'. Recurses into properties, items,
+ * anyOf/oneOf/allOf and $defs.
  */
 export function strictSchemaProblems(schema: JsonSchema): string[] {
   return problemsAt(schema, '$');
@@ -49,7 +52,6 @@ export function strictSchemaProblems(schema: JsonSchema): string[] {
 function problemsAt(schema: unknown, path: string): string[] {
   if (!isNode(schema)) return [];
   const problems: string[] = [];
-  if ('maxItems' in schema) problems.push(`${path}: maxItems is not allowed in strict mode`);
   if (typesOf(schema).includes('object') || isNode(schema.properties)) {
     const props = isNode(schema.properties) ? schema.properties : {};
     if (schema.additionalProperties !== false) problems.push(`${path}: needs additionalProperties: false`);

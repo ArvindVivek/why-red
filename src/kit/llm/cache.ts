@@ -2,7 +2,7 @@
 // model, the system prompt and the schema, so a change to any of them misses instead of returning
 // a stale answer. Only validated answers are stored. The cache is best effort: a KVS failure is a
 // miss on read and a skipped write, never an error for the caller.
-import { kvs } from '@forge/kvs';
+import { kvs } from '../internal/runtime';
 import { CACHE_MAX_BYTES, CACHE_TTL_DAYS } from '../config';
 import { canonicalJson, sha256Hex } from '../internal/hash';
 import { logWarn } from '../internal/log';

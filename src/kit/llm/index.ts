@@ -3,7 +3,7 @@
 // cache, the caps, the timeouts, the single retry, the schema check, the trace rows and the eval
 // report. generateJSON never throws: every failure is one of the six frozen reasons, and the
 // detail goes only to the log (rule 5). No prompt or answer text is ever logged (rule 2).
-import { checkAndReserve, record, release } from '../caps';
+import { capFailure, checkAndReserve, KitCapError, record, release } from '../caps';
 import {
   aiIsOn,
   CHARS_PER_TOKEN_ESTIMATE,
@@ -18,7 +18,8 @@ import {
 } from '../config';
 import { now } from '../internal/clock';
 import { currentJob, currentRovoDeadline, reportPrompt } from '../internal/context';
-import { canonicalJson, sha256Hex } from '../internal/hash';
+import { getAiEnabled } from '../ai-switch';
+import { callPromptHash } from '../internal/hash';
 import { getInstallId } from '../internal/install';
 import { logSafe, logWarn } from '../internal/log';
 import type { AttemptResult, InternalCode, LlmAdapter, LlmProvider, LlmRequest, LlmResult, LlmUsage } from '../types';
@@ -54,17 +55,18 @@ async function generateJSON<T>(req: LlmRequest): Promise<LlmResult<T>> {
   try {
     return await runPipeline<T>(req);
   } catch (e) {
+    if (e instanceof KitCapError) throw e;   // strict mode only: a cap must never drop silently
     logWarn('llm', 'unexpected error', { job: req?.job, error: errorName(e) });
     return fail('provider_error');
   }
 }
 
-/** Caps bookkeeping after an attempt must not turn a good answer into a failure. */
+/** Caps bookkeeping after an attempt. In production a failure never turns a good answer into a failure. */
 async function bookkeeping(what: string, fn: () => Promise<void>): Promise<void> {
   try {
     await fn();
   } catch (e) {
-    logWarn('llm', `${what} failed`, { error: errorName(e) });
+    capFailure(what, e);
   }
 }
 
@@ -120,6 +122,11 @@ async function runPipeline<T>(req: LlmRequest): Promise<LlmResult<T>> {
     logSafe('llm', 'ai is off', { job: req.job, provider: env.provider });
     return fail('ai_off');
   }
+  // 1b. The per-site switch a site admin set (contract C18), read only when the variable allows AI.
+  if (!(await getAiEnabled())) {
+    logSafe('llm', 'ai is off for this site', { job: req.job });
+    return fail('ai_off');
+  }
 
   // 2. The schema must be in the strict subset (contract C4), checked before any call.
   const problems = strictSchemaProblems(req.schema);
@@ -139,7 +146,7 @@ async function runPipeline<T>(req: LlmRequest): Promise<LlmResult<T>> {
   const adapter = provider === 'claude' ? claudeAdapter : forgeLlmAdapter;
   const model = req.tier === 'fast' ? env.modelFast : env.modelSmart;
   const installId = getInstallId();
-  const promptHash = sha256Hex(model + req.system + canonicalJson(req.schema));   // contract C12
+  const promptHash = callPromptHash(model, req.system, req.schema);   // contract C12
   const hashIn = inputHash(req.system, req.user);
   const started = now();
 
@@ -191,7 +198,13 @@ async function runPipeline<T>(req: LlmRequest): Promise<LlmResult<T>> {
     // 5. Reserve before the call; record and release after it (contract C5).
     const inEst = inputEstimate(attemptReq);
     const est = inEst + maxOut + headroom;
-    const { allowed } = await checkAndReserve(installId, est);
+    let allowed: boolean;
+    try {
+      ({ allowed } = await checkAndReserve(installId, est));
+    } catch (e) {
+      capFailure('cap check', e);
+      return finish('provider_error');   // production: fail closed, no unchecked call
+    }
     if (!allowed) {
       logSafe('llm', 'cap reached', { job: req.job });
       return finish('cap_reached');

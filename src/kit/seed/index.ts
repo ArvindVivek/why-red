@@ -71,27 +71,54 @@ async function discard(spec: EnsureSpec, objectId: string): Promise<void> {
   }
 }
 
-export function ensureProject(key: string, name: string, type: 'software' | 'service_desk'): Promise<string> {
-  return ensure({
+/**
+ * kit_seed_object stores only the object id, so the product key (project key, issue key) is
+ * remembered per call: the create reply or the exists check hands it over, and a lost race falls
+ * back to one more read of the winner's object.
+ */
+export async function ensureProject(key: string, name: string, type: 'software' | 'service_desk'): Promise<{ id: string; key: string }> {
+  const keys = new Map<string, string>();
+  const id = await ensure({
     key,
     product: type === 'service_desk' ? 'jsm' : 'jira',
     type: 'project',
-    exists: jira.projectExists,
+    exists: async (objectId) => {
+      const found = await jira.projectKeyOf(objectId, key);
+      if (found !== null) keys.set(objectId, found);
+      return found !== null;
+    },
     // The project lead is the person who clicked (contract C13).
-    create: async () => jira.createProject(key, name, type, await jira.getClickerAccountId()),
+    create: async () => {
+      const created = await jira.createProject(key, name, type, await jira.getClickerAccountId());
+      keys.set(created.id, created.key);
+      return created.id;
+    },
     remove: jira.deleteProject,
   });
+  return { id, key: keys.get(id) ?? (await jira.projectKeyOf(id, key)) ?? key };
 }
 
-export function ensureIssue(externalKey: string, fields: IssueFields): Promise<string> {
-  return ensure({
+export async function ensureIssue(externalKey: string, fields: IssueFields): Promise<{ id: string; key: string }> {
+  const keys = new Map<string, string>();
+  const id = await ensure({
     key: externalKey,
     product: 'jira',
     type: 'issue',
-    exists: jira.issueExists,
-    create: () => jira.createIssue(fields),
+    exists: async (objectId) => {
+      const found = await jira.issueKeyOf(objectId);
+      if (found !== null) keys.set(objectId, found);
+      return found !== null;
+    },
+    create: async () => {
+      const created = await jira.createIssue(fields);
+      keys.set(created.id, created.key);
+      return created.id;
+    },
     remove: jira.deleteIssue,
   });
+  const issueKey = keys.get(id) ?? (await jira.issueKeyOf(id));
+  if (issueKey === null) throw new Error('seed: the issue that won the create race is gone');
+  return { id, key: issueKey };
 }
 
 export function ensureSpace(key: string, name: string): Promise<string> {

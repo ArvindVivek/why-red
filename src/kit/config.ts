@@ -1,5 +1,6 @@
 // Environment reading, prices and every tuning constant in the kit. Each constant carries a
 // one-line reason (CLAUDE.md rule 7). This file must stay free of side effects at import time.
+import { appConfig } from './app-config';
 import { logWarn } from './internal/log';
 
 // ---- Environment (contract Part 1; read on every call, never cached) ----
@@ -19,9 +20,7 @@ export const ENV_DEFAULTS = {
   provider: 'claude' as ProviderName,
   modelFast: 'claude-haiku-5-5',
   modelSmart: 'claude-sonnet-5-5',
-  // About 60 Haiku screening calls of ~2,500 tokens: enough for a judge to try every flow twice,
-  // and under $0.05 a day per site at Haiku prices (design section 3).
-  dailyTokensPerInstall: 150_000,
+  // The daily token default is init({ dailyTokens }) in app-config.ts (default 150,000 there).
   // Per site, because KVS is per installation; the Console workspace limit is the real ceiling.
   monthlyUsdGlobal: 40,
 };
@@ -43,7 +42,8 @@ export function readEnv(env: Record<string, string | undefined> = process.env): 
     apiKey,
     modelFast: env.LLM_MODEL_FAST?.trim() || ENV_DEFAULTS.modelFast,
     modelSmart: env.LLM_MODEL_SMART?.trim() || ENV_DEFAULTS.modelSmart,
-    dailyTokensPerInstall: positiveNumber(env.LLM_DAILY_TOKENS_PER_INSTALL, ENV_DEFAULTS.dailyTokensPerInstall),
+    // The variable wins over init({ dailyTokens }), so an owner can change it without a build.
+    dailyTokensPerInstall: positiveNumber(env.LLM_DAILY_TOKENS_PER_INSTALL, appConfig().dailyTokens),
     monthlyUsdGlobal: positiveNumber(env.LLM_MONTHLY_USD_GLOBAL, ENV_DEFAULTS.monthlyUsdGlobal),
   };
 }
@@ -173,7 +173,5 @@ export const MIGRATE_JOB_TYPE = 'kit.migrate';
 
 // Keeps a 40-item Haiku set near 60 s while staying far from rate limits on a new workspace.
 export const EVAL_CONCURRENCY = 3;
-// The first run of the day plus one re-run, per eval set per site per UTC day.
-export const EVAL_RUNS_PER_DAY = 2;
 // The marker only needs to outlive its UTC day.
 export const EVAL_MARKER_TTL_DAYS = 2;

@@ -51,3 +51,18 @@ export function logSafe(scope: string, message: string, fields?: LogFields): voi
 export function logWarn(scope: string, message: string, fields?: LogFields): void {
   console.warn(format(scope, message, fields));
 }
+
+/** console.error one safe line, same format as logSafe. */
+export function logError(scope: string, message: string, fields?: LogFields): void {
+  console.error(format(scope, message, fields));
+}
+
+/**
+ * True in tests and local development (NODE_ENV test or development, VITEST set, or
+ * KIT_STRICT=1). Problems that must never pass silently, such as a spend-cap write that failed,
+ * throw there and only log an error in production.
+ */
+export function isStrictMode(env: Record<string, string | undefined> = process.env): boolean {
+  const nodeEnv = (env.NODE_ENV ?? '').toLowerCase();
+  return nodeEnv === 'test' || nodeEnv === 'development' || Boolean(env.VITEST) || env.KIT_STRICT === '1';
+}

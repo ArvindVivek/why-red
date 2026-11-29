@@ -1,5 +1,5 @@
 // The kit's only source of time, delays and jitter, so tests can drive them with a fake clock
-// (test/fakes/clock.ts). Kit code never calls Date.now(), setTimeout or Math.random directly
+// (src/testing/clock.ts). Kit code never calls Date.now(), setTimeout or Math.random directly
 // for logic that a test needs to control.
 
 export interface Clock {

@@ -1,6 +1,6 @@
 // All SQL for kit_seed_object (design section 5 columns, contract C13), behind one interface so
 // unit tests fake the table with FakeTable and never parse SQL text (design section 12).
-import sql from '@forge/sql';
+import { sql } from '../internal/runtime';
 import { fromSqlDate, toSqlDate } from '../internal/sql';
 
 export type SeedProduct = 'jira' | 'confluence' | 'jsm';

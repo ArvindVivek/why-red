@@ -13,7 +13,7 @@
 //   new caller takes the lock between the breaker's re-read and its delete, the breaker deletes
 //   the new lock. That is one KVS round trip, after a crash, and the Console spend limit stays
 //   the hard stop.
-import { kvs } from '@forge/kvs';
+import { kvs } from '../internal/runtime';
 import {
   LOCK_GIVE_UP_MS,
   LOCK_TRIES,

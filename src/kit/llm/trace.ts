@@ -2,7 +2,7 @@
 // behind TraceStore, so unit tests fake the interface instead of parsing SQL text (design section
 // 12). The DDL is owned by WP F (src/sql/migrations.ts). Rows and log lines carry only metadata:
 // hashes, counts, model names and codes, never prompt text, answer text or the key (rule 2).
-import { sql } from '@forge/sql';
+import { sql } from '../internal/runtime';
 import { now } from '../internal/clock';
 import { newId, sha256Hex } from '../internal/hash';
 import { logSafe, logWarn } from '../internal/log';

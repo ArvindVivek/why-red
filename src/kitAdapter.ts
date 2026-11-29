@@ -1,9 +1,9 @@
 // The one runtime seam to forge-agent-kit. App code calls kit().<fn> instead of importing src/kit/ directly,
-// so tests install a fake with setKitRuntime() and never load @forge/llm, @forge/sql or @forge/events (they
-// cannot load outside Forge). src/index.ts calls setKitRuntime(realKit) once at module load.
+// so tests install a fake with setKitRuntime() and never reach Forge KVS, SQL or the queue.
+// src/kitRuntime.ts calls setKitRuntime(realKit) once at module load.
 import type * as Kit from './kit';
-// errors.ts imports nothing, so this value import is safe in tests; the kit job runner shows its message as is.
-export { KitUserError } from './kit/internal/errors';
+// Since kit v0.1.0 the barrel loads in Node and vitest; the kit job runner shows this error's message as is.
+export { KitUserError } from './kit';
 
 export interface KitRuntime {
   getLlm: typeof Kit.getLlm;

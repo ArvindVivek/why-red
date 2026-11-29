@@ -32,6 +32,14 @@ async function readId(response: { json(): Promise<unknown> }, what: string): Pro
   return String(body.id);
 }
 
+/** The id and the key from a create reply (both projects and issues answer with both). */
+async function readIdAndKey(response: { json(): Promise<unknown> }, what: string): Promise<{ id: string; key: string }> {
+  const body = (await response.json().catch(() => null)) as { id?: unknown; key?: unknown } | null;
+  if (!body || (typeof body.id !== 'string' && typeof body.id !== 'number')) throw new Error(`seed: ${what} reply had no id`);
+  if (typeof body.key !== 'string' || body.key === '') throw new Error(`seed: ${what} reply had no key`);
+  return { id: String(body.id), key: body.key };
+}
+
 function failed(what: string, status: number): Error {
   return new Error(`seed: ${what} failed (status ${status})`);
 }
@@ -42,6 +50,20 @@ async function existsAt(path: ReturnType<typeof route>, what: string): Promise<b
   if (r.status === 200) return true;
   if (r.status === 404) return false;
   throw failed(`check ${what}`, r.status);
+}
+
+/**
+ * Read one object's key. 200 gives `key` from the reply (a reply with no key gives `fallbackKey`,
+ * or throws when there is none), 404 gives null, anything else is an error (never recreate on a 500).
+ */
+async function keyAt(path: ReturnType<typeof route>, what: string, fallbackKey?: string): Promise<string | null> {
+  const r = await asApp().requestJira(path, { headers: { Accept: 'application/json' } });
+  if (r.status === 404) return null;
+  if (r.status !== 200) throw failed(`check ${what}`, r.status);
+  const body = (await r.json().catch(() => null)) as { key?: unknown } | null;
+  if (body && typeof body.key === 'string' && body.key !== '') return body.key;
+  if (fallbackKey !== undefined) return fallbackKey;
+  throw new Error(`seed: check ${what} reply had no key`);
 }
 
 /** A 2xx or a 404 both mean the object is gone. */
@@ -62,7 +84,12 @@ export async function getClickerAccountId(): Promise<string> {
   return body.accountId;
 }
 
-export async function createProject(key: string, name: string, type: 'software' | 'service_desk', leadAccountId: string): Promise<string> {
+export async function createProject(
+  key: string,
+  name: string,
+  type: 'software' | 'service_desk',
+  leadAccountId: string,
+): Promise<{ id: string; key: string }> {
   const r = await asApp().requestJira(route`/rest/api/3/project`, {
     method: 'POST',
     headers: JSON_HEADERS,
@@ -76,11 +103,12 @@ export async function createProject(key: string, name: string, type: 'software' 
     }),
   });
   if (r.status !== 200 && r.status !== 201) throw failed('create project', r.status);
-  return readId(r, 'create project');
+  return readIdAndKey(r, 'create project');
 }
 
-export function projectExists(id: string): Promise<boolean> {
-  return existsAt(route`/rest/api/3/project/${id}`, 'project');
+/** The project's key, or null when the project is gone. `fallbackKey` is used if the reply omits it. */
+export function projectKeyOf(id: string, fallbackKey: string): Promise<string | null> {
+  return keyAt(route`/rest/api/3/project/${id}`, 'project', fallbackKey);
 }
 
 /** enableUndo=false skips the Jira trash, so the key is free for the next seed (C13, C16). */
@@ -97,7 +125,7 @@ export async function createIssue(fields: {
   description?: string;
   labels?: string[];
   extra?: Record<string, unknown>;
-}): Promise<string> {
+}): Promise<{ id: string; key: string }> {
   const body: Record<string, unknown> = {
     ...(fields.extra ?? {}),
     project: { key: fields.projectKey },
@@ -112,11 +140,12 @@ export async function createIssue(fields: {
     body: JSON.stringify({ fields: body }),
   });
   if (r.status !== 200 && r.status !== 201) throw failed('create issue', r.status);
-  return readId(r, 'create issue');
+  return readIdAndKey(r, 'create issue');
 }
 
-export function issueExists(id: string): Promise<boolean> {
-  return existsAt(route`/rest/api/3/issue/${id}?fields=summary`, 'issue');
+/** The issue key (for example DZ-12), or null when the issue is gone. */
+export function issueKeyOf(id: string): Promise<string | null> {
+  return keyAt(route`/rest/api/3/issue/${id}?fields=summary`, 'issue');
 }
 
 export function deleteIssue(id: string): Promise<boolean> {

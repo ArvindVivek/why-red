@@ -2,9 +2,16 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import type { LimitsInfo } from '../types';
 import { colors, fonts } from './theme';
+import { formatResetTime, isLimitReached, usedPercent } from './format';
+import { SampleLimitReached } from './SampleLimitReached';
 
-// en-US so 12400 always reads "12,400" no matter the viewer's locale; the copy is US English.
-const formatCount = (n: number): string => new Intl.NumberFormat('en-US').format(n);
+export const AI_OFF_COPY = 'AI is turned off for this site.';
+
+/** "AI used today: 12% of today's limit. Resets at 5:00 PM." The time is the viewer's local time. */
+export function limitsLineCopy(info: LimitsInfo): string {
+  const time = formatResetTime(info.resetsAt);
+  return `AI used today: ${usedPercent(info)}% of today's limit.${time ? ` Resets at ${time}.` : ''}`;
+}
 
 function isLimitsInfo(v: unknown): v is LimitsInfo {
   if (typeof v !== 'object' || v === null) return false;
@@ -12,9 +19,16 @@ function isLimitsInfo(v: unknown): v is LimitsInfo {
   return typeof s.aiOn === 'boolean' && typeof s.usedTokens === 'number' && typeof s.dailyLimit === 'number';
 }
 
-/** "AI used today: 12,400 of 150,000 sample tokens. Resets at midnight UTC." (design section 3). Reads `kit.limits`; renders nothing when AI is off. */
+/**
+ * One plain line about today's AI use, read from `kit.limits`:
+ * - normal: "AI used today: N% of today's limit. Resets at <local time>."
+ * - AI off: "AI is turned off for this site."
+ * - limit used up: `SampleLimitReached` takes the line's place, so only one limit message ever shows.
+ *   An app that mounts `LimitsLine` therefore does not also mount `SampleLimitReached`.
+ * - lookup failed: nothing (the detail goes to the console).
+ */
 export function LimitsLine() {
-  // undefined = still loading, null = nothing to show (AI off, or the lookup failed).
+  // undefined = still loading, null = nothing to show (the lookup failed).
   const [limits, setLimits] = useState<LimitsInfo | null | undefined>(undefined);
 
   useEffect(() => {
@@ -23,7 +37,7 @@ export function LimitsLine() {
       .then((info: unknown) => {
         if (cancelled) return;
         if (!isLimitsInfo(info)) throw new Error('kit.limits returned an unexpected shape');
-        setLimits(info.aiOn ? info : null);
+        setLimits(info);
       })
       .catch((e: unknown) => {
         console.error('[forge-agent-kit/ui] kit.limits failed', e);
@@ -37,10 +51,11 @@ export function LimitsLine() {
     return <div aria-hidden="true" style={{ minHeight: 16 }} />;
   }
   if (limits === null) return null;
+  if (limits.aiOn && isLimitReached(limits)) return <SampleLimitReached resetsAt={limits.resetsAt} />;
 
   return (
     <p style={{ margin: 0, font: fonts.small, color: colors.textSubtle }} data-testid="kit-limits-line">
-      {`AI used today: ${formatCount(limits.usedTokens)} of ${formatCount(limits.dailyLimit)} sample tokens. Resets at midnight UTC.`}
+      {limits.aiOn ? limitsLineCopy(limits) : AI_OFF_COPY}
     </p>
   );
 }

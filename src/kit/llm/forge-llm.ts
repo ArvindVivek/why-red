@@ -4,7 +4,7 @@
 // back as a single `answer` tool call (tool_choice 'auto'); the pipeline validates it against the
 // schema. Never retries, never throws, never writes a trace row or touches caps (llm/index.ts does).
 // Off by default: used only when LLM_PROVIDER=forge-llm.
-import { chat, list } from '@forge/llm';
+import type * as ForgeLlm from '@forge/llm';
 import { FORGE_CREDIT_USD, costUsd } from '../config';
 import { now, sleep } from '../internal/clock';
 import { logWarn } from '../internal/log';
@@ -96,11 +96,21 @@ function readAnswer(choice: ForgeChoice): { ok: true; value: unknown } | { ok: f
   return parseJson(contentText(choice.message?.content));
 }
 
+// @forge/llm throws at import outside the Forge runtime, so it loads on first use. The barrel,
+// and every app test or eval CLI that imports it, then loads without a mock or alias. A failed
+// load (outside Forge) becomes an ordinary failed attempt.
+let forgeLlmModule: Promise<typeof ForgeLlm> | undefined;
+function loadForgeLlm(): Promise<typeof ForgeLlm> {
+  forgeLlmModule ??= import('@forge/llm');
+  return forgeLlmModule;
+}
+
 // Credits per million tokens from list(), converted with FORGE_CREDIT_USD (C8). While the rate is
 // null (spike Q4 not done), or if list() fails or lacks the model, price at the Claude list price.
 async function priceUsd(model: string, tokensIn: number, tokensOut: number): Promise<number> {
   if (FORGE_CREDIT_USD === null) return costUsd(model, tokensIn, tokensOut);
   try {
+    const { list } = await loadForgeLlm();
     const row = (await list()).models.find((m) => m.model === model);
     if (row) {
       const { inputCreditsPerMillionTokens: inC, outputCreditsPerMillionTokens: outC } = row.pricing;
@@ -135,6 +145,7 @@ async function attempt(req: LlmRequest, opts: AttemptOptions): Promise<AttemptRe
     };
     // @forge/llm has no abort signal, so the timeout is a race against the kit sleep (which the
     // fake clock drives). The losing call is left to finish; its late rejection is swallowed.
+    const { chat } = await loadForgeLlm();
     const call = chat(prompt) as Promise<ForgeResponse>;
     call.catch(() => undefined);
     const raced = await Promise.race([call, sleep(opts.timeoutMs).then((): typeof TIMED_OUT => TIMED_OUT)]);

@@ -1,7 +1,7 @@
 // Every SQL statement on kit_job lives here, behind JobStore, so the job runner never builds SQL
 // and unit tests fake this interface with FakeTable instead of parsing SQL (design section 12).
 // Times cross the interface as epoch ms; this module turns them into DATETIME(3) values.
-import { sql } from '@forge/sql';
+import { sql } from '../internal/runtime';
 import { affectedRows, fromSqlDate, toSqlDate } from '../internal/sql';
 import type { JobStatus } from '../types';
 
@@ -20,6 +20,7 @@ export type JobRow = {
   heartbeatAt: number | null;
   createdAt: number;
   updatedAt: number;
+  owner: string | null;        // account id of the person who started it; null for triggers and consumers
 };
 
 export interface JobStore {
@@ -50,7 +51,7 @@ export interface JobStore {
 }
 
 const COLUMNS =
-  'id, type, idem_key, status, step, total, attempt, reaped, message, payload_json, state_json, heartbeat_at, created_at, updated_at';
+  'id, type, idem_key, status, step, total, attempt, reaped, message, payload_json, state_json, heartbeat_at, created_at, updated_at, owner_account_id';
 
 type DbRow = {
   id: string;
@@ -67,6 +68,7 @@ type DbRow = {
   heartbeat_at: unknown;
   created_at: unknown;
   updated_at: unknown;
+  owner_account_id?: string | null;
 };
 
 function toRow(r: DbRow): JobRow {
@@ -85,6 +87,7 @@ function toRow(r: DbRow): JobRow {
     heartbeatAt: r.heartbeat_at === null || r.heartbeat_at === undefined ? null : fromSqlDate(r.heartbeat_at),
     createdAt: fromSqlDate(r.created_at),
     updatedAt: fromSqlDate(r.updated_at),
+    owner: r.owner_account_id ?? null,
   };
 }
 
@@ -100,10 +103,10 @@ async function select(query: string, ...params: unknown[]): Promise<DbRow[]> {
 export const jobStore: JobStore = {
   async insert(row) {
     await run(
-      `INSERT INTO kit_job (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO kit_job (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       row.id, row.type, row.idemKey, row.status, row.step, row.total, row.attempt, row.reaped, row.message,
       row.payloadJson, row.stateJson, row.heartbeatAt === null ? null : toSqlDate(row.heartbeatAt),
-      toSqlDate(row.createdAt), toSqlDate(row.updatedAt),
+      toSqlDate(row.createdAt), toSqlDate(row.updatedAt), row.owner,
     );
   },
 

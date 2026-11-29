@@ -1,16 +1,50 @@
 // kit/evals (contract C12): score an AI feature against labeled items and keep an honest record.
-import { kvs } from '@forge/kvs';
+import { kvs } from '../internal/runtime';
 import { withLock } from '../caps';
-import { EVAL_CONCURRENCY, EVAL_MARKER_TTL_DAYS, EVAL_RUNS_PER_DAY } from '../config';
+import { appConfig } from '../app-config';
+import { EVAL_CONCURRENCY, EVAL_MARKER_TTL_DAYS } from '../config';
 import { now, utcDay } from '../internal/clock';
 import { withEvalCollector } from '../internal/context';
-import { canonicalJson, newId, sha256Hex } from '../internal/hash';
+import { labelsHash as computeLabelsHash, newId, promptHash as computePromptHash } from '../internal/hash';
 import { logSafe } from '../internal/log';
 import { fromSqlDate, toSqlDate } from '../internal/sql';
 import type { EvalResult, Scorer } from '../types';
 import { evalStore, type EvalRow } from './store';
 
 export type { EvalResult };
+
+/** What runEval and lastEval return: the frozen EvalResult plus the run's string metadata. */
+export type EvalRun = EvalResult & { meta: Record<string, string> };
+
+export interface EvalOptions {
+  /** Replaces the computed labelsHash, for a set whose labels live outside the items. */
+  labelsHash?: string;
+  /** Replaces the hash the kit computed from the prompts the run used. */
+  promptHash?: string;
+  /** String notes stored with the run, such as a dataset version. Non-string values are dropped. */
+  meta?: Record<string, string>;
+}
+
+/** Keep only string values, and log how many were dropped (a count, never the values). */
+function cleanMeta(meta: Record<string, unknown> | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  let dropped = 0;
+  for (const [k, v] of Object.entries(meta ?? {})) {
+    if (typeof v === 'string') out[k] = v;
+    else dropped += 1;
+  }
+  if (dropped > 0) logSafe('evals', 'dropped non-string meta entries', { dropped });
+  return out;
+}
+
+function parseMeta(json: string | null | undefined): Record<string, string> {
+  if (!json) return {};
+  try {
+    return cleanMeta(JSON.parse(json) as Record<string, unknown>);
+  } catch {
+    return {};
+  }
+}
 
 /** The KVS key that counts a set's runs for one UTC day. KVS is per installation, so this is per site. */
 function markerKey(setId: string, ms: number): string {
@@ -45,7 +79,8 @@ export async function runEval<I, L>(
   items: { input: I; label: L }[],
   run: (i: I) => Promise<L>,
   score: Scorer<L>,
-): Promise<EvalResult> {
+  options?: EvalOptions,
+): Promise<EvalRun> {
   const startedAt = now();
   let errors = 0;
   const { value: pairs, collector } = await withEvalCollector(() =>
@@ -69,8 +104,9 @@ export async function runEval<I, L>(
     cached_calls: collector.cachedCalls,
     cost_usd: collector.costUsd,
   };
-  const labelsHash = sha256Hex(canonicalJson(items.map((item) => item.label)));
-  const promptHash = sha256Hex(canonicalJson([...collector.promptHashes].sort()));
+  const labelsHash = options?.labelsHash ?? computeLabelsHash(items.map((item) => item.label));
+  const promptHash = options?.promptHash ?? computePromptHash(collector.promptHashes);
+  const meta = cleanMeta(options?.meta);
 
   const finishedAt = now();
   const row: EvalRow = {
@@ -82,15 +118,16 @@ export async function runEval<I, L>(
     prompt_hash: promptHash,
     ms: finishedAt - startedAt,
     ran_at: toSqlDate(finishedAt),
+    meta_json: JSON.stringify(meta),
   };
   await evalStore.insert(row);
   await markRun(setId, finishedAt);
   logSafe('evals', 'eval run recorded', { setId, n: items.length, errors });
 
-  return { setId, n: items.length, metrics, labelsHash, promptHash, ranAt: new Date(finishedAt).toISOString() };
+  return { setId, n: items.length, metrics, labelsHash, promptHash, ranAt: new Date(finishedAt).toISOString(), meta };
 }
 
-export async function lastEval(setId: string): Promise<EvalResult | null> {
+export async function lastEval(setId: string): Promise<EvalRun | null> {
   const row = await evalStore.latest(setId);
   if (!row) return null;
   return {
@@ -100,11 +137,12 @@ export async function lastEval(setId: string): Promise<EvalResult | null> {
     labelsHash: row.labels_hash,
     promptHash: row.prompt_hash,
     ranAt: new Date(fromSqlDate(row.ran_at)).toISOString(),
+    meta: parseMeta(row.meta_json),
   };
 }
 
-/** True while this site has runs left for the set today: the first run plus one re-run (C12). */
+/** True while this site has runs left for the set today: appConfig().evalRerunsPerDay runs (C12, C17). */
 export async function canRerun(setId: string): Promise<boolean> {
   const count = (await kvs.get<number>(markerKey(setId, now()))) ?? 0;
-  return count < EVAL_RUNS_PER_DAY;
+  return count < appConfig().evalRerunsPerDay;
 }

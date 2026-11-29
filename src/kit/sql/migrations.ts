@@ -18,6 +18,13 @@ const KIT_JOB: Migration = {
 )`,
 };
 
+// The account that started the job, so kit.getJob shows its saved state only to that person
+// (contract C10). VARCHAR(128) holds an Atlassian account id with room to spare.
+const KIT_JOB_OWNER: Migration = {
+  name: 'kit_v3_job_owner',
+  ddl: 'ALTER TABLE kit_job ADD COLUMN owner_account_id VARCHAR(128) NULL',
+};
+
 export const KIT_MIGRATIONS: Migration[] = [
   KIT_JOB,
   {
@@ -48,6 +55,13 @@ export const KIT_MIGRATIONS: Migration[] = [
   KEY kit_seed_parent (seed_tag, parent_key, seq)
 )`,
   },
+  // A new name, never an edit of kit_v1_eval_result: applied names are skipped, so this is the only
+  // way an installed site gets the column. No IF NOT EXISTS: the runner applies each name once.
+  {
+    name: 'kit_v2_eval_meta',
+    ddl: 'ALTER TABLE kit_eval_result ADD COLUMN meta_json TEXT NULL',
+  },
+  KIT_JOB_OWNER,
 ];
 
 // The app's list, set once at module load. It is code, never tenant data, so module memory is safe.
@@ -70,10 +84,12 @@ export async function runMigrations(appMigrations: Migration[]): Promise<void> {
 }
 
 /**
- * Create only kit_job, so the install trigger can enqueue the kit.migrate job on a fresh install
- * (enqueue writes a kit_job row). The rest of the DDL runs inside that job.
+ * Create only kit_job and its owner column, so the install trigger can enqueue the kit.migrate
+ * job on a fresh install or an upgrade (enqueue writes every kit_job column). The rest of the DDL
+ * runs inside that job.
  */
 export async function ensureJobTable(): Promise<void> {
   migrationRunner.enqueue(KIT_JOB.name, KIT_JOB.ddl);
+  migrationRunner.enqueue(KIT_JOB_OWNER.name, KIT_JOB_OWNER.ddl);
   await migrationRunner.run();
 }

@@ -1,4 +1,4 @@
-import { getAppContext } from '@forge/api';
+import { getAppContext } from './runtime';
 
 /**
  * The current installation id (contract C5). It stays the same across upgrades and changes on

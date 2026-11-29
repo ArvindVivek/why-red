@@ -10,15 +10,21 @@ const ErrorIcon = unwrapDefault(ErrorIconModule);
 const SuccessIcon = unwrapDefault(SuccessIconModule);
 import { usePoll } from './usePoll';
 
-export interface JobProgressProps { jobId: string; onDone: (status: 'done' | 'failed') => void }
+export interface JobProgressProps {
+  jobId: string;
+  /**
+   * Called once, with the job's full final status, when it finishes either way: `job.status` is
+   * 'done' (and `job.state` holds what the last step returned) or 'failed'. If the app cannot be
+   * reached for long enough, it is called with a 'failed' job carrying the plain "lost touch" message.
+   */
+  onDone: (job: JobStatus) => void;
+}
 
 // How long the bar takes to glide to a new value. Long enough to read as motion, short enough
 // that it never trails a step by more than a poll.
 export const BAR_EASE_MS = 600;
 // How often the glide updates (about 60 frames a second).
 const BAR_FRAME_MS = 16;
-// Shown before the first poll answers, and when the person's job has not started a step yet.
-const STARTING_MESSAGE = 'Getting started';
 // When we cannot reach the app at all. Plain copy; the detail is already in the console.
 const UNREACHABLE_MESSAGE = 'We lost touch with this task. Please try again.';
 
@@ -84,11 +90,12 @@ function JobProgressInner({ jobId, onDone }: JobProgressProps) {
   useEffect(() => { onDoneRef.current = onDone; });
   const finished = useRef(false);
 
-  const finish = (outcome: 'done' | 'failed'): void => {
+  const finish = (job: JobStatus): void => {
     if (finished.current) return;
     finished.current = true;
-    onDoneRef.current(outcome);
+    onDoneRef.current(job);
   };
+  const lastStatus = useRef<JobStatus | null>(null);
 
   usePoll<JobStatus>({
     resetKey: jobId,
@@ -98,23 +105,31 @@ function JobProgressInner({ jobId, onDone }: JobProgressProps) {
       return result;
     },
     onResult: (s) => {
+      lastStatus.current = s;
       setStatus(s);
       setFraction((prev) => Math.max(prev, targetFraction(s)));
-      if (s.status === 'done' || s.status === 'failed') { finish(s.status); return true; }
+      if (s.status === 'done' || s.status === 'failed') { finish(s); return true; }
       return false;
     },
-    onGiveUp: () => { setLost(true); finish('failed'); },
+    onGiveUp: () => {
+      setLost(true);
+      // No final status ever arrived, so report a failed one built from the last status we saw.
+      const last = lastStatus.current;
+      finish({ status: 'failed', step: last?.step ?? 0, total: last?.total ?? 0, message: UNREACHABLE_MESSAGE });
+    },
   });
 
   const failed = lost || status?.status === 'failed';
   const done = status?.status === 'done';
   const shown = useEasedValue(fraction, reduced);
 
-  const message = lost ? UNREACHABLE_MESSAGE : status ? (status.message || STARTING_MESSAGE) : STARTING_MESSAGE;
+  // The job's own words. Before the first answer there is nothing to say yet, so the line stays
+  // empty (its height is reserved) while the bar shows indeterminate motion.
+  const message = lost ? UNREACHABLE_MESSAGE : (status?.message ?? '');
 
   return (
     <div style={{ ...panel, display: 'flex', flexDirection: 'column', gap: space.s150 }} data-testid="kit-job-progress">
-      <div style={{ display: 'flex', alignItems: 'center', gap: space.s100 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: space.s100, minHeight: 20 }}>
         {done ? <span aria-hidden="true" style={{ display: 'inline-flex' }}><SuccessIcon label="" color={colors.iconSuccess} /></span> : null}
         {failed ? <span aria-hidden="true" style={{ display: 'inline-flex' }}><ErrorIcon label="" color={colors.iconDanger} /></span> : null}
         <div role="status" aria-live="polite" style={{ font: fonts.headingSmall, color: colors.text }}>{message}</div>

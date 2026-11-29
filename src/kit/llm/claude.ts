@@ -3,7 +3,7 @@
 // every failure comes back as an AttemptResult. Logs carry metadata only (CLAUDE.md rule 2).
 import Anthropic from '@anthropic-ai/sdk';
 import type { MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/messages';
-import { fetch as forgeFetch } from '@forge/api';
+import { fetch as forgeFetch } from '../internal/runtime';
 import {
   ANTHROPIC_ENDPOINT,
   ANTHROPIC_VERSION,
