@@ -60,7 +60,7 @@ export function PasteBox({ check = (text) => invoke<CheckLogResult>('checkLog', 
   };
 
   return (
-    <section className="sc-card" aria-labelledby={`${id}-t`} data-testid="paste-box">
+    <section className="sc-card sc-paste" aria-labelledby={`${id}-t`} data-testid="paste-box">
       <h2 id={`${id}-t`} className="sc-section-title" style={{ marginBottom: 4 }}>Check a log</h2>
       <p className="sc-sub" style={{ marginBottom: 8 }}>Paste a failed build log. Nothing is saved and nothing is sent to Jira.</p>
       <TextArea

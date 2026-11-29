@@ -13,6 +13,7 @@ import { MAX_CARDS, measureLayout, readLayout, readSeen, writeLayout } from './l
 import { SetupPanel } from './components/SetupPanel';
 import { ADMIN_ONLY_TIP } from './components/SampleData';
 import { mockInvoke, resetMock, setMockJobMs, setMockLatency } from './mock/overview';
+import { PAGE_CSS } from './theme';
 import type { Overview } from '../../../src/resolverContracts';
 
 // '@kit/ui' is the vendored kit UI (alias in the root vitest.config.ts); its '@forge/bridge' calls reach the mock
@@ -258,6 +259,12 @@ describe('App', () => {
     await screen.findByTestId('count-strip');
     expect(screen.getByLabelText('Failed build log')).toBe(box);
     expect(box.value).toBe('sh: 1: tsc: command not found');
+  });
+
+  it('gives the log box the theme at once: it is on screen before the theme lands, so its colors must not fade', () => {
+    render(<App />);
+    expect(screen.getByLabelText('Failed build log').closest('.sc-paste')).toBe(screen.getByTestId('paste-box'));
+    expect(PAGE_CSS).toContain('.sc-paste textarea { transition: none; }');
   });
 
   it('keeps Setup closed under the proof when there are builds, one line per row', async () => {

@@ -164,6 +164,9 @@ export const PAGE_CSS = `${SHELL_CSS}
 .sc-card { background: ${colors.surfaceRaised}; border: 1px solid ${colors.border}; border-radius: 8px; padding: ${space.s200};
   min-width: 0; box-sizing: border-box; }
 .sc-card h2, .sc-card h3 { margin: 0; color: ${colors.text}; }
+/* The log box is on screen before the theme lands. Atlaskit fades a textarea's colors over 0.2 s, so in dark mode it
+   stayed light for a moment after everything around it had turned dark. It takes the theme's colors at once. */
+.sc-paste textarea { transition: none; }
 .sc-section-title { font: ${fonts.headingSmall}; margin: 0 0 ${space.s100}; color: ${colors.text}; }
 .sc-sub { font: ${fonts.small}; color: ${colors.textSubtle}; margin: 0; }
 .sc-p { font: ${fonts.body}; color: ${colors.text}; margin: 0; }
