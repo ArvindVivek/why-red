@@ -1,0 +1,21 @@
+{
+  "name": "ts-shop",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Sample shop service used to capture real CI failure logs for the demo.",
+  "scripts": {
+    "build": "bash scripts/build.sh",
+    "test:unit": "jest test/unit",
+    "test:integration": "jest test/integration --maxWorkers=3"
+  },
+  "dependencies": {
+    "better-sqlite3": "12.4.1"
+  },
+  "devDependencies": {
+    "jest": "30.2.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "globalSetup": "<rootDir>/test/integration/globalSetup.js"
+  }
+}

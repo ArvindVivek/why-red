@@ -1,0 +1,12 @@
+{
+  "trueCauseId": "timing",
+  "job": "test",
+  "source": "ts-shop",
+  "script": "test:unit",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "testNames": [
+    "shipping quote › answers within the 50 ms checkout budget"
+  ],
+  "capturedAt": "2026-11-29T02:58:20Z"
+}

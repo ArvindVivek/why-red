@@ -1,0 +1,17 @@
+{
+  "trueCauseId": "fixture-race",
+  "job": "test",
+  "source": "ts-shop",
+  "script": "test:integration",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "testNames": [
+    "reports › daily revenue counts only open orders",
+    "reports › top SKU by units",
+    "checkout › starts from the seeded order lines",
+    "inventory › lists the eight stocked SKUs",
+    "refunds › finds refunded orders",
+    "refunds › refund total matches refunded orders"
+  ],
+  "capturedAt": "2026-11-29T03:03:48Z"
+}

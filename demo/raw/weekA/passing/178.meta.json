@@ -1,0 +1,9 @@
+{
+  "trueCauseId": null,
+  "job": "build",
+  "source": "ts-shop",
+  "script": "build",
+  "image": "ubuntu:24.04",
+  "exitCode": 0,
+  "capturedAt": "2026-11-29T03:00:21Z"
+}

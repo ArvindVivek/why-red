@@ -1,0 +1,9 @@
+{
+  "trueCauseId": "tsc-missing",
+  "job": "build",
+  "source": "ts-shop",
+  "script": "build",
+  "image": "ubuntu:26.04",
+  "exitCode": 127,
+  "capturedAt": "2026-11-29T02:59:27Z"
+}

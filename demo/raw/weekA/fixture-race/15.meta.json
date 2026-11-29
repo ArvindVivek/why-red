@@ -1,0 +1,15 @@
+{
+  "trueCauseId": "fixture-race",
+  "job": "test",
+  "source": "ts-shop",
+  "script": "test:integration",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "testNames": [
+    "inventory › lists the eight stocked SKUs",
+    "inventory › reserves units for open orders",
+    "customers › looks up a customer by email",
+    "customers › every customer has one order"
+  ],
+  "capturedAt": "2026-11-29T03:03:53Z"
+}

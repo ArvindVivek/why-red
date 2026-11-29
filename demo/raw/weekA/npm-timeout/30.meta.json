@@ -1,0 +1,9 @@
+{
+  "trueCauseId": "npm-timeout",
+  "job": "build",
+  "source": "ts-shop",
+  "script": "build",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "capturedAt": "2026-11-29T03:10:03Z"
+}

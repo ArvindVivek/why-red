@@ -1,0 +1,9 @@
+[project]
+name = "py-billing"
+version = "2.3.0"
+description = "Sample billing service used to capture real CI failure logs for the demo."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

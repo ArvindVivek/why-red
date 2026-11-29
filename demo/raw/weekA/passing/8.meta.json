@@ -1,0 +1,9 @@
+{
+  "trueCauseId": null,
+  "job": "test",
+  "source": "py-billing",
+  "script": "pytest",
+  "image": "python:3.13-slim",
+  "exitCode": 0,
+  "capturedAt": "2026-11-29T02:57:17Z"
+}

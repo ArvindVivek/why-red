@@ -1,0 +1,2 @@
+pulling base images from localhost:5055 at 2026-11-29T02:56:28Z
+Error response from daemon: toomanyrequests: You have reached your pull rate limit. You may increase the limit by authenticating and upgrading: https://www.docker.com/increase-rate-limit

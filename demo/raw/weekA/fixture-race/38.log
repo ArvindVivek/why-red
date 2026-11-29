@@ -1,0 +1,96 @@
+
+> ts-shop@1.4.0 test:integration
+> jest test/integration --maxWorkers=3
+
+FAIL test/integration/inventory.test.js
+  ● inventory › lists the eight stocked SKUs
+
+    SqliteError: database is locked
+
+      23 | function resetFixture() {
+      24 |   const db = new Database(DB_FILE, { timeout: 0 });
+    > 25 |   db.exec('BEGIN IMMEDIATE');
+         |      ^
+      26 |   db.exec('DELETE FROM order_lines; DELETE FROM orders; DELETE FROM customers;');
+      27 |   const customer = db.prepare('INSERT INTO customers (id, email) VALUES (?, ?)');
+      28 |   const order = db.prepare('INSERT INTO orders (id, customer_id, status, total_cents) VALUES (?, ?, ?, ?)');
+
+      at Database.exec (node_modules/better-sqlite3/lib/methods/wrappers.js:9:14)
+      at exec (test/integration/helpers/sharedDb.js:25:6)
+      at Object.resetFixture (test/integration/helpers/sharedDb.js:43:10)
+
+  ● inventory › reserves units for open orders
+
+    SqliteError: database is locked
+
+      23 | function resetFixture() {
+      24 |   const db = new Database(DB_FILE, { timeout: 0 });
+    > 25 |   db.exec('BEGIN IMMEDIATE');
+         |      ^
+      26 |   db.exec('DELETE FROM order_lines; DELETE FROM orders; DELETE FROM customers;');
+      27 |   const customer = db.prepare('INSERT INTO customers (id, email) VALUES (?, ?)');
+      28 |   const order = db.prepare('INSERT INTO orders (id, customer_id, status, total_cents) VALUES (?, ?, ?, ?)');
+
+      at Database.exec (node_modules/better-sqlite3/lib/methods/wrappers.js:9:14)
+      at exec (test/integration/helpers/sharedDb.js:25:6)
+      at Object.resetFixture (test/integration/helpers/sharedDb.js:43:10)
+
+FAIL test/integration/checkout.test.js
+  ● checkout › creates an order for a returning customer
+
+    SqliteError: database is locked
+
+      23 | function resetFixture() {
+      24 |   const db = new Database(DB_FILE, { timeout: 0 });
+    > 25 |   db.exec('BEGIN IMMEDIATE');
+         |      ^
+      26 |   db.exec('DELETE FROM order_lines; DELETE FROM orders; DELETE FROM customers;');
+      27 |   const customer = db.prepare('INSERT INTO customers (id, email) VALUES (?, ?)');
+      28 |   const order = db.prepare('INSERT INTO orders (id, customer_id, status, total_cents) VALUES (?, ?, ?, ?)');
+
+      at Database.exec (node_modules/better-sqlite3/lib/methods/wrappers.js:9:14)
+      at exec (test/integration/helpers/sharedDb.js:25:6)
+      at Object.resetFixture (test/integration/helpers/sharedDb.js:43:10)
+
+FAIL test/integration/reports.test.js
+  ● reports › top SKU by units
+
+    SqliteError: database is locked
+
+      23 | function resetFixture() {
+      24 |   const db = new Database(DB_FILE, { timeout: 0 });
+    > 25 |   db.exec('BEGIN IMMEDIATE');
+         |      ^
+      26 |   db.exec('DELETE FROM order_lines; DELETE FROM orders; DELETE FROM customers;');
+      27 |   const customer = db.prepare('INSERT INTO customers (id, email) VALUES (?, ?)');
+      28 |   const order = db.prepare('INSERT INTO orders (id, customer_id, status, total_cents) VALUES (?, ?, ?, ?)');
+
+      at Database.exec (node_modules/better-sqlite3/lib/methods/wrappers.js:9:14)
+      at exec (test/integration/helpers/sharedDb.js:25:6)
+      at Object.resetFixture (test/integration/helpers/sharedDb.js:43:10)
+
+FAIL test/integration/refunds.test.js
+  ● refunds › finds refunded orders
+
+    database is locked
+
+
+  ● refunds › refund total matches refunded orders
+
+    database is locked
+
+
+PASS test/integration/orders.test.js
+FAIL test/integration/customers.test.js
+  ● customers › looks up a customer by email
+
+    database is locked
+
+
+PASS test/integration/cartLines.test.js
+
+Test Suites: 5 failed, 2 passed, 7 total
+Tests:       7 failed, 7 passed, 14 total
+Snapshots:   0 total
+Time:        0.285 s
+Ran all test suites matching test/integration.

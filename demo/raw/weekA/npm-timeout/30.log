@@ -1,0 +1,4 @@
+npm error code FETCH_ERROR
+npm error errno FETCH_ERROR
+npm error network timeout at: http://npm-mirror.internal/yocto-queue/-/yocto-queue-0.1.0.tgz
+npm error A complete log of this run can be found in: /root/.npm/_logs/2026-11-29T03_10_03_062Z-debug-0.log

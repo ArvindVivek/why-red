@@ -1,0 +1,9 @@
+{
+  "trueCauseId": null,
+  "job": "test",
+  "source": "ts-shop",
+  "script": "test:integration",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 0,
+  "capturedAt": "2026-11-29T02:58:23Z"
+}

@@ -1,0 +1,16 @@
+{
+  "trueCauseId": "fixture-race",
+  "job": "test",
+  "source": "ts-shop",
+  "script": "test:integration",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "testNames": [
+    "checkout › creates an order for a returning customer",
+    "checkout › starts from the seeded order lines",
+    "inventory › lists the eight stocked SKUs",
+    "customers › looks up a customer by email",
+    "customers › every customer has one order"
+  ],
+  "capturedAt": "2026-11-29T03:03:50Z"
+}

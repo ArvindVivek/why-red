@@ -1,0 +1,17 @@
+{
+  "trueCauseId": "fixture-race",
+  "job": "test",
+  "source": "ts-shop",
+  "script": "test:integration",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "testNames": [
+    "inventory › lists the eight stocked SKUs",
+    "inventory › reserves units for open orders",
+    "reports › daily revenue counts only open orders",
+    "reports › top SKU by units",
+    "orders › lists open orders",
+    "orders › sums an order total from its lines"
+  ],
+  "capturedAt": "2026-11-29T03:04:13Z"
+}

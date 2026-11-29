@@ -1,0 +1,39 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.7.0
+Using --randomly-seed=1186145461
+rootdir: /ci/billing
+configfile: pyproject.toml
+testpaths: tests
+plugins: randomly-3.16.0
+collected 8 items
+
+tests/test_invoice.py ..F                                                [ 37%]
+tests/test_tax.py ..F..                                                  [100%]
+
+=================================== FAILURES ===================================
+__________________ test_invoice_total_rounds_tax_per_invoice ___________________
+
+    def test_invoice_total_rounds_tax_per_invoice():
+>       assert invoice_total(LINES, Decimal("0.0825")) == Decimal("10.83")
+E       AssertionError: assert Decimal('10.82') == Decimal('10.83')
+E        +  where Decimal('10.82') = invoice_total([Line(description='Widget', quantity=3, unit_price=Decimal('2.50')), Line(description='Gadget', quantity=1, unit_price=Decimal('2.50'))], Decimal('0.0825'))
+E        +    where Decimal('0.0825') = Decimal('0.0825')
+E        +  and   Decimal('10.83') = Decimal('10.83')
+
+tests/test_invoice.py:20: AssertionError
+________________________ test_tax_rounds_half_cents_up _________________________
+
+    def test_tax_rounds_half_cents_up():
+        # 10.00 at 1.25% is exactly 12.5 cents. The tax office rounds half a cent up.
+>       assert tax_for(Decimal("10.00"), Decimal("0.0125")) == Decimal("0.13")
+E       AssertionError: assert Decimal('0.12') == Decimal('0.13')
+E        +  where Decimal('0.12') = tax_for(Decimal('10.00'), Decimal('0.0125'))
+E        +    where Decimal('10.00') = Decimal('10.00')
+E        +    and   Decimal('0.0125') = Decimal('0.0125')
+E        +  and   Decimal('0.13') = Decimal('0.13')
+
+tests/test_tax.py:12: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_invoice.py::test_invoice_total_rounds_tax_per_invoice - Ass...
+FAILED tests/test_tax.py::test_tax_rounds_half_cents_up - AssertionError: ass...
+========================= 2 failed, 6 passed in 0.03s ==========================

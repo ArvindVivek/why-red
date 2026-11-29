@@ -1,0 +1,348 @@
+{
+  "week": "A",
+  "failures": {
+    "4402": "npm-timeout",
+    "4403": "npm-timeout",
+    "4404": "timing",
+    "4408": "timing",
+    "4412": "tsc-missing",
+    "4419": "tsc-missing",
+    "4422": "npm-timeout",
+    "4423": "npm-timeout",
+    "4424": "npm-timeout",
+    "4425": "npm-timeout",
+    "4428": "npm-timeout",
+    "4429": "npm-timeout",
+    "4431": "fixture-race",
+    "4434": "fixture-race",
+    "4438": "fixture-race",
+    "4447": "fixture-race",
+    "4451": "fixture-race",
+    "4455": "fixture-race",
+    "4458": "docker-429",
+    "4459": "fixture-race",
+    "4461": "docker-429",
+    "4462": "docker-429",
+    "4464": "fixture-race",
+    "4467": "docker-429",
+    "4468": "docker-429",
+    "4469": "npm-timeout",
+    "4470": "npm-timeout",
+    "4471": "npm-timeout",
+    "4472": "npm-timeout",
+    "4473": "docker-429",
+    "4474": "npm-timeout",
+    "4475": "npm-timeout",
+    "4477": "docker-429",
+    "4478": "npm-timeout",
+    "4479": "npm-timeout",
+    "4480": "docker-429",
+    "4481": "fixture-race",
+    "4484": "fixture-race",
+    "4487": "docker-429",
+    "4489": "docker-429",
+    "4490": "docker-429",
+    "4491": "fixture-race",
+    "4493": "docker-429",
+    "4494": "fixture-race",
+    "4498": "fixture-race",
+    "4502": "fixture-race",
+    "4503": "tsc-missing",
+    "4506": "fixture-race",
+    "4507": "tsc-missing",
+    "4511": "tsc-missing",
+    "4512": "billing-regression",
+    "4514": "fixture-race",
+    "4515": "tsc-missing",
+    "4517": "tsc-missing",
+    "4518": "fixture-race",
+    "4519": "tsc-missing",
+    "4521": "tsc-missing",
+    "4526": "fixture-race",
+    "4527": "tsc-missing",
+    "4529": "fixture-race",
+    "4530": "tsc-missing",
+    "4534": "tsc-missing",
+    "4535": "fixture-race",
+    "4536": "tsc-missing",
+    "4537": "fixture-race",
+    "4538": "tsc-missing",
+    "4539": "timing",
+    "4540": "tsc-missing",
+    "4541": "billing-regression",
+    "4542": "fixture-race",
+    "4543": "tsc-missing",
+    "4544": "fixture-race",
+    "4545": "tsc-missing",
+    "4547": "tsc-missing",
+    "4550": "timing",
+    "4551": "tsc-missing",
+    "4554": "tsc-missing",
+    "4555": "fixture-race",
+    "4556": "tsc-missing",
+    "4557": "billing-regression",
+    "4558": "timing",
+    "4559": "tsc-missing",
+    "4564": "tsc-missing",
+    "4565": "fixture-race",
+    "4566": "tsc-missing",
+    "4567": "fixture-race",
+    "4568": "tsc-missing",
+    "4569": "timing",
+    "4570": "tsc-missing",
+    "4571": "billing-regression",
+    "4572": "npm-timeout",
+    "4573": "npm-timeout",
+    "4574": "billing-regression",
+    "4575": "npm-timeout",
+    "4576": "npm-timeout",
+    "4577": "npm-timeout",
+    "4578": "npm-timeout",
+    "4579": "npm-timeout",
+    "4580": "npm-timeout",
+    "4581": "npm-timeout",
+    "4582": "npm-timeout",
+    "4583": "billing-regression",
+    "4584": "npm-timeout",
+    "4585": "npm-timeout",
+    "4588": "timing",
+    "4589": "tsc-missing",
+    "4590": "fixture-race",
+    "4591": "tsc-missing",
+    "4593": "billing-regression",
+    "4594": "fixture-race",
+    "4595": "tsc-missing",
+    "4598": "tsc-missing",
+    "4601": "billing-regression",
+    "4602": "billing-regression",
+    "4603": "timing",
+    "4604": "tsc-missing",
+    "4605": "fixture-race",
+    "4606": "tsc-missing",
+    "4607": "fixture-race",
+    "4608": "tsc-missing",
+    "4609": "fixture-race",
+    "4610": "tsc-missing",
+    "4611": "fixture-race",
+    "4612": "tsc-missing",
+    "4614": "tsc-missing",
+    "4616": "fixture-race",
+    "4617": "tsc-missing",
+    "4618": "fixture-race",
+    "4619": "tsc-missing",
+    "4621": "tsc-missing",
+    "4623": "fixture-race",
+    "4624": "tsc-missing",
+    "4625": "fixture-race",
+    "4626": "tsc-missing",
+    "4629": "billing-regression",
+    "4631": "tsc-missing"
+  },
+  "runs": {
+    "4404": {
+      "introducedByBranch": {
+        "timing": false
+      }
+    },
+    "4408": {
+      "introducedByBranch": {
+        "timing": false
+      }
+    },
+    "4419": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4422": {
+      "introducedByBranch": {
+        "npm-timeout": false
+      }
+    },
+    "4423": {
+      "introducedByBranch": {
+        "npm-timeout": false
+      }
+    },
+    "4431": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4434": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4438": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4455": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4458": {
+      "introducedByBranch": {
+        "docker-429": false
+      }
+    },
+    "4462": {
+      "introducedByBranch": {
+        "docker-429": false
+      }
+    },
+    "4468": {
+      "introducedByBranch": {
+        "docker-429": false
+      }
+    },
+    "4471": {
+      "introducedByBranch": {
+        "npm-timeout": false
+      }
+    },
+    "4472": {
+      "introducedByBranch": {
+        "npm-timeout": false
+      }
+    },
+    "4481": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4502": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4503": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4512": {
+      "introducedByBranch": {
+        "billing-regression": true
+      }
+    },
+    "4518": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4519": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4542": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4543": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4544": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4545": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4565": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4566": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4567": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4568": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4574": {
+      "introducedByBranch": {
+        "billing-regression": false
+      }
+    },
+    "4579": {
+      "introducedByBranch": {
+        "npm-timeout": false
+      }
+    },
+    "4580": {
+      "introducedByBranch": {
+        "npm-timeout": false
+      }
+    },
+    "4583": {
+      "introducedByBranch": {
+        "billing-regression": false
+      }
+    },
+    "4593": {
+      "introducedByBranch": {
+        "billing-regression": false
+      }
+    },
+    "4594": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4595": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4602": {
+      "introducedByBranch": {
+        "billing-regression": false
+      }
+    },
+    "4611": {
+      "introducedByBranch": {
+        "fixture-race": false
+      }
+    },
+    "4612": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    },
+    "4629": {
+      "introducedByBranch": {
+        "billing-regression": false
+      }
+    },
+    "4631": {
+      "introducedByBranch": {
+        "tsc-missing": false
+      }
+    }
+  },
+  "expected": {
+    "causes": 6,
+    "issues": 5,
+    "banners": 1
+  }
+}

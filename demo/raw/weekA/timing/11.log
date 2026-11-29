@@ -1,0 +1,26 @@
+
+> ts-shop@1.4.0 test:unit
+> jest test/unit
+
+FAIL test/unit/shippingQuote.test.js
+  ● shipping quote › answers within the 50 ms checkout budget
+
+    deadline exceeded: no answer within 50 ms
+
+       5 |   let timer;
+       6 |   const deadline = new Promise((_, reject) => {
+    >  7 |     timer = setTimeout(() => reject(new Error(`deadline exceeded: no answer within ${ms} ms`)), ms);
+         |                                     ^
+       8 |   });
+       9 |   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+      10 | }
+
+      at Timeout.<anonymous> (lib/deadline.js:7:37)
+
+PASS test/unit/coupon.test.js
+
+Test Suites: 1 failed, 1 passed, 2 total
+Tests:       1 failed, 3 passed, 4 total
+Snapshots:   0 total
+Time:        0.723 s, estimated 1 s
+Ran all test suites matching test/unit.

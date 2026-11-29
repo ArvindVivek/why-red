@@ -1,0 +1,10 @@
+{
+  "trueCauseId": "docker-429",
+  "job": "image",
+  "source": "infra",
+  "script": "pull-base-images",
+  "image": "docker-cli-20.10.17 (host)",
+  "exitCode": 1,
+  "simulated": true,
+  "capturedAt": "2026-11-29T02:56:29Z"
+}

@@ -1,0 +1,13 @@
+{
+  "trueCauseId": "billing-regression",
+  "job": "test",
+  "source": "py-billing",
+  "script": "pytest",
+  "image": "python:3.13-slim",
+  "exitCode": 1,
+  "testNames": [
+    "tests/test_invoice.py::test_invoice_total_rounds_tax_per_invoice",
+    "tests/test_tax.py::test_tax_rounds_half_cents_up"
+  ],
+  "capturedAt": "2026-11-29T02:56:44Z"
+}
