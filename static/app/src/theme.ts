@@ -54,7 +54,6 @@ export const fonts = {
   // The funnel numbers: the biggest text on the page, so the three counts read before anything else.
   hero: token('font.heading.xxlarge', '600 32px/36px sans-serif'),
   heading: token('font.heading.large', '600 24px/28px sans-serif'),
-  headingMedium: token('font.heading.medium', '600 20px/24px sans-serif'),
   headingSmall: token('font.heading.small', '600 16px/20px sans-serif'),
   headingXsmall: token('font.heading.xsmall', '600 14px/20px sans-serif'),
   headingXxsmall: token('font.heading.xxsmall', '600 12px/16px sans-serif'),
@@ -159,15 +158,9 @@ const PAGE_WIDTH = '1240px';
  */
 export const SHELL_PADDING = `${space.s200} clamp(16px, 3vw, 24px) ${space.s300}`;
 
-// The kit shell stacks a 32px accent bar over a 24px title with 24px under it: about 70px before any content. Here
-// the mark stands beside a 20px title on the page's own measure, which takes 40px. The shell sets these values
-// inline, hence `!important`. (Kit need, reported to Main: a compact header option on AppShell.)
-const SHELL = '[data-testid="kit-app-shell"]';
+// The kit's compact shell (AppShell compact) draws the one-row header. It only needs to sit on the page's own measure.
 const SHELL_CSS = `
-${SHELL} > header { display: flex; align-items: center; gap: 10px; max-width: ${PAGE_WIDTH}; margin: 0 auto ${space.s200} !important; }
-${SHELL} > header > [aria-hidden="true"] { width: 4px !important; height: 20px !important; margin: 0 !important; flex: none; }
-${SHELL} > header > div:last-child { flex: 1; min-width: 0; }
-${SHELL} > header h1 { font: ${fonts.headingMedium} !important; }
+[data-kit-compact] { max-width: ${PAGE_WIDTH}; margin-left: auto; margin-right: auto; }
 `;
 
 /** One stylesheet for the whole page, so hover, focus, wrapping and the narrow-screen layout live in one place. */

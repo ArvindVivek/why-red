@@ -118,12 +118,12 @@ export function App() {
             <SetupPanel setup={setup.data} overview={o} onChanged={refresh} showCi={!isEmpty(o)} aiCapped={capped}
               sampleLocked={sampleRunning} onSampleRunning={setSampleRunning} />
           ) : (
-            <div className="sc-card"><ErrorState title="Could not load setup. Try again." onRetry={() => reloadSetup()} /></div>
+            <div className="sc-card"><ErrorState align="left" title="Could not load setup. Try again." onRetry={() => reloadSetup()} /></div>
           )}
         </aside>
       </div>
     );
   }
 
-  return <AppShell accent={accent} title={BRAND.displayName} padding={SHELL_PADDING}><style>{PAGE_CSS}</style>{body}</AppShell>;
+  return <AppShell compact accent={accent} title={BRAND.displayName} padding={SHELL_PADDING}><style>{PAGE_CSS}</style>{body}</AppShell>;
 }
