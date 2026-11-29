@@ -1,29 +1,30 @@
-# Status (2026-11-28, end of the offline build session)
+# Status (2026-11-28, after the kit rc1 sync session)
 
 ## Gate
-`npm run gate:local` exits 0:
+`npm run gate:local` (with `/opt/homebrew/bin/node`) exits 0:
 - **typecheck:** 0 errors (`tsconfig.json` and `tsconfig.ui.json`).
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
-- **test:** vitest 579 passed and 1 skipped, out of 580 tests in 31 files. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
+- **test:** vitest 684 passed and 1 skipped (685 tests) in 42 of 42 files; 42 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
-- **kit check:** skipped (pre-sync).
+- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.0-rc1`).
 - **forge lint:** pending unlock.
 
-**Week A eval, rules only** (`npm run eval -- --week A --ai rules`, rules_hash `72d4eacf2f53373b`):
+**Week A eval** (rules_hash `72d4eacf2f53373b`, 135 red builds):
 
-| Measure | Result |
-|---|---|
-| Precision | 1.000 |
-| Recall | 1.000 |
-| Causes found | 6 of 6 |
-| Issues filed | 5 of 5 expected |
-| Banners | 1 of 1 expected |
-| Wrong "Not yours" | 0 |
-| "Not yours" found | 0.868 |
-| Exact-signature baseline | recall 0.539, 4 of 6 causes |
-| One-issue-per-test baseline | 39 issues |
+| Measure | Rules only | Claude (live, once) |
+|---|---|---|
+| Precision | 1.000 | 1.000 |
+| Recall | 1.000 | 1.000 |
+| Causes found | 6 of 6 | 6 of 6 |
+| Issues filed | 5 of 5 expected | 5 of 5 |
+| Banners | 1 of 1 expected | 1 of 1 |
+| Wrong "Not yours" | 0 | 0 |
+| "Not yours" found | 0.868 | 0.868 |
+| AI | 0 calls | 9 billed model calls (18 AI answers), $0.0007 |
+| Exact-signature baseline | recall 0.539, 4 of 6 causes | same |
+| One-issue-per-test baseline | 39 issues | same |
 
-This meets the WP-E6 bar. The results are in `eval/results/weekA.rules.json`.
+Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. The Claude run used the real kit `getLlm()` with a $0.45 per-run guard; total spend this session was about $0.0015 over two runs.
 
 ## Work packages done (one local commit each, no remote)
 | WP | What | Tests at commit |
@@ -41,38 +42,58 @@ This meets the WP-E6 bar. The results are in `eval/results/weekA.rules.json`.
 | WP-E5 | pipeline, replay, memory store (20-test store contract), rules hash, eval CLI | 559 suite |
 | WP-D1+D2 | Week A capture (real Docker logs), schedule, scenarios S1–S9, seed and truth | 16 seed tests |
 | WP-E6 | npm timeout grouping fix: Week A went from 5/6 to 6/6 causes | 579 suite |
+| Kit sync (`83b0878`) | vendor kit `v0.1.0-rc1`, real `@kit/ui` with a mock-mode bridge, `kit:check` back in the gate | gate green |
+| WP-F1 (`610058f`) | SQL store, ingest web trigger, `sc.processRun`, retention. Carries the four F1 findings: verdicts recomputed after a create, `logComment` moves `lastCommentEventAt`, stale `creating` claims reclaimed after 10 minutes, atomic SQL AI counter | gate green |
+| WP-F8 (`6d01c90`) | seeder (Week A and B, remove, one more) and on-site eval | gate green |
+| Security (`f3ef704`) | admin-only sample actions with a themed `KitUserError`, stable `unseed:<generation>` key, Jira links filtered by what the viewer can open | 678 + 1 skipped |
+| Eval Claude mode (`594101a`) | `--ai claude` through the kit `getLlm()` with Forge stand-ins and a spend guard; live Week A run | 682 + 1 skipped |
+| Mock numbers (`c9fd4f4`) | the mock page reads counts, scores and the AI line from the committed eval JSON | 683 + 1 skipped |
+| Secret (`db238f8`) | a non-admin never gets the ingest secret or the web trigger address, only `hasSecret` ("Set" or "Not set") | 684 + 1 skipped |
 
-## Waiting on the kit (Dec 1 sync, tag `v0.1.0`)
-- **WP-F1:** Forge base, `sqlStore` (must pass `test/store/storeContract.ts`), ingest web trigger, `sc.processRun` job, retention.
-  - Wire `index.flushComments` through `makeFlushComments(getStore)` (`src/jobs/flushComments.ts`).
-  - Wire `appResolver` deps (`setAppDeps`).
-- **WP-F8:** seeder and on-site eval.
-- `scripts/sync-kit.mjs` and `kit:check` back in `gate:local`.
-- The `--ai claude` eval. The CLI refuses it until the kit's `getLlm` exists.
-- **The real `@kit/ui`.** The page uses `static/app/src/kitShim/ui.tsx` through the alias in vite, vitest and `tsconfig.ui.json`. After the swap, the kit's `JobProgress` and `LimitsLine` call `@forge/bridge` directly, so they do not work in mock mode.
+## Security review (2026-11-28)
+- **Every mutation in the app resolver is admin-only:** `revealSecret`, `rotateSecret`, `saveSettings`, `sendTestPost`, `startSeed`, `removeSample`, `sendOneMore` and `rescore`. A non-admin gets the themed "Only a Jira admin can do this." The page disables those buttons with a tooltip.
+- **Issue data is filtered by the caller:** `getOverview` links only the Jira issues the caller can open (`asUser` issue check). Every viewer still sees the cause cards, which are site CI data.
+- **`getSetup`:** a non-admin gets no secret value and no web trigger address, only `hasSecret`. The wiring no longer reads the value for a non-admin, and `setupFrom` drops both as a second guard.
+- **`checkLog`** is read-only, open to any user, returns no Jira keys, and its AI use is capped at 20 per user per day.
+- The kit's own resolvers (`kit.limits`, job progress) are kit-owned and were not changed.
 
-## Waiting on a site or account (owner unlock, build-plan section 11)
-- Running spikes SC1 (graph, the kill gate), SC2 (lozenge) and SC3 (ingest), and writing `spikes/RESULTS.md`.
-- WP-F3 (graph connector and sync) and WP-F5 (sidebar and Rovo), which depend on the SC1 and SC2 results.
-- `forge lint`, which needs a login and the analytics consent prompt, then deploy, install and the Forge variable for the Claude key.
-- A live Jira check of WP-F2 (labels, ADF rendering, comment posting).
-- A live prompt check of WP-F4 against Claude (at most $0.50).
+## Blocked
+- **Owner unlock (build-plan section 11):** running spikes SC1 (graph, the kill gate), SC2 (lozenge) and SC3 (ingest); `forge lint`, deploy, install and the Forge variable for the Claude key; a live Jira check of WP-F2; a deployed check of the seeder and on-site eval. No Atlassian account exists yet, so nothing has deployed.
+- **WP-F3** (graph connector and sync) and **WP-F5** (sidebar and Rovo) wait on SC1 and SC2. The seeder's graph steps wait on WP-F3.
+- **Week B** is not bundled; it is captured Dec 6 to 7 by WP-D3 after `npm run freeze`.
 
-## Next work package
-**WP-F1** on Dec 1 after the kit sync. It needs `sqlStore`, ingest and the `processRun` job, and its brief must carry these findings from this session:
-1. **Recompute verdicts after a Bug is filed.** A verdict computed in the same `processRun` that files the issue lacks "Follow SHOP-n" (E5 finding). F1 must recompute verdicts after `setJiraKey`.
-2. **`logComment` must also set `cause.lastCommentEventAt`**, or the first comment repeats the failures the Bug lists. The create action now carries `throughEventAt`, and the Jira writer logs it.
-3. **The real store needs a reclaim for causes stuck in `creating`.** A hard kill between the claim and `setJiraKey` leaves one there. The kit has no adopt-by-label lookup, so an orphan issue is possible.
-4. **Make `kvsCounter` (AI caps) atomic** in the store, or accept small overshoot. It reads and then writes.
+## Next
+1. Once the owner unlocks: run SC1, SC2 and SC3, then WP-F3 and WP-F5.
+2. WP-D3 (Week B, an isolated agent, after the Dec 6 freeze), WP-F7 (hero polish), WP-F9 (optional), WP-J1.
+3. Recapture the app page screenshots: the mock numbers changed (135 red builds, the fixture race now ranks first) and non-admins now see a "Secret: Set" line.
 
-Then WP-D3 (Week B, an isolated agent, after `npm run freeze` on Dec 6), WP-F7 (hero polish), WP-F9 (optional) and WP-J1.
+## Kit rc1 findings (for Main; the kit was never edited)
+- **(a)** rc1 is the full kit, not a slice.
+- **(b)** The kit's test fakes are not vendored, so app tests install their own through `setKitRuntime`.
+- **(c)** The kit UI needs the resolver plugin, its path aliases and its dependencies in the app.
+- **(d)** Mock mode needs a `kitBridge` stand-in, because the kit UI calls `@forge/bridge` directly.
+- **(e)** `AppShell` does not inject page CSS.
+- **(f)** The `SampleLimitReached` copy differs from the design.
+- **(g)** The backend needs `@anthropic-ai/sdk`, `@forge/events`, `@forge/llm` and `@forge/sql`.
+- **(h)** The barrel exports extra types beyond contract.md.
+- **(i)** The kit caps are not in the barrel, so the app keeps its own SQL counter.
+- **(j)** The job payload lives in `kit_job`, not the queue event, so the wording of design 9 and CLAUDE.md rule 7 must change.
+- **(k)** The kit SQL fakes do not parse SQL, so the store tests use `node:sqlite`.
+- **(l)** `runEval` cannot take `labelsHash` or `promptHash`, and its metrics hold numbers only, so the `EvalView` is kept in KVS.
+- **(m)** `ensureIssue` and `ensureProject` return the numeric id, not the key.
+- **(n)** `getLlm()` cannot run outside Forge: `@forge/llm` throws at import, and the cache, caps and trace need KVS and SQL. The eval CLI maps the four Forge packages to stand-ins in `src/eval/shims/` through a resolve hook (`register.mjs`).
+- **(o)** The kit caps write through `kvs.transact().set().execute()`. A stand-in without `transact` makes every cap record fail quietly ("cap record failed"), while the call itself still succeeds.
+- **(p)** `KitUserError` is not in the barrel; the app re-exports it from `src/kit/internal/errors` through `kitAdapter`.
 
 ## Plan and contract problems found
 - **Contract changes made by the lead:**
   - the create action gained `throughEventAt`;
-  - `replay` takes options and returns `verdicts`.
-- **Week A is 135 red builds, not about 214.** The scenarios and one id per run do not fit more into 4400–4650. The mock page still shows 214 and placeholder proof numbers, and must take the real eval numbers before the video.
-- **The kit's `ensureIssue` flattens the description.** ADF goes through `extra`, and the kit returns a numeric id, not a key.
+  - `replay` takes options and returns `verdicts`;
+  - `SetupView` gained `hasSecret` (requested by Main for the secret fix).
+- **Week A is 135 red builds, not about 214.** The scenarios and one id per run do not fit more into 4400–4650. The mock page now reads the real numbers. The eval counts failures per cause, not builds, so the mock splits the 135 run tiles across cards in proportion to failures.
+- **Seed idempotency:** the seed key gains a generation suffix after an unseed; the unseed key is `unseed:<generation>`, so a double click enqueues once.
+- **On-site eval is rules-only.**
+- **Known gap:** inline ingest inserts the run before processing it, so a crash between the two leaves that run unprocessed on retry.
 - **The flush job's 30-minute rule repeats logic from `issueRules`.** Keep them in step.
 - **The `workItemKey` regex matches "UTF-8".**
 - **`forge lint` is in `gate`,** but it needs a login and analytics consent (kit C16).
