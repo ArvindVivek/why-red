@@ -71,13 +71,12 @@ function bundledWeekA(): EvalView {
 
 async function overviewContext(): Promise<OverviewCtx> {
   const s = await loadSettings();
-  const kv = forgeSettingsKvs();
   return {
     jiraBase: await jiraBaseUrl(),
     // WP-F3 (graph connection) fills this in.
     connection: { connected: false, synced: 0, total: 0 },
     // Week B has no bundled result until it is scored on Dec 8.
-    evals: { weekA: (await onSiteEval(kv, 'A')) ?? bundledWeekA(), weekB: await onSiteEval(kv, 'B') },
+    evals: { weekA: (await onSiteEval('A')) ?? bundledWeekA(), weekB: await onSiteEval('B') },
     ai: { mode: s.aiMode, calls: 0, costUsd: 0 },
   };
 }
@@ -92,14 +91,15 @@ async function seedIdemKey(week: Week): Promise<string> {
   return `seed:${week}:${installId()}${gen > 0 ? `:${gen}` : ''}`;
 }
 
-async function startSeed(week: Week): Promise<{ jobId: string }> {
+async function startSeed(week: Week, owner: string | null): Promise<{ jobId: string }> {
   if (!loadWeek(week)) throw new Error(`seed: week ${week} is not bundled yet`);
-  return kit().enqueue(SEED_JOB, { week }, await seedIdemKey(week));
+  return kit().enqueue(SEED_JOB, { week }, await seedIdemKey(week), { owner });
 }
 
-async function rescore(week: Week): Promise<{ jobId: string } | { allowed: false }> {
+/** The kit's canRerun allows one score per week per site per UTC day (its v0.1.0 default), as design 3.3 asks. */
+async function rescore(week: Week, owner: string | null): Promise<{ jobId: string } | { allowed: false }> {
   if (!loadWeek(week) || !(await kit().canRerun(evalSetId(week)))) return { allowed: false };
-  return kit().enqueue(EVAL_ON_SITE_JOB, { week }, evalIdemKey(week, Date.now()));
+  return kit().enqueue(EVAL_ON_SITE_JOB, { week }, evalIdemKey(week, Date.now()), { owner });
 }
 
 export function appDeps(): Partial<AppDeps> {
@@ -114,7 +114,7 @@ export function appDeps(): Partial<AppDeps> {
     rotateSecret: async () => rotateSecret(forgeSecretKvs()),
     saveSettings: async (s) => saveSettings({ projectKey: s.projectKey || null, issueTypeName: s.issueTypeName || 'Bug', aiMode: s.aiMode }),
     startSeed,
-    removeSample: async () => kit().enqueue(UNSEED_JOB, {}, await unseedIdemKey(forgeSettingsKvs())),
+    removeSample: async (owner) => kit().enqueue(UNSEED_JOB, {}, await unseedIdemKey(forgeSettingsKvs()), { owner }),
     sendOneMore: async () => sendOneMore({ getStore, kv: forgeSettingsKvs() }),
     rescore,
   };

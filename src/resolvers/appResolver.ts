@@ -7,11 +7,23 @@ import type { Request } from '@forge/resolver';
 import type { Cause, CauseAI, ExtractedFailure, IngestPayload, RunRecord, Store } from '../contracts';
 import type { CauseCard, CheckLogResult, Overview, SetupView } from '../resolverContracts';
 import { BANNER_WINDOW_HOURS, LOG_TAIL_MAX_BYTES, OUTAGE_ISSUE_DAYS, extractFailures, perTestCount } from '../engine';
+import { EVAL_ON_SITE_JOB } from '../jobs/evalOnSite';
 import { kit, KitUserError } from '../kitAdapter';
 import { KIND_COPY } from '../kindCopy';
+import { SEED_JOB } from '../seed/seedJob';
+import { UNSEED_JOB } from '../seed/unseed';
 
 /** Shown when a non-admin calls an admin-only function (the page also disables those buttons). */
 export const ADMIN_ONLY_MESSAGE = 'Only a Jira admin can do this.';
+
+/** Jobs only an admin can start. Any admin may watch them (kit.getJob), not just the one who started it. */
+export const ADMIN_JOB_TYPES: readonly string[] = [SEED_JOB, UNSEED_JOB, EVAL_ON_SITE_JOB];
+
+/** The caller's Atlassian account id, recorded as the job's owner so kit.getJob shows its state to them. */
+function callerId(req: Request<unknown>): string | null {
+  const id = (req.context as { accountId?: unknown } | undefined)?.accountId;
+  return typeof id === 'string' && id !== '' ? id : null;
+}
 
 // ---- view builders (pure) ----
 
@@ -172,10 +184,11 @@ export interface AppDeps {
   rotateSecret(): Promise<string>;
   saveSettings(s: { projectKey: string; issueTypeName: string; aiMode: 'ai' | 'rules' }): Promise<void>;
   sendTestPost(): Promise<{ ok: boolean; message: string }>;
-  startSeed(week: 'A' | 'B'): Promise<{ jobId: string }>;
-  removeSample(): Promise<{ jobId: string }>;
+  /** `owner` is the caller's account id, passed to the kit's enqueue (null when the context has none). */
+  startSeed(week: 'A' | 'B', owner: string | null): Promise<{ jobId: string }>;
+  removeSample(owner: string | null): Promise<{ jobId: string }>;
   sendOneMore(): Promise<{ ok: boolean; message: string }>;
-  rescore(week: 'A' | 'B'): Promise<{ jobId: string } | { allowed: false }>;
+  rescore(week: 'A' | 'B', owner: string | null): Promise<{ jobId: string } | { allowed: false }>;
 }
 
 let installed: Partial<AppDeps> | null = null;
@@ -246,11 +259,11 @@ export function createAppResolver(deps: () => Partial<AppDeps> = () => installed
   });
   resolver.define('startSeed', async (req: Request<Weekly>) => {
     await adminOnly(req);
-    return dep(deps(), 'startSeed')(asWeek(req.payload));
+    return dep(deps(), 'startSeed')(asWeek(req.payload), callerId(req));
   });
   resolver.define('removeSample', async (req: Request<unknown>) => {
     await adminOnly(req);
-    return dep(deps(), 'removeSample')();
+    return dep(deps(), 'removeSample')(callerId(req));
   });
   resolver.define('sendOneMore', async (req: Request<unknown>) => {
     await adminOnly(req);
@@ -258,11 +271,16 @@ export function createAppResolver(deps: () => Partial<AppDeps> = () => installed
   });
   resolver.define('rescore', async (req: Request<Weekly>) => {
     await adminOnly(req);
-    return dep(deps(), 'rescore')(asWeek(req.payload));
+    return dep(deps(), 'rescore')(asWeek(req.payload), callerId(req));
   });
 
   try {
-    kit().registerKitResolvers(resolver);
+    kit().registerKitResolvers(resolver, {
+      // The app's one admin rule (Jira ADMINISTER) also guards the kit's AI switch.
+      isAdmin: (req) => dep(deps(), 'isAdmin')(req.context),
+      // Another admin may watch an admin-only job; everyone else gets the kit's progress-only view.
+      canViewJob: async (req, job) => ADMIN_JOB_TYPES.includes(job.type) && dep(deps(), 'isAdmin')(req.context),
+    });
   } catch (e) {
     // Before the Dec 1 kit sync (and in tests) the kit is absent: the page then has no job progress.
     console.warn('[appResolver] kit resolvers not registered:', e instanceof Error ? e.message : e);

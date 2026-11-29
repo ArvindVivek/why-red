@@ -21,5 +21,5 @@ export function registerAllJobs(): void {
   registerProcessRun({ getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor });
   registerSeedJobs({ getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor, kv: forgeSettingsKvs() });
   // seed/FROZEN.json does not exist before the Dec 6 freeze; `npm run freeze` is when this compares rules_hash.
-  registerEvalOnSite({ kv: forgeSettingsKvs(), frozen: () => false });
+  registerEvalOnSite({ frozen: () => false });
 }

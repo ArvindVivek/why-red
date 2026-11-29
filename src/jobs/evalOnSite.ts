@@ -2,9 +2,9 @@
 // Jira or graph writes), scores it with the same scorer as `npm run eval`, and records the run with kit runEval.
 // Rules only: AI runs only inside processRun, the seed job or a person's paste (CLAUDE.md rule 8).
 //
-// Kit finding (l): runEval computes labelsHash and promptHash itself and keeps numeric metrics only, so the
-// rules_hash, the frozen flag and the per-cause table cannot ride in its row. The page's EvalView is saved in KVS
-// next to it, and the kit row stays the honest, rate-limited record.
+// The kit eval row is the one record (kit v0.1.0, C12): rules_hash rides as its promptHash (the rules decide every
+// answer here, with no prompt), and the frozen flag and the per-cause table ride in its string `meta`. The page
+// rebuilds its EvalView from lastEval, so nothing is kept in KVS beside it.
 import type { EvalView } from '../resolverContracts';
 import { rulesOnlyCauseAi } from '../ai/rulesOnlyCauseAi';
 import { replay } from '../engine/replay';
@@ -12,7 +12,6 @@ import { rulesHash } from '../engine/rulesHash';
 import { score, toEvalView, type EvalScore } from '../eval/score';
 import { kit } from '../kitAdapter';
 import { loadWeek, type SampleWeek, type Week } from '../seed/weeks';
-import type { SettingsKvs } from '../settings';
 import { memoryStore } from '../store/memoryStore';
 
 export const EVAL_ON_SITE_JOB = 'sc.evalOnSite';
@@ -21,17 +20,12 @@ export function evalSetId(week: Week): string {
   return `week${week}`;
 }
 
-export function evalViewKv(week: Week): string {
-  return `sc:eval:${week}`;
-}
-
 /** Design 3.3: one on-site score per week per day. The kit's canRerun is the real gate. */
 export function evalIdemKey(week: Week, nowMs: number): string {
   return `eval:${week}:${new Date(nowMs).toISOString().slice(0, 10)}`;
 }
 
 export interface EvalOnSiteDeps {
-  kv: SettingsKvs;
   /** Whether rules_hash matches seed/FROZEN.json. False until the Dec 6 freeze. */
   frozen(): boolean;
   loadWeek?: (week: Week) => SampleWeek | null;
@@ -68,17 +62,42 @@ export async function runEvalOnSite(week: Week, deps: EvalOnSiteDeps): Promise<E
   // The grouping score is set-level and was computed over every failure above; the scorer reports it.
   const numeric: Record<string, number> = {};
   for (const [k, v] of Object.entries(s.metrics)) if (typeof v === 'number') numeric[k] = v;
+  const hash = rulesHash();
+  const frozen = deps.frozen();
   const result = await kit().runEval(evalSetId(week), items, async (runId) => causeOfRun.get(runId) ?? 'unassigned',
-    () => numeric);
-  const view = toEvalView(s, { rulesHash: rulesHash(), frozen: deps.frozen(), ranAt: result.ranAt, onSite: true });
-  await deps.kv.set(evalViewKv(week), view);
-  return view;
+    () => numeric, {
+      promptHash: hash,
+      meta: { rulesHash: hash, frozen: String(frozen), perCause: JSON.stringify(s.perCause) },
+    });
+  return toEvalView(s, { rulesHash: hash, frozen, ranAt: result.ranAt, onSite: true });
 }
 
-/** The page's on-site score for a week, or null before the first "Re-score on this site". */
-export async function onSiteEval(kv: SettingsKvs, week: Week): Promise<EvalView | null> {
-  const v = await kv.get(evalViewKv(week));
-  return v && typeof v === 'object' ? (v as EvalView) : null;
+type PerCause = EvalView['perCause'];
+
+function parsePerCause(json: string | undefined): PerCause | null {
+  try {
+    const v = JSON.parse(json ?? '') as unknown;
+    return Array.isArray(v) ? (v as PerCause) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The page's on-site score for a week, rebuilt from the kit's latest eval row, or null before the first
+ * "Re-score on this site" (or for a row without this app's notes, which the page then does not show).
+ */
+export async function onSiteEval(week: Week): Promise<EvalView | null> {
+  const run = await kit().lastEval(evalSetId(week));
+  if (!run) return null;
+  const perCause = parsePerCause(run.meta.perCause);
+  const m = run.metrics;
+  if (!perCause || !run.meta.rulesHash) return null;
+  return {
+    precision: m.precision ?? 0, recall: m.recall ?? 0, causesFound: m.causesFound ?? 0, causesTotal: m.causesTotal ?? 0,
+    wrongNotYours: m.wrongNotYours ?? 0, notYoursCoverage: m.notYoursCoverage ?? 0,
+    rulesHash: run.meta.rulesHash, frozen: run.meta.frozen === 'true', ranAt: run.ranAt, onSite: true, perCause,
+  };
 }
 
 export function registerEvalOnSite(deps: EvalOnSiteDeps): void {
