@@ -1,6 +1,8 @@
 // The one ingest path (CLAUDE.md rule 6): the web trigger, the seeder and "Send one more failure" all call
 // ingestPayload. It stores the run row first, so a duplicate is caught at once (409, no second row), then either
 // enqueues sc.processRun (live posts and "one more") or runs processRun inline (the seed job, already in a step).
+// Both paths survive a crash between the insert and the processing: the queued job reprocesses its run on every
+// try, and an inline retry reprocesses stored runs (IngestDeps.inline.retry).
 import type { CauseAI, IngestPayload, RunRecord, RunSource, Store } from '../contracts';
 import { extractFailures, processRun, runRecordOf, type ProcessResult } from '../engine';
 import { kit } from '../kitAdapter';
@@ -17,8 +19,13 @@ export interface IngestDeps {
   store: Store;
   /** Wall clock in ms, for a live run's receivedAt. Sample runs keep their event time. */
   now?: () => number;
-  /** Set by the seed job: run processRun here, in its step, instead of enqueuing a job per run. */
-  inline?: { ai: CauseAI };
+  /**
+   * Set by the seed job: run processRun here, in its step, instead of enqueuing a job per run. `retry` is set when
+   * the step runs again after a failure: a stored run is then processed again, because the failed try may have
+   * crashed between storing it and processing it. Processing a stored run again gives the same rows (rules are
+   * pure functions of stored rows, and the create guard files each issue once), so the step is idempotent.
+   */
+  inline?: { ai: CauseAI; retry?: boolean };
 }
 
 export type IngestOutcome =
@@ -49,7 +56,8 @@ export async function ingestPayload(p: IngestPayload, source: RunSource, deps: I
   const { inserted } = await deps.store.insertRun(run);
 
   if (deps.inline) {
-    if (!inserted) return { status: 'duplicate', runId: run.id };
+    // A first try skips a stored run, so a second load processes nothing. The stored row is used as is.
+    if (!inserted && deps.inline.retry !== true) return { status: 'duplicate', runId: run.id };
     const result = await processRun(adoptingStore(deps.store, run.id), deps.inline.ai, run, extractFailures(p));
     return { status: 'processed', runId: run.id, result };
   }

@@ -86,10 +86,13 @@ export async function setUpSample(store: Store, data: SampleWeek, kv: SettingsKv
   return keys;
 }
 
-/** Steps 2 to N. A second load finds every run already stored, so it processes and files nothing. */
+/**
+ * Steps 2 to N. A second load finds every run already stored, so it processes and files nothing. A retried step
+ * (`retry`) processes its stored runs again, since the failed try may have stored a run without processing it.
+ */
 export async function ingestChunk(
   store: Store, data: SampleWeek, keys: Record<string, string>, from: number, to: number,
-  ai: CauseAI, settings: AppSettings,
+  ai: CauseAI, settings: AppSettings, opts: { retry?: boolean } = {},
 ): Promise<{ processed: number; duplicates: number; newestAt: string | null }> {
   const chunk = [...data.payloads].sort(comparePayloads).slice(from, to);
   const actions: IssueAction[] = [];
@@ -97,7 +100,7 @@ export async function ingestChunk(
   let duplicates = 0;
   let newestAt: string | null = null;
   for (const p of chunk) {
-    const out = await ingestPayload(rewriteKeys(p, keys), data.source, { store, inline: { ai } });
+    const out = await ingestPayload(rewriteKeys(p, keys), data.source, { store, inline: { ai, retry: opts.retry } });
     if (out.status === 'processed') {
       processed += 1;
       actions.push(...out.result.actions);
@@ -120,7 +123,7 @@ export function registerSeedJobs(deps: SeedDeps): void {
   const chunks = chunkSteps(load);
   const chunkStep = (i: number) => ({
     name: `Loading sample builds, part ${i + 1} of ${chunks}`,
-    async run(ctx: { payload: SeedPayload; state: SeedState | undefined; progress(m: string): Promise<void> }) {
+    async run(ctx: { payload: SeedPayload; state: SeedState | undefined; attempt: number; progress(m: string): Promise<void> }) {
       const state = ctx.state as SeedState;
       const data = weekOrThrow(load, ctx.payload.week);
       const from = i * SEED_CHUNK;
@@ -128,7 +131,9 @@ export function registerSeedJobs(deps: SeedDeps): void {
       if (from >= data.payloads.length) return state;
       await ctx.progress(`Reading sample builds ${from + 1} to ${Math.min(to, data.payloads.length)} of ${data.payloads.length}.`);
       const settings = await deps.getSettings();
-      const out = await ingestChunk(await deps.getStore(), data, state.keys, from, to, deps.getCauseAi(settings), settings);
+      const out = await ingestChunk(await deps.getStore(), data, state.keys, from, to, deps.getCauseAi(settings), settings, {
+        retry: ctx.attempt > 1,
+      });
       return {
         ...state, newestAt: later(state.newestAt, out.newestAt),
         processed: state.processed + out.processed, duplicates: state.duplicates + out.duplicates,
