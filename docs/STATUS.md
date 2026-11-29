@@ -1,4 +1,4 @@
-# Status (2026-11-28, after the Why Red rename and gap fixes)
+# Status (2026-11-28, after the kit v0.1.0 move)
 
 ## Gate
 `npm run gate:local` (with `/opt/homebrew/bin/node`) exits 0:
@@ -6,7 +6,7 @@
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
 - **test:** vitest 691 passed and 1 skipped (692 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
-- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.0-rc1`).
+- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.0`, commit 3d4614f).
 - **forge lint:** pending unlock.
 
 **Week A eval** (rules_hash `72d4eacf2f53373b`, 135 red builds):
@@ -24,7 +24,7 @@
 | Exact-signature baseline | recall 0.539, 4 of 6 causes | same |
 | One-issue-per-test baseline | 39 issues | same |
 
-Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. The Claude run used the real kit `getLlm()` with a $0.45 per-run guard; total spend this session was about $0.0015 over two runs.
+Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. The Claude run (rerun on kit v0.1.0) used the real kit `getLlm()` in plain Node through the kit node runtime, with `--max-usd 0.10`; it logged no "cap record failed".
 
 ## Work packages done (one local commit each, no remote)
 | WP | What | Tests at commit |
@@ -71,6 +71,29 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 1. Once the owner unlocks: run SC1, SC2 and SC3, then WP-F3 and WP-F5.
 2. WP-D3 (Week B, an isolated agent, after the Dec 6 freeze), WP-F7 (hero polish), WP-F9 (optional), WP-J1.
 3. App page polish (not bugs, seen in `docs/screens/`): the YAML snippet is cut at the rail edge (it scrolls sideways, with no visible scroll bar on macOS); while a sample week loads, the rail's Load buttons stay enabled; the empty page leaves the left column blank under a small empty state; the paste box rounds 70 bytes up to "1 KB"; a new-cause result says "New cause" twice; the skeleton's list rows do not match the cause cards. `static/app/shots/` is the old WP-F6 set and is superseded.
+
+## Kit v0.1.0 (2026-11-28)
+Synced with `scripts/sync-kit.mjs` to tag `v0.1.0` (commit 3d4614f); `src/kit/` was not edited. Gate above is after the move.
+
+**Breaking changes adapted:**
+- `ensureIssue` and `ensureProject` return `{ id, key }`. The issue-key read-back (`jiraIssueKeyOf`, `issueKeyOf`, `ISSUE_KEY`, the seed job's `realKey()`) is deleted; the app stores `created.key`.
+- `canRerun` defaults to one run a day, which is what design 3.3 asks for "Re-score on this site"; no override.
+- `kit.getJob` shows state only to the job's owner. `startSeed`, `removeSample` and `rescore` pass `req.context.accountId` as `owner`; `canViewJob` lets a site admin view the admin-only job types (`ADMIN_JOB_TYPES`: seed, unseed, eval on site).
+- `JobProgress.onDone` now receives the final job, not a status string (`SampleData.tsx`).
+- The `LimitsLine` and `SampleLimitReached` copy changed ("8% of today's limit. Resets at <local time>.", "The limit resets every day."); the UI test anchors follow it exactly.
+
+**rc1 workarounds deleted:**
+- `KitUserError` now comes from the barrel (finding p).
+- `src/eval/shims/` and its resolve hook are gone; `npm run eval -- --ai claude` runs the kit in plain Node through `useNodeRuntime()` (findings n, o). A vitest case proves a cap write succeeds in strict mode.
+- The `EvalView` is no longer copied to KVS: `runEval` stores `rules_hash` as `promptHash` and the frozen flag and per-cause scores as string `meta`, and the page rebuilds the view from `lastEval` (finding l).
+- `init({ appName: 'Why Red' })` sets the name the kit shows users. There was no daily-token env mutation to delete.
+
+**Kept, with the reason:**
+- The app SQL counter in `src/ai/caps.ts`: the kit caps count tokens a day and dollars a month, not 30 pair calls an hour or 20 pastes per user a day.
+- `node:sqlite` in the store tests: the kit declined a parsing SQL fake.
+- `static/app/src/kitBridge.ts`: it ships in the bundle (real bridge inside Forge, the app mock elsewhere), and app bundles must never import `src/kit/testing`.
+- `kitUiResolve`: `kitUiVitePreset()` only dedupes, and `src/kit/ui` sits outside `static/app`, so its bare imports and its `@forge/bridge` still need the plugin. The preset is now spread into `vite.config.ts`.
+- The app test fakes (`test/jira/fakeStore.ts`): they stub at the `kitAdapter` seam; the kit fakes stub the Forge packages.
 
 ## Kit rc1 findings (for Main; the kit was never edited)
 - **(a)** rc1 is the full kit, not a slice.
