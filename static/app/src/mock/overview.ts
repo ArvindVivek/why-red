@@ -187,7 +187,8 @@ function overview(): Overview {
     return {
       counts: { redBuilds: 0, causes: 0, issues: 0, banners: 0, perTest: 0 }, banner: null, causes: [],
       connection: { connected: state.connected, name: state.connected ? 'Why Red' : undefined, synced: 0, total: 0 },
-      evals: { weekA: null, weekB: null }, ai: { mode: 'ai', calls: 0, costUsd: 0 }, hasSampleData: false, source: 'none',
+      // The real resolver falls back to the bundled Week A score before anything is scored on the site (src/wiring.ts).
+      evals: { weekA, weekB: null }, ai: { mode: 'ai', calls: 0, costUsd: 0 }, hasSampleData: false, source: 'none',
     };
   }
   const causes = buildCauses(state.connected);
@@ -275,7 +276,8 @@ function handle(name: string, payload: Record<string, unknown>): unknown {
     case 'sendTestPost': return { ok: true, message: 'Test post received. Nothing was stored.' };
     case 'startSeed': return startJob(payload.week === 'B' ? 'seedB' : 'seedA');
     case 'removeSample': return startJob('remove');
-    case 'sendOneMore': state.extraFailures += 1; return { ok: true, message: 'Sent one more `tsc` failure. It was added to SHOP-201 as a comment, no new issue.' };
+    // The real resolver's words (ONE_MORE_MESSAGES.sent in src/seed/oneMore.ts), so the captured screen is the real one.
+    case 'sendOneMore': state.extraFailures += 1; return { ok: true, message: 'Sent. The comment shows on the sample issue within a few minutes.' };
     case 'rescore': return { allowed: false };
     case 'kit.getJob': return jobStatus(String(payload.jobId ?? ''));
     case 'kit.limits': {
