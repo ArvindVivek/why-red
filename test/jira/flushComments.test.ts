@@ -8,7 +8,7 @@ const T = (hhmm: string) => `2026-01-05T${hhmm}:00.000Z`;
 
 function setup(over: Parameters<typeof mkCause>[0] = {}) {
   const fake = makeFakeKit();
-  fake.kitState.issues.set('sc-cause-c1', { id: 'SHOP-1', fields: { projectKey: 'SHOP', issueType: 'Bug', summary: 's' } });
+  fake.kitState.issues.set('sc-cause-c1', { id: '1001', key: 'SHOP-1', fields: { projectKey: 'SHOP', issueType: 'Bug', summary: 's' } });
   setKitRuntime(fake.runtime);
   const store = makeFakeStore().add({
     causes: [mkCause({ jiraKey: 'SHOP-1', ...over })],
@@ -114,7 +114,7 @@ describe('flushDueComments', () => {
       runs: [mkRun('5000', T('10:20'), { repo: 'shop-web' })],
       failures: [mkFailure('5000', { signatureHash: 'sig2' })],
     });
-    fake.kitState.issues.set('sc-cause-c2', { id: 'SHOP-2', fields: { projectKey: 'SHOP', issueType: 'Bug', summary: 's' } });
+    fake.kitState.issues.set('sc-cause-c2', { id: '1002', key: 'SHOP-2', fields: { projectKey: 'SHOP', issueType: 'Bug', summary: 's' } });
 
     expect(await flushDueComments(store, T('10:50'))).toEqual({ posted: 2, skipped: 0 });
   });

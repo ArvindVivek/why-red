@@ -10,7 +10,7 @@ const T = (hhmm: string) => `2026-01-05T${hhmm}:00.000Z`;
 
 function setup(over: Parameters<typeof mkCause>[0] = {}) {
   const fake = makeFakeKit();
-  fake.kitState.issues.set('sc-cause-c1', { id: 'SHOP-1', fields: { projectKey: 'SHOP', issueType: 'Bug', summary: 's' } });
+  fake.kitState.issues.set('sc-cause-c1', { id: '1001', key: 'SHOP-1', fields: { projectKey: 'SHOP', issueType: 'Bug', summary: 's' } });
   setKitRuntime(fake.runtime);
   const cause = mkCause({ jiraKey: 'SHOP-1', ...over });
   const runs = [mkRun('4430', T('10:30')), mkRun('4431', T('10:45'), { repo: 'shop-web', branch: 'SHOP-150-x' })];

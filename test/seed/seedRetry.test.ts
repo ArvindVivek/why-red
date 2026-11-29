@@ -79,7 +79,7 @@ describe('inline ingest after a crash', () => {
     const jobs = makeFakeJobs();
     setKitRuntime({
       ...jira.runtime, ...jobs.runtime,
-      async ensureProject() { return '10000'; },
+      async ensureProject(key) { return { id: '10000', key }; },
     });
     const deps = { getStore: async () => store, getSettings: async () => DEFAULT_SETTINGS, getCauseAi: () => rulesOnlyCauseAi() };
     registerProcessRun(deps);

@@ -5,8 +5,6 @@ import { asApp, route } from '@forge/api';
 export interface JiraRuntime {
   /** The site's base URL, for example "https://example.atlassian.net" (no trailing slash). */
   baseUrl(): Promise<string>;
-  /** The issue key ("SHOP-12") for a numeric issue id. */
-  issueKeyOf(issueId: string): Promise<string>;
 }
 
 async function getJson(path: ReturnType<typeof route>, what: string): Promise<Record<string, unknown>> {
@@ -25,11 +23,6 @@ const forgeRuntime: JiraRuntime = {
     cachedBase = info.baseUrl.replace(/\/+$/, '');
     return cachedBase;
   },
-  async issueKeyOf(issueId) {
-    const issue = await getJson(route`/rest/api/3/issue/${issueId}?fields=summary`, 'issue lookup');
-    if (typeof issue.key !== 'string') throw new Error('jira: issue reply had no key');
-    return issue.key;
-  },
 };
 
 let runtime: JiraRuntime = forgeRuntime;
@@ -42,10 +35,6 @@ export function setJiraRuntime(r: Partial<JiraRuntime> | null): void {
 
 export function jiraBaseUrl(): Promise<string> {
   return runtime.baseUrl();
-}
-
-export function jiraIssueKeyOf(issueId: string): Promise<string> {
-  return runtime.issueKeyOf(issueId);
 }
 
 export function issueUrl(base: string, key: string): string {

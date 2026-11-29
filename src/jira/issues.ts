@@ -4,7 +4,6 @@ import type { Cause, IssueAction, Store } from '../contracts';
 import { BRAND } from '../brand';
 import { kit } from '../kitAdapter';
 import { toAdf } from './adf';
-import { jiraIssueKeyOf } from './baseUrl';
 
 type CreateAction = Extract<IssueAction, { type: 'create' }>;
 
@@ -18,8 +17,6 @@ export interface CreateCtx {
 
 /** 'skipped' means another worker holds the claim, the cause is gone, or it already has an issue. */
 export type CreateOutcome = 'created' | 'skipped' | 'failed';
-
-export const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 /**
  * The kit's idempotency key for a cause's issue. A retry after a crash passes the same key, so the kit hands back
@@ -81,9 +78,8 @@ async function createClaimed(store: Store, cause: Cause, action: CreateAction, c
       labels: issueLabels(cause, seeded),
       extra: { description: toAdf(action.description) },
     }));
-    // The kit returns Jira's numeric issue id; the cause card and graph need the key ("SHOP-12").
-    const key = ISSUE_KEY.test(created) ? created : await jiraIssueKeyOf(created);
-    await store.setJiraKey(cause.id, key, 'created');
+    // The cause card and graph need the key ("SHOP-12"), which the kit returns beside the numeric id (C13).
+    await store.setJiraKey(cause.id, created.key, 'created');
     await logBaseline(store, cause.id, action);
     return 'created';
   } catch (e) {

@@ -10,8 +10,7 @@ import type { CauseAI, IssueAction, Store } from '../contracts';
 import { BRAND } from '../brand';
 import { comparePayloads } from '../engine/replay';
 import { ingestPayload } from '../ingest/ingestPayload';
-import { jiraIssueKeyOf } from '../jira/baseUrl';
-import { inSeedScope, ISSUE_KEY } from '../jira/issues';
+import { inSeedScope } from '../jira/issues';
 import { flushDueComments } from '../jobs/flushComments';
 import { applyCreates, createsOf } from '../jobs/processRun';
 import { kit } from '../kitAdapter';
@@ -56,11 +55,6 @@ function weekOrThrow(load: (week: Week) => SampleWeek | null, week: Week): Sampl
   return data;
 }
 
-async function realKey(created: string): Promise<string> {
-  // The kit returns Jira's numeric issue id; branches need the key ("SHOP-7").
-  return ISSUE_KEY.test(created) ? created : jiraIssueKeyOf(created);
-}
-
 /** Step 1. Loading the other week first removes it: "Load hold-out week" replaces Week A (design 7). */
 export async function setUpSample(store: Store, data: SampleWeek, kv: SettingsKvs): Promise<Record<string, string>> {
   const other = sourceOf(data.week === 'A' ? 'B' : 'A');
@@ -77,7 +71,8 @@ export async function setUpSample(store: Store, data: SampleWeek, kv: SettingsKv
       const created = await kit().ensureIssue(wi.externalKey, {
         projectKey: SAMPLE_KEY_PREFIX, issueType: WORK_ITEM_TYPE, summary: wi.summary,
       });
-      out[wi.sampleKey] = await realKey(created);
+      // Branches need the key ("SHOP-7"), not the numeric id.
+      out[wi.sampleKey] = created.key;
     }
     return out;
   });

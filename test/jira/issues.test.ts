@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IssueAction } from '../../src/contracts';
 import { setKitRuntime } from '../../src/kitAdapter';
 import { toAdf } from '../../src/jira/adf';
-import { issueUrl, jiraBaseUrl, jiraIssueKeyOf, setJiraRuntime } from '../../src/jira/baseUrl';
+import { issueUrl, jiraBaseUrl, setJiraRuntime } from '../../src/jira/baseUrl';
 import { applyCreate, issueExternalKey } from '../../src/jira/issues';
 import { makeFakeKit, makeFakeStore, mkCause } from './fakeStore';
 
@@ -189,28 +189,14 @@ describe('applyCreate', () => {
     expect((await store.causes())[0].jiraKey).toBe('SHOP-1');
   });
 
-  it('turns a numeric issue id from the kit into the issue key', async () => {
+  it('stores the issue key the kit returns, never the numeric id', async () => {
     const fake = makeFakeKit();
-    fake.kitState.numericIds = true;
     setKitRuntime(fake.runtime);
-    setJiraRuntime({ issueKeyOf: async (id) => `SHOP-${Number(id) - 1000}` });
     const store = makeFakeStore().add({ causes: [mkCause()] });
 
     expect(await applyCreate(store, action, ctx)).toBe('created');
+    expect([...fake.kitState.issues.values()][0].id).toBe('1001');
     expect((await store.causes())[0].jiraKey).toBe('SHOP-1');
-  });
-
-  it('marks failed when the key lookup fails, and the retry adopts the same issue', async () => {
-    const fake = makeFakeKit();
-    fake.kitState.numericIds = true;
-    setKitRuntime(fake.runtime);
-    setJiraRuntime({ issueKeyOf: async () => { throw new Error('lookup failed'); } });
-    const store = makeFakeStore().add({ causes: [mkCause()] });
-
-    expect(await applyCreate(store, action, ctx)).toBe('failed');
-    setJiraRuntime({ issueKeyOf: async () => 'SHOP-1' });
-    expect(await applyCreate(store, action, ctx)).toBe('created');
-    expect(fake.kitState.issues.size).toBe(1);
   });
 
   it('derives the external key from the cause id with the brand prefix', () => {
@@ -226,7 +212,5 @@ describe('baseUrl', () => {
   it('goes through the injectable resolver, never the network, in tests', async () => {
     setJiraRuntime({ baseUrl: async () => 'https://x.atlassian.net' });
     expect(await jiraBaseUrl()).toBe('https://x.atlassian.net');
-    setJiraRuntime({ issueKeyOf: async (id) => `K-${id}` });
-    expect(await jiraIssueKeyOf('7')).toBe('K-7');
   });
 });

@@ -30,7 +30,7 @@ export function seedHarness(opts: { settings?: AppSettings; loadWeek?: (w: Week)
   const seedKit: Partial<KitRuntime> = {
     async ensureProject(key) {
       if (!projects.includes(key)) projects.push(key);
-      return '10000';
+      return { id: '10000', key };
     },
     async removeAll(tag) {
       removals.push(tag);

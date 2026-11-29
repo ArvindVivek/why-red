@@ -47,7 +47,7 @@ describe('sc.seed', () => {
     const { store, jira, kv, seed } = seedHarness();
     await seed('A');
     const real = (kv.data.get(SEED_KEYS_KV) as { keys: Record<string, string> }).keys;
-    expect(real['SHOP-142']).toBe(jira.kitState.issues.get('sc-wi-142')!.id);
+    expect(real['SHOP-142']).toBe(jira.kitState.issues.get('sc-wi-142')!.key);
     const runKeys = new Set((await store.runs({})).map((r) => r.workItemKey).filter((k) => k !== null));
     expect([...runKeys].sort()).toEqual(Object.values(real).sort());
     for (const sample of Object.keys(real)) expect(runKeys.has(sample)).toBe(false);

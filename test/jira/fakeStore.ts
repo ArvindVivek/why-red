@@ -92,12 +92,12 @@ export function makeFakeStore(): FakeStore {
  * they interleave. `issueCalls` and `commentCalls` count every call, including the ones that adopt.
  */
 export function makeFakeKit() {
-  const issues = new Map<string, { id: string; fields: IssueFields }>();
+  const issues = new Map<string, { id: string; key: string; fields: IssueFields }>();
   const comments = new Map<string, { id: string; parent: string; body: string }>();
   const seedTags: string[] = [];
   const kitState = {
     issues, comments, seedTags, issueCalls: 0, commentCalls: 0,
-    failIssue: false, failComment: false, numericIds: false,
+    failIssue: false, failComment: false,
   };
   const runtime: Partial<KitRuntime> = {
     async ensureIssue(externalKey, fields) {
@@ -107,10 +107,11 @@ export function makeFakeKit() {
       let found = issues.get(externalKey);
       if (!found) {
         const n = issues.size + 1;
-        found = { id: kitState.numericIds ? `100${n}` : `SHOP-${n}`, fields };
+        // Like Jira: a numeric id and a separate key, so a test can tell which one the app kept.
+        found = { id: `100${n}`, key: `SHOP-${n}`, fields };
         issues.set(externalKey, found);
       }
-      return found.id;
+      return { id: found.id, key: found.key };
     },
     async ensureComment(externalKey, parentExternalKey, body) {
       kitState.commentCalls += 1;

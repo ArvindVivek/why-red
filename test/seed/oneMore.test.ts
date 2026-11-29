@@ -56,7 +56,7 @@ describe('Send one more failure', () => {
     const failure = (await h.store.failures({ runId: run.id }))[0];
     const cause = (await h.store.causes()).find((c) => c.signatureHashes.includes(failure.signatureHash))!;
     expect(cause.jiraKey).not.toBeNull();
-    const parent = [...h.jira.kitState.issues.entries()].find(([, v]) => v.id === cause.jiraKey)![0];
+    const parent = [...h.jira.kitState.issues.entries()].find(([, v]) => v.key === cause.jiraKey)![0];
     expect(added[0][1].parent).toBe(parent);
   });
 
