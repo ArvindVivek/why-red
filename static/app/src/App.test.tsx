@@ -8,7 +8,8 @@ import { SetupPanel } from './components/SetupPanel';
 import { mockInvoke, resetMock, setMockJobMs, setMockLatency } from './mock/overview';
 import type { Overview } from '../../../src/resolverContracts';
 
-// '@kit/ui' needs the alias `resolve.alias['@kit/ui'] -> static/app/src/kitShim/ui.tsx` in the root vitest.config.ts.
+// '@kit/ui' is the vendored kit UI (alias in the root vitest.config.ts); its '@forge/bridge' calls reach the mock
+// backend through static/app/src/kitBridge.ts.
 
 beforeEach(() => {
   setMockLatency(0);
@@ -80,7 +81,7 @@ describe('App', () => {
     resetMock('cap');
     render(<App />);
     await screen.findByTestId('count-strip');
-    expect(screen.getByTestId('kit-sample-limit').textContent).toBe('AI titles paused until tomorrow. Everything else still works.');
+    expect(screen.getByTestId('kit-sample-limit').textContent).toBe("This sample has used today's AI limit. Everything else still works. The limit resets at midnight UTC.");
   });
 
   it('checks a pasted log through the resolver and shows the matched cause', async () => {
@@ -113,6 +114,12 @@ describe('SetupPanel', () => {
     expect(screen.queryByText('Secret')).toBeNull();
     expect((screen.getByRole('button', { name: 'Rules only' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByLabelText('Project key') as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("shows the kit's AI limits line from the mock backend, through the mock-mode bridge", async () => {
+    render(<SetupPanel setup={base} overview={overview} onChanged={() => undefined} />);
+    const line = await screen.findByTestId('kit-limits-line');
+    expect(line.textContent).toBe('AI used today: 12,400 of 150,000 sample tokens. Resets at midnight UTC.');
   });
 
   it('keeps the secret masked until Show secret is pressed', async () => {

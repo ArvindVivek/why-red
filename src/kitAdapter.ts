@@ -1,6 +1,6 @@
 // The one runtime seam to forge-agent-kit. App code calls kit().<fn> instead of importing src/kit/ directly,
-// so tests install a fake with setKitRuntime() and the app compiles before the kit is synced (Dec 1).
-// After the sync, src/index.ts calls setKitRuntime(realKit) once at module load.
+// so tests install a fake with setKitRuntime() and never load @forge/llm, @forge/sql or @forge/events (they
+// cannot load outside Forge). src/index.ts calls setKitRuntime(realKit) once at module load.
 import type * as Kit from './kit';
 
 export interface KitRuntime {

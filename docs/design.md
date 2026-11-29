@@ -88,7 +88,7 @@ Layout: a single page with one main column and one rail. On narrow screens the r
 | Loading | kit `LoadingState` skeleton in the final layout. Never an old value swapped for a new one |
 | Seeding | kit `JobProgress`: "Loading sample week: 120 of 214 builds" |
 | Error | kit `ErrorState`: "Could not load causes. Try again." with a retry button. Details go to the console |
-| AI cap reached | kit `SampleLimitReached`: "AI titles paused until tomorrow. Everything else still works." |
+| AI cap reached | kit `SampleLimitReached` (its copy is fixed in the kit, rc1): "This sample has used today's AI limit. Everything else still works. The limit resets at midnight UTC." |
 | Not connected | The Connect card (section 6.6) is pinned at the top of the rail |
 
 **Visual:**

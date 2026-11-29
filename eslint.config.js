@@ -38,9 +38,4 @@ export default tseslint.config(
     files: ['src/resolverContracts.ts'],
     rules: { '@typescript-eslint/no-unused-vars': 'off' },
   },
-  {
-    // Ambient declarations copied verbatim from the kit contract.
-    files: ['src/kit.d.ts'],
-    rules: { '@typescript-eslint/no-extraneous-class': 'off' },
-  },
 );

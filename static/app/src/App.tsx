@@ -3,7 +3,7 @@ import { AppShell, EmptyState, ErrorState, LoadingState, SampleLimitReached } fr
 import { BRAND } from '../../../src/brand';
 import type { Overview, SetupView } from '../../../src/resolverContracts';
 import { invoke, reportError } from './api';
-import { useAccent } from './theme';
+import { PAGE_CSS, useAccent } from './theme';
 import { CollapseSlot } from './components/CollapseSlot';
 import { ConnectCard } from './components/ConnectCard';
 import { CountStrip } from './components/CountStrip';
@@ -107,5 +107,5 @@ export function App() {
     );
   }
 
-  return <AppShell accent={accent} title={BRAND.displayName}>{body}</AppShell>;
+  return <AppShell accent={accent} title={BRAND.displayName}><style>{PAGE_CSS}</style>{body}</AppShell>;
 }

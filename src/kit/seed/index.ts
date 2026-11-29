@@ -1,0 +1,222 @@
+// Seeder (contract C13, design section 7). Every object the kit creates is recorded in
+// kit_seed_object under the current seed tag, so removeAll deletes only our own objects and never
+// searches for anything (CLAUDE.md rule 6).
+import { now } from '../internal/clock';
+import { currentSeedTag } from '../internal/context';
+import { newId } from '../internal/hash';
+import { logWarn } from '../internal/log';
+import { isDuplicateKeyError } from '../internal/sql';
+import type { IssueFields, RequestFields } from '../types';
+import * as confluence from './confluence';
+import * as jira from './jira';
+import * as jsm from './jsm';
+import { seedStore, type SeedProduct, type SeedRow, type SeedType } from './store';
+
+interface EnsureSpec {
+  key: string;
+  product: SeedProduct;
+  type: SeedType;
+  exists(objectId: string): Promise<boolean>;
+  create(): Promise<string>;
+  /** Deletes an object we just made and lost the race for. Returns nothing; errors are logged. */
+  remove(objectId: string): Promise<unknown>;
+  parentKey?: string;
+  /** Runs when a recorded object turned out to be gone, before its row is replaced. */
+  onStale?(row: SeedRow): Promise<void>;
+  /** The comment's place under its parent, read right before the insert. */
+  nextSeq?(): Promise<number>;
+}
+
+/** The shared find, verify, create, record flow (design section 7). */
+async function ensure(spec: EnsureSpec): Promise<string> {
+  const tag = currentSeedTag();
+  const found = await seedStore.find(tag, spec.key);
+  if (found) {
+    if (await spec.exists(found.object_id)) return found.object_id;
+    if (spec.onStale) await spec.onStale(found);
+    await seedStore.deleteRow(tag, spec.key);
+  }
+
+  const objectId = await spec.create();
+  const row: SeedRow = {
+    id: newId(),
+    seed_tag: tag,
+    product: spec.product,
+    type: spec.type,
+    external_key: spec.key,
+    object_id: objectId,
+    parent_key: spec.parentKey ?? null,
+    seq: spec.nextSeq ? await spec.nextSeq() : null,
+    created_at: now(),
+  };
+  try {
+    await seedStore.insert(row);
+  } catch (e) {
+    await discard(spec, objectId);
+    if (!isDuplicateKeyError(e)) throw e;
+    // Two clicks at once: the unique (seed_tag, external_key) key rejected us. The winner's
+    // object stays; ours is already deleted.
+    const winner = await seedStore.find(tag, spec.key);
+    if (!winner) throw e;
+    return winner.object_id;
+  }
+  return objectId;
+}
+
+async function discard(spec: EnsureSpec, objectId: string): Promise<void> {
+  try {
+    await spec.remove(objectId);
+  } catch (e) {
+    logWarn('seed', 'could not delete an object that lost a create race', { type: spec.type, objectId, error: e instanceof Error ? e.name : 'error' });
+  }
+}
+
+export function ensureProject(key: string, name: string, type: 'software' | 'service_desk'): Promise<string> {
+  return ensure({
+    key,
+    product: type === 'service_desk' ? 'jsm' : 'jira',
+    type: 'project',
+    exists: jira.projectExists,
+    // The project lead is the person who clicked (contract C13).
+    create: async () => jira.createProject(key, name, type, await jira.getClickerAccountId()),
+    remove: jira.deleteProject,
+  });
+}
+
+export function ensureIssue(externalKey: string, fields: IssueFields): Promise<string> {
+  return ensure({
+    key: externalKey,
+    product: 'jira',
+    type: 'issue',
+    exists: jira.issueExists,
+    create: () => jira.createIssue(fields),
+    remove: jira.deleteIssue,
+  });
+}
+
+export function ensureSpace(key: string, name: string): Promise<string> {
+  return ensure({
+    key,
+    product: 'confluence',
+    type: 'space',
+    exists: confluence.spaceExists,
+    create: () => confluence.createSpace(key, name),
+    remove: confluence.deleteSpace,
+  });
+}
+
+export function ensurePage(externalKey: string, spaceKey: string, title: string, bodyStorage: string): Promise<string> {
+  return ensure({
+    key: externalKey,
+    product: 'confluence',
+    type: 'page',
+    exists: confluence.pageExists,
+    create: () => confluence.createPage(spaceKey, title, bodyStorage),
+    remove: confluence.deletePage,
+  });
+}
+
+export function ensureRequest(externalKey: string, serviceDeskId: string, fields: RequestFields): Promise<string> {
+  return ensure({
+    key: externalKey,
+    product: 'jsm',
+    type: 'request',
+    exists: jsm.requestExists,
+    create: () => jsm.createRequest(serviceDeskId, fields),
+    // The JSM API cannot delete a request; the platform issue API can.
+    remove: jira.deleteIssue,
+  });
+}
+
+export function getServiceDeskId(projectKey: string): Promise<string> {
+  return jsm.getServiceDeskId(projectKey);
+}
+
+export async function ensureComment(
+  externalKey: string,
+  parentExternalKey: string,
+  body: string,
+  opts?: { visibility?: 'public' | 'internal'; as?: 'app' | 'user' },
+): Promise<string> {
+  const tag = currentSeedTag();
+  const visibility = opts?.visibility ?? 'public';
+  const caller = opts?.as === 'user' ? 'user' : 'app';
+
+  const parent = await seedStore.find(tag, parentExternalKey);
+  if (!parent || (parent.type !== 'issue' && parent.type !== 'request')) {
+    throw new Error(`seed: ensureComment parent "${parentExternalKey}" is not a recorded issue or request`);
+  }
+  const onRequest = parent.type === 'request';
+  if (!onRequest && visibility === 'internal') {
+    throw new Error('seed: a comment on a plain Jira issue cannot be internal');
+  }
+  const parentId = parent.object_id;
+
+  return ensure({
+    key: externalKey,
+    product: onRequest ? 'jsm' : 'jira',
+    type: 'comment',
+    parentKey: parentExternalKey,
+    exists: (id) => jira.commentExists(parentId, id),
+    create: () =>
+      onRequest
+        ? jsm.createRequestComment(parentId, body, visibility === 'public', caller)
+        : jira.createIssueComment(parentId, body, caller),
+    remove: (id) => jira.deleteComment(parentId, id),
+    // A comment is gone: delete the later seeded comments on this parent (object first, row
+    // second) so that the caller's next calls recreate them after this one (keeps order).
+    onStale: async (row) => {
+      const later = (await seedStore.listChildren(tag, parentExternalKey)).filter((c) => (c.seq ?? 0) > (row.seq ?? 0));
+      for (const c of later) {
+        await jira.deleteComment(parentId, c.object_id);
+        await seedStore.deleteRow(tag, c.external_key);
+      }
+    },
+    nextSeq: async () => {
+      const siblings = await seedStore.listChildren(tag, parentExternalKey);
+      return siblings.reduce((max, c) => Math.max(max, c.seq ?? 0), 0) + 1;
+    },
+  });
+}
+
+// Comments first, then the things they sit on, then containers (contract C13).
+const REMOVE_ORDER: SeedType[] = ['comment', 'request', 'issue', 'page', 'space', 'project'];
+
+async function removeObject(row: SeedRow, rows: SeedRow[]): Promise<boolean> {
+  switch (row.type) {
+    case 'comment': {
+      const parent = rows.find((r) => r.external_key === row.parent_key);
+      if (!parent) throw new Error('seed: comment row has no recorded parent');
+      return jira.deleteComment(parent.object_id, row.object_id);
+    }
+    case 'request':
+    case 'issue':
+      return jira.deleteIssue(row.object_id);
+    case 'page':
+      return confluence.deletePage(row.object_id);
+    case 'space':
+      return confluence.deleteSpace(row.object_id);
+    case 'project':
+      return jira.deleteProject(row.object_id);
+  }
+}
+
+/** Deletes only the objects recorded under `seedTag`, never by search. A row goes only after its object is gone. */
+export async function removeAll(seedTag: string): Promise<{ removed: number }> {
+  const rows = await seedStore.listByTag(seedTag);
+  let removed = 0;
+  for (const type of REMOVE_ORDER) {
+    for (const row of rows.filter((r) => r.type === type)) {
+      try {
+        if (await removeObject(row, rows)) {
+          await seedStore.deleteRow(seedTag, row.external_key);
+          removed++;
+        }
+      } catch (e) {
+        // The row stays recorded, so a second click finishes the job.
+        logWarn('seed', 'could not delete a seeded object', { type: row.type, objectId: row.object_id, error: e instanceof Error ? e.message : 'error' });
+      }
+    }
+  }
+  return { removed };
+}

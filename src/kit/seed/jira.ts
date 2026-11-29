@@ -1,0 +1,146 @@
+// Jira REST calls for the seeder (contract C13, design section 7). Pure HTTP: this file knows
+// nothing about kit_seed_object. Every path goes through `route` from @forge/api. Errors carry a
+// status only, never a response body (CLAUDE.md rule 2).
+import { asApp, asUser, route } from '@forge/api';
+
+export type Caller = 'app' | 'user';
+
+// Template keys per project type. UNVERIFIED until the spike on the dev site (design section 7):
+// these are the keys Atlassian documents for "Create project" (simplified Kanban software
+// project, and the IT service management service project).
+export const SOFTWARE_TEMPLATE = 'com.pyxis.greenhopper.jira:gh-simplified-agility-kanban';
+export const SERVICE_DESK_TEMPLATE = 'com.atlassian.servicedesk:simplified-it-service-management';
+
+export function jiraAs(caller: Caller) {
+  return caller === 'user' ? asUser() : asApp();
+}
+
+/** Plain text to Atlassian Document Format: one paragraph per line; blank lines are dropped. */
+export function toAdf(text: string): Record<string, unknown> {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+  const content = (lines.length > 0 ? lines : ['']).map((line) =>
+    line === '' ? { type: 'paragraph', content: [] } : { type: 'paragraph', content: [{ type: 'text', text: line }] },
+  );
+  return { type: 'doc', version: 1, content };
+}
+
+const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
+
+async function readId(response: { json(): Promise<unknown> }, what: string): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
+  if (!body || (typeof body.id !== 'string' && typeof body.id !== 'number')) throw new Error(`seed: ${what} reply had no id`);
+  return String(body.id);
+}
+
+function failed(what: string, status: number): Error {
+  return new Error(`seed: ${what} failed (status ${status})`);
+}
+
+/** 200 means it exists, 404 means it is gone; anything else is an error (never recreate on a 500). */
+async function existsAt(path: ReturnType<typeof route>, what: string): Promise<boolean> {
+  const r = await asApp().requestJira(path, { headers: { Accept: 'application/json' } });
+  if (r.status === 200) return true;
+  if (r.status === 404) return false;
+  throw failed(`check ${what}`, r.status);
+}
+
+/** A 2xx or a 404 both mean the object is gone. */
+async function deleteAt(path: ReturnType<typeof route>, what: string): Promise<boolean> {
+  const r = await asApp().requestJira(path, { method: 'DELETE' });
+  if ((r.status >= 200 && r.status < 300) || r.status === 404) return true;
+  throw failed(`delete ${what}`, r.status);
+}
+
+// ---- projects ----
+
+/** The account id of the person who clicked: the project lead (contract C13). */
+export async function getClickerAccountId(): Promise<string> {
+  const r = await asUser().requestJira(route`/rest/api/3/myself`, { headers: { Accept: 'application/json' } });
+  if (r.status !== 200) throw failed('read current user', r.status);
+  const body = (await r.json()) as { accountId?: unknown };
+  if (typeof body.accountId !== 'string') throw new Error('seed: current user reply had no accountId');
+  return body.accountId;
+}
+
+export async function createProject(key: string, name: string, type: 'software' | 'service_desk', leadAccountId: string): Promise<string> {
+  const r = await asApp().requestJira(route`/rest/api/3/project`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({
+      key,
+      name,
+      projectTypeKey: type,
+      projectTemplateKey: type === 'software' ? SOFTWARE_TEMPLATE : SERVICE_DESK_TEMPLATE,
+      leadAccountId,
+      assigneeType: 'PROJECT_LEAD',
+    }),
+  });
+  if (r.status !== 200 && r.status !== 201) throw failed('create project', r.status);
+  return readId(r, 'create project');
+}
+
+export function projectExists(id: string): Promise<boolean> {
+  return existsAt(route`/rest/api/3/project/${id}`, 'project');
+}
+
+/** enableUndo=false skips the Jira trash, so the key is free for the next seed (C13, C16). */
+export function deleteProject(id: string): Promise<boolean> {
+  return deleteAt(route`/rest/api/3/project/${id}?enableUndo=false`, 'project');
+}
+
+// ---- issues ----
+
+export async function createIssue(fields: {
+  projectKey: string;
+  issueType: string;
+  summary: string;
+  description?: string;
+  labels?: string[];
+  extra?: Record<string, unknown>;
+}): Promise<string> {
+  const body: Record<string, unknown> = {
+    ...(fields.extra ?? {}),
+    project: { key: fields.projectKey },
+    issuetype: { name: fields.issueType },
+    summary: fields.summary,
+  };
+  if (fields.description !== undefined) body.description = toAdf(fields.description);
+  if (fields.labels) body.labels = fields.labels;
+  const r = await asApp().requestJira(route`/rest/api/3/issue`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ fields: body }),
+  });
+  if (r.status !== 200 && r.status !== 201) throw failed('create issue', r.status);
+  return readId(r, 'create issue');
+}
+
+export function issueExists(id: string): Promise<boolean> {
+  return existsAt(route`/rest/api/3/issue/${id}?fields=summary`, 'issue');
+}
+
+export function deleteIssue(id: string): Promise<boolean> {
+  return deleteAt(route`/rest/api/3/issue/${id}?deleteSubtasks=true`, 'issue');
+}
+
+// ---- comments (issues and JSM requests both live here for read and delete) ----
+
+/** A comment on a plain Jira issue: ADF body to the platform comment endpoint. */
+export async function createIssueComment(issueId: string, text: string, caller: Caller): Promise<string> {
+  const r = await jiraAs(caller).requestJira(route`/rest/api/3/issue/${issueId}/comment`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ body: toAdf(text) }),
+  });
+  if (r.status !== 200 && r.status !== 201) throw failed('create comment', r.status);
+  return readId(r, 'create comment');
+}
+
+export function commentExists(issueId: string, commentId: string): Promise<boolean> {
+  return existsAt(route`/rest/api/3/issue/${issueId}/comment/${commentId}`, 'comment');
+}
+
+/** The JSM API has no comment delete, so every seeded comment goes through the platform API. */
+export function deleteComment(issueId: string, commentId: string): Promise<boolean> {
+  return deleteAt(route`/rest/api/3/issue/${issueId}/comment/${commentId}`, 'comment');
+}

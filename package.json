@@ -13,16 +13,22 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "build": "npm --prefix static/app run build",
-    "gate:local": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "kit:check": "node scripts/sync-kit.mjs --check",
+    "sync-kit": "node scripts/sync-kit.mjs --from \"/Users/arvind/Documents/Hackathons/Codegeist 2026/forge-agent-kit\"",
+    "gate:local": "npm run typecheck && npm run lint && npm run test && npm run build && npm run kit:check",
     "gate": "npm run gate:local && forge lint",
     "eval": "tsx src/eval/cli.ts",
     "seed:build": "tsx demo/build-seed.ts",
     "freeze": "tsx src/eval/freeze.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@forge/api": "8.5.1",
+    "@forge/events": "3.0.11",
     "@forge/kvs": "2.1.3",
+    "@forge/llm": "1.1.0",
     "@forge/resolver": "2.0.2",
+    "@forge/sql": "4.0.11",
     "@forge/teamwork-graph": "5.4.1"
   },
   "devDependencies": {

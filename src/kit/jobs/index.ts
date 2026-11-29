@@ -1,0 +1,194 @@
+// Durable jobs on one queue (design section 4, contract C10). The queue event carries only
+// { jobId, step }; the payload, state and progress live in kit_job, written through ./store.
+// The step registry is filled by defineJob at module load and holds code only, never tenant data.
+import { InvocationError, InvocationErrorCode, Queue } from '@forge/events';
+import {
+  HEARTBEAT_STALE_S,
+  JOB_FAILED_MESSAGE,
+  JOB_MAX_ATTEMPTS,
+  JOB_NOT_FOUND_MESSAGE,
+  JOB_PAYLOAD_MAX_BYTES,
+  JOB_QUEUE,
+  JOB_RETRY_DELAYS_S,
+  JOB_UNKNOWN_TYPE_MESSAGE,
+  QUEUED_STALE_S,
+  REAP_BATCH,
+  REAP_MAX_TIMES,
+} from '../config';
+import { now } from '../internal/clock';
+import { runInJob } from '../internal/context';
+import { isKitUserError } from '../internal/errors';
+import { newId, sha256Hex } from '../internal/hash';
+import { logSafe, logWarn } from '../internal/log';
+import { isDuplicateKeyError } from '../internal/sql';
+import type { JobStatus, JobStep, JobStepContext } from '../types';
+import { jobStore, type JobRow } from './store';
+
+// kit_job.message is VARCHAR(500).
+const MESSAGE_MAX_CHARS = 500;
+// kit_job.idem_key is VARCHAR(191), the longest key a utf8mb4 unique index allows; longer keys are hashed.
+const IDEM_KEY_MAX_CHARS = 191;
+// What getJob shows while kit_job cannot be read yet, for example before the first migration ran
+// (design section 5). Queued, so JobProgress keeps polling instead of showing a failure.
+export const JOB_SETTING_UP_MESSAGE = 'Setting up, one moment.';
+
+type AnyStep = JobStep<unknown, unknown>;
+const registry = new Map<string, AnyStep[]>();
+
+let queue: Queue | null = null;
+function jobQueue(): Queue {
+  queue ??= new Queue({ key: JOB_QUEUE });
+  return queue;
+}
+
+async function push(jobId: string, step: number): Promise<boolean> {
+  try {
+    await jobQueue().push({ body: { jobId, step } });
+    return true;
+  } catch (e) {
+    // The row stays queued; the reaper sends it again (design section 4).
+    logWarn('jobs', 'queue push failed; the reaper will resend', { jobId, step, error: errorName(e) });
+    return false;
+  }
+}
+
+function errorName(e: unknown): string {
+  return e instanceof Error ? e.name : typeof e;
+}
+
+export function defineJob<P, S>(type: string, steps: JobStep<P, S>[]): void {
+  if (steps.length === 0) throw new Error(`forge-agent-kit: job type "${type}" needs at least one step`);
+  registry.set(type, steps as unknown as AnyStep[]);
+}
+
+export async function enqueue<P>(type: string, payload: P, idemKey: string): Promise<{ jobId: string }> {
+  const steps = registry.get(type);
+  if (!steps) throw new Error(`forge-agent-kit: job type "${type}" is not defined; call defineJob at module load`);
+  const payloadJson = JSON.stringify(payload ?? null);
+  if (Buffer.byteLength(payloadJson, 'utf8') > JOB_PAYLOAD_MAX_BYTES) {
+    throw new Error(`forge-agent-kit: the payload for job type "${type}" is over ${JOB_PAYLOAD_MAX_BYTES} bytes`);
+  }
+  const key = idemKey.length > IDEM_KEY_MAX_CHARS ? sha256Hex(idemKey) : idemKey;
+  const at = now();
+  const row: JobRow = {
+    id: newId(),
+    type,
+    idemKey: key,
+    status: 'queued',
+    step: 0,
+    total: steps.length,
+    attempt: 0,
+    reaped: 0,
+    message: '',
+    payloadJson,
+    stateJson: null,
+    heartbeatAt: null,
+    createdAt: at,
+    updatedAt: at,
+  };
+  try {
+    await jobStore.insert(row);
+  } catch (e) {
+    if (!isDuplicateKeyError(e)) throw e;
+    const existing = await jobStore.findIdByIdemKey(key);
+    if (existing) return { jobId: existing };
+    throw e;
+  }
+  await push(row.id, 0);
+  return { jobId: row.id };
+}
+
+export async function getJob(jobId: string): Promise<JobStatus> {
+  try {
+    const row = jobId ? await jobStore.get(jobId) : null;
+    if (!row) return { status: 'failed', step: 0, total: 0, message: JOB_NOT_FOUND_MESSAGE };
+    return { status: row.status, step: row.step, total: row.total, message: row.message };
+  } catch (e) {
+    logWarn('jobs', 'getJob could not read kit_job', { error: errorName(e) });
+    return { status: 'queued', step: 0, total: 0, message: JOB_SETTING_UP_MESSAGE };
+  }
+}
+
+/**
+ * Run one delivered { jobId, step } event (called by jobConsumer). Returns undefined when the step
+ * ran or the event was dropped, or an InvocationError (plain JSON at runtime) to ask for a retry.
+ */
+export async function runJobEvent(jobId: string, step: number): Promise<unknown> {
+  const at = now();
+  const claimed = await jobStore.claim(jobId, step, at, at - HEARTBEAT_STALE_S * 1000);
+  if (claimed !== 1) {
+    logSafe('jobs', 'event dropped: nothing to claim', { jobId, step });
+    return undefined;
+  }
+  const row = await jobStore.get(jobId);
+  if (!row) return undefined;
+
+  const steps = registry.get(row.type);
+  const def = steps?.[step];
+  if (!steps || !def) {
+    logWarn('jobs', 'unknown job type or step', { jobId, type: row.type, step });
+    await jobStore.fail(jobId, JOB_UNKNOWN_TYPE_MESSAGE, now());
+    return undefined;
+  }
+
+  const last = step === steps.length - 1;
+  let saved: number;
+  try {
+    const ctx: JobStepContext<unknown, unknown> = {
+      jobId,
+      payload: JSON.parse(row.payloadJson) as unknown,
+      state: row.stateJson === null ? undefined : (JSON.parse(row.stateJson) as unknown),
+      step,
+      attempt: row.attempt,
+      progress: async (message: string) => {
+        await jobStore.touch(jobId, String(message).slice(0, MESSAGE_MAX_CHARS), now());
+      },
+    };
+    const state = await runInJob({ jobId, type: row.type, step, attempt: row.attempt }, () => def.run(ctx));
+    // Saved before the next event exists, so a redelivered or next event always sees this state.
+    saved = await jobStore.saveStep(jobId, step, state === undefined ? null : JSON.stringify(state), last ? 'done' : 'queued', now());
+  } catch (e) {
+    return onStepError(row, step, e);
+  }
+  if (saved !== 1) {
+    logWarn('jobs', 'step result not saved: the job moved on', { jobId, step });
+    return undefined;
+  }
+  if (!last) await push(jobId, step + 1);
+  return undefined;
+}
+
+async function onStepError(row: JobRow, step: number, e: unknown): Promise<unknown> {
+  const fields = { jobId: row.id, type: row.type, step, attempt: row.attempt, error: errorName(e) };
+  if (row.attempt < JOB_MAX_ATTEMPTS) {
+    await jobStore.requeue(row.id, now());
+    // attempt 1 waits the first delay, attempt 2 the second; any later attempt reuses the last one.
+    const delays: readonly number[] = JOB_RETRY_DELAYS_S;
+    const retryAfter = delays[row.attempt - 1] ?? JOB_RETRY_DELAYS_S[1];
+    logWarn('jobs', 'step failed; retrying', { ...fields, retryAfter });
+    return new InvocationError({ retryAfter, retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST });
+  }
+  const message = isKitUserError(e) ? e.message.slice(0, MESSAGE_MAX_CHARS) : JOB_FAILED_MESSAGE;
+  logWarn('jobs', 'step failed; job failed', fields);
+  await jobStore.fail(row.id, message, now());
+  return undefined;
+}
+
+/** Re-queue stalled jobs, fail ones reaped too often; returns the number re-queued (contract C10). */
+export async function reap(): Promise<number> {
+  const at = now();
+  const stale = await jobStore.findStale(at - HEARTBEAT_STALE_S * 1000, at - QUEUED_STALE_S * 1000, REAP_BATCH);
+  let requeued = 0;
+  for (const row of stale) {
+    if (row.reaped >= REAP_MAX_TIMES) {
+      await jobStore.fail(row.id, JOB_FAILED_MESSAGE, at);
+      logWarn('jobs', 'job failed after repeated reaps', { jobId: row.id, type: row.type, reaped: row.reaped });
+      continue;
+    }
+    if ((await jobStore.markReaped(row.id, row.reaped, at)) !== 1) continue;
+    requeued += 1;
+    await push(row.id, row.step);
+  }
+  if (stale.length > 0) logSafe('jobs', 'reaper pass', { stale: stale.length, requeued });
+  return requeued;
+}

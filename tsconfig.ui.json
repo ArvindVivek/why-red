@@ -13,9 +13,18 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "types": [],
-    // Until the Dec 1 kit sync, @kit/ui is a local shim with the kit contract's props; then it points at src/kit/ui.
-    "paths": { "@kit/ui": ["./static/app/src/kitShim/ui.tsx"] }
+    // @kit/ui is the vendored kit UI. Its bare imports resolve from static/app/node_modules, the same way
+    // static/app/kitUiResolve.mjs resolves them for Vite and vitest. At run time the kit UI's '@forge/bridge' is the
+    // app's mock-aware stub (static/app/src/kitBridge.ts); for types it is the real package, whose invoke() matches.
+    "paths": {
+      "@kit/ui": ["./src/kit/ui/index.ts"],
+      "react": ["./static/app/node_modules/@types/react"],
+      "react/*": ["./static/app/node_modules/@types/react/*"],
+      "react-dom": ["./static/app/node_modules/@types/react-dom"],
+      "react-dom/*": ["./static/app/node_modules/@types/react-dom/*"],
+      "*": ["./static/app/node_modules/*"]
+    }
   },
-  "include": ["static/app/src/**/*.ts", "static/app/src/**/*.tsx", "src/frontend/**/*.tsx"],
+  "include": ["static/app/src/**/*.ts", "static/app/src/**/*.tsx", "src/frontend/**/*.tsx", "src/kit/ui/**/*.ts", "src/kit/ui/**/*.tsx"],
   "exclude": ["node_modules", "static/app/node_modules", "static/app/dist"]
 }
