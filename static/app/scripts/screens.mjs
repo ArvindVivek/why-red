@@ -3,7 +3,8 @@
 // for all text). Modeled on on-notice/static/panel/scripts/screens.mjs.
 // Run: NODE_PATH="/Users/arvind/Documents/Kitchen Labs/kitchenlabs/node_modules" node <this file> [--only=paste,empty]
 // It builds the app (a production build, as Forge serves it), serves it with Vite preview on localhost and
-// exits 1 if a page threw, the page scrolls sideways, or any enabled text is under the contrast bar.
+// exits 1 if a page threw, the page scrolls sideways, any enabled text is under the contrast bar, or a block moved
+// between a loading placeholder and the loaded page.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -40,7 +41,12 @@ const SETUP_ROWS = ['Add to your CI', 'Search in Rovo', 'AI titles and merging',
 const SCENES = [
   { name: 'ready', state: '' },
   { name: 'ready-narrow', state: '', width: NARROW },
-  { name: 'loading', state: '', loading: true },
+  // The loading placeholder: on a return visit it draws the shape this browser remembers (src/layoutMemory.ts), on a
+  // first visit the sample week's shape. Each of these also checks that nothing moves when the data lands.
+  { name: 'loading', state: '', loading: 'return' },
+  { name: 'loading-narrow', state: '', loading: 'return', width: NARROW },
+  { name: 'loading-first', state: '', loading: 'first' },
+  { name: 'loading-first-narrow', state: '', loading: 'first', width: NARROW },
   { name: 'empty', state: 'empty' },
   { name: 'empty-narrow', state: 'empty', width: NARROW },
   { name: 'unconnected', state: 'unconnected' },
@@ -131,6 +137,41 @@ function measure(bar) {
   return { low, cut: [...new Set(cut)], sideways, width: doc.documentElement.scrollWidth, height: doc.documentElement.scrollHeight };
 }
 
+/** Runs in the page: where each block sits, to compare the loading placeholder with the loaded page. */
+function places() {
+  const doc = globalThis.document;
+  const box = (el) => {
+    if (!el) return null;
+    const b = el.getBoundingClientRect();
+    return { top: Math.round(b.top + globalThis.scrollY), height: Math.round(b.height) };
+  };
+  const main = doc.querySelector('.sc-main');
+  const log = doc.querySelector('[data-testid="paste-box"]');
+  const out = { 'the funnel': box(main?.firstElementChild), 'the list heading': box(main?.querySelector('.sc-section-title')) };
+  [...(main?.querySelectorAll('li.sc-cause') ?? [])].forEach((c, i) => { out[`cause card ${i + 1}`] = box(c); });
+  out['the log box'] = box(log);
+  out['the Proof card'] = box(log?.nextElementSibling);
+  out['the Setup card'] = box(log?.nextElementSibling?.nextElementSibling);
+  return out;
+}
+
+/** One line per block that is not where, or not as tall as, the placeholder drew it. */
+function movedBetween(before, after) {
+  const out = [];
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const b = before[name];
+    const a = after[name];
+    if (!b || !a) out.push(`${name} is only ${b ? 'in the placeholder' : 'on the loaded page'}`);
+    else if (Math.abs(a.top - b.top) > 1 || Math.abs(a.height - b.height) > 1) out.push(`${name}: top ${b.top} to ${a.top}, height ${b.height} to ${a.height}`);
+  }
+  return out;
+}
+
+// The mock answers in MOCK_MS (src/mock/overview.ts); a loading scene holds that answer back for HOLD_MS so the
+// placeholder is still up when the capture and its measurements finish.
+const MOCK_MS = 350;
+const HOLD_MS = 2500;
+
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 const scenes = only ? SCENES.filter((s) => only.some((o) => s.name.includes(o))) : SCENES;
 mkdirSync(outDir, { recursive: true });
@@ -151,17 +192,27 @@ try {
         viewport: { width: scene.width ?? WIDE, height: 800 }, deviceScaleFactor: 2, colorScheme: theme,
         locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce',
       });
+      if (scene.loading) {
+        await context.addInitScript(([from, to]) => {
+          const set = globalThis.setTimeout;
+          globalThis.setTimeout = (fn, ms, ...rest) => set(fn, ms === from ? to : ms, ...rest);
+        }, [MOCK_MS, HOLD_MS]);
+      }
       const page = await context.newPage();
       const problems = [];
       page.on('pageerror', (e) => problems.push(String(e)));
       const url = `${base}${scene.state ? `?state=${scene.state}` : ''}`;
       await page.goto(url, { waitUntil: scene.loading ? 'domcontentloaded' : 'networkidle' });
+      let placeholder = null;
       if (scene.loading) {
-        // A return visit: the first load leaves the page's shape in this browser, and the placeholder draws it
-        // (src/layoutMemory.ts), so this capture and the ready one line up.
-        await page.waitForFunction(() => globalThis.localStorage.getItem('why-red.layout'));
-        await page.reload({ waitUntil: 'domcontentloaded' });
+        if (scene.loading === 'return') {
+          // A return visit: the first load leaves the page's shape in this browser, and the placeholder draws it.
+          await page.waitForFunction(() => globalThis.localStorage.getItem('why-red.layout'));
+          await page.reload({ waitUntil: 'domcontentloaded' });
+        }
         await page.getByTestId('page-skeleton').waitFor();
+        await page.evaluate(() => globalThis.document.fonts.ready);
+        placeholder = await page.evaluate(places);
       } else {
         await page.waitForFunction(() => !globalThis.document.querySelector('[data-testid="page-skeleton"]'));
         await page.waitForTimeout(400);
@@ -170,13 +221,22 @@ try {
       const file = path.join(outDir, `app-${scene.name}-${theme}.png`);
       await page.screenshot({ path: file, fullPage: true });
       const m = await page.evaluate(measure, BAR);
+      let moved = [];
+      if (placeholder) {
+        if ((await page.getByTestId('page-skeleton').count()) === 0) problems.push('the placeholder was gone before the capture finished');
+        await page.waitForFunction(() => !globalThis.document.querySelector('[data-testid="page-skeleton"]'));
+        await page.waitForTimeout(400);
+        moved = movedBetween(placeholder, await page.evaluate(places));
+      }
       const enabledLow = m.low.filter((l) => !l.disabled);
       console.log(`${path.relative(repoRoot, file)}  ${m.width}x${m.height}  low ${enabledLow.length}${m.low.length > enabledLow.length ? ` (+${m.low.length - enabledLow.length} disabled)` : ''}`);
       for (const l of m.low) console.log(`  ${l.disabled ? 'disabled ' : ''}${l.ratio}:1 ${l.fg} on ${l.bg}  "${l.text}"  ${l.where}`);
       for (const c of m.cut) console.log(`  cut off: ${c}`);
       if (m.sideways) console.log('  the page scrolls sideways');
+      if (placeholder && moved.length === 0) console.log('  nothing moved when the data landed');
+      for (const line of moved) console.log(`  moved when the data landed: ${line}`);
       if (problems.length > 0) console.log(`  page errors: ${problems.join(' | ').slice(0, 400)}`);
-      if (enabledLow.length > 0 || m.sideways || problems.length > 0) failed += 1;
+      if (enabledLow.length > 0 || m.sideways || moved.length > 0 || problems.length > 0) failed += 1;
       await context.close();
     }
   }
