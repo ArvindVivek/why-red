@@ -33,7 +33,7 @@ describe('App', () => {
     expect(screen.queryByTestId('page-skeleton')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).filter((h) => h.className === 'sc-cause-title')).toHaveLength(6);
     expect(screen.getByTestId('outage-banner').textContent).toContain('Simulated for the demo.');
-    expect(screen.getByTestId('proof-strip').textContent).toContain('Tuning week (A): precision 0.97, recall 0.93, 6 of 6 causes.');
+    expect(screen.getByTestId('proof-strip').textContent).toContain('Tuning week (A): precision 1.00, recall 1.00, 6 of 6 causes.');
     expect(document.title).toBe('Same Cause');
   });
 
@@ -100,7 +100,7 @@ describe('App', () => {
     render(<App />);
     await screen.findByTestId('count-strip');
     fireEvent.click(screen.getByRole('button', { name: 'Send one more failure' }));
-    await waitFor(() => expect(screen.getByTestId('count-strip').textContent).toContain('215 red builds'));
+    await waitFor(() => expect(screen.getByTestId('count-strip').textContent).toContain('136 red builds'));
   });
 });
 

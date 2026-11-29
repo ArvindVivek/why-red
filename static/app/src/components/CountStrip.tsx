@@ -15,7 +15,7 @@ function Num({ value }: { value: number }) {
   return <span className="sc-strip-num">{shown}</span>;
 }
 
-/** "This week: 214 red builds → 6 causes → 5 Jira issues, 1 banner. A tool that files one issue per test would file 41." */
+/** "This week: 135 red builds → 6 causes → 5 Jira issues, 1 banner. A tool that files one issue per test would file 39." */
 export function CountStrip({ counts }: { counts: Overview['counts'] }) {
   return (
     <section className="sc-card" aria-label="This week" data-testid="count-strip">

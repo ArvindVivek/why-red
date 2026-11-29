@@ -1,10 +1,13 @@
 // The mock backend: a realistic "Week A" Overview (build-plan 4.3 scenarios S1 to S9) plus just enough behavior for every
 // button on the page to work in the Vite preview and in screenshots. It never runs inside Forge (api.ts decides).
-// Numbers here are mock data for the preview, not results. Add ?state=empty|unconnected|error|cap to the URL to see
-// the other page states.
+// The counts, per-cause failures and scores come from the committed Week A eval (eval/results/weekA.rules.json, and
+// weekA.claude.json for the AI line), so the preview never shows numbers the engine did not produce. Titles, repos and
+// days are mock copy. Add ?state=empty|unconnected|error|cap to the URL to see the other page states.
 import type { CauseKind } from '../../../../src/contracts';
 import type { CauseCard, CheckLogResult, EvalView, Overview, SetupView } from '../../../../src/resolverContracts';
 import { KIND_COPY } from '../../../../src/kindCopy';
+import weekARules from '../../../../eval/results/weekA.rules.json';
+import weekAClaude from '../../../../eval/results/weekA.claude.json';
 
 /** Label and meaning come from the shared copy, exactly as the real resolver fills them. */
 const KIND = {
@@ -17,7 +20,38 @@ function kindOf(k: CauseKind): { label: string; meaning: string } {
 }
 
 const JIRA_BASE = 'https://sample-site.atlassian.net';
-const BUILDS_TOTAL = 214;
+const M = weekARules.metrics;
+const BUILDS_TOTAL = M.redBuilds;
+
+/** The mock card for each true cause in the eval. */
+const CARD_OF: Record<string, string> = {
+  'tsc-missing': 'cause-tsc', 'npm-timeout': 'cause-npm', 'billing-regression': 'cause-regression',
+  'fixture-race': 'cause-fixture', timing: 'cause-timing', 'docker-429': 'cause-docker',
+};
+
+function failuresOf(cardId: string): number {
+  const row = weekARules.perCause.find((r) => CARD_OF[r.trueCause] === cardId);
+  if (!row) throw new Error(`weekA.rules.json has no cause for mock card ${cardId}`);
+  return row.failures;
+}
+
+/**
+ * Red builds per card. The eval counts failures per cause, not builds, so the red builds are split in proportion to
+ * failures (largest remainder) to keep the tiles summing to the real red build count.
+ */
+const RUNS_OF: Record<string, number> = (() => {
+  const ids = Object.values(CARD_OF);
+  const total = ids.reduce((n, id) => n + failuresOf(id), 0);
+  const exact = ids.map((id) => ({ id, share: (failuresOf(id) * BUILDS_TOTAL) / total }));
+  const out = Object.fromEntries(exact.map((e) => [e.id, Math.floor(e.share)]));
+  let left = BUILDS_TOTAL - Object.values(out).reduce((n, v) => n + v, 0);
+  for (const e of [...exact].sort((a, b) => (b.share % 1) - (a.share % 1))) {
+    if (left <= 0) break;
+    out[e.id] += 1;
+    left -= 1;
+  }
+  return out;
+})();
 
 let nextRun = 4400;
 const tiles = (n: number): string[] => Array.from({ length: n }, () => `run-${nextRun++}`);
@@ -35,82 +69,77 @@ function buildCauses(connected: boolean): CauseCard[] {
       id: 'cause-tsc', title: '`tsc: command not found` in 5 repos', titleSource: 'ai', kind: 'environment_change',
       kindLabel: KIND.environment_change.label, kindMeaning: KIND.environment_change.meaning,
       kindEvidence: '`tsc: command not found` after the runner image changed from ubuntu-24.04 to ubuntu-26.04',
-      failureCount: 56, repoCount: 5, dayCount: 3, jira: jira('SHOP-201'), ...search(4),
+      failureCount: failuresOf('cause-tsc'), repoCount: 5, dayCount: 3, jira: jira('SHOP-201'), ...search(4),
       joins: [
         { signatureHash: 'a91c04e7d2b83f10', errorLine: 'sh: 1: tsc: command not found', joinedBy: 'exact', reason: 'Same error text in every run.' },
         { signatureHash: '5be27c0a91d4e366', errorLine: 'npm ERR! missing script: build:types', joinedBy: 'fail_together', reason: 'Failed in the same runs as the first error, 11 of 11 times.' },
         { signatureHash: '77d0e19b3c52a8f4', errorLine: 'npx: command not found: tsc', joinedBy: 'ai', reason: 'The same missing tool, reported by a different wrapper.' },
       ],
-      runTileIds: tiles(56), simulated: false,
+      runTileIds: tiles(RUNS_OF['cause-tsc']), simulated: false,
     },
     {
       id: 'cause-npm', title: 'npm registry timeouts in 6 repos', titleSource: 'ai', kind: 'outside_outage',
       kindLabel: KIND.outside_outage.label, kindMeaning: KIND.outside_outage.meaning,
       kindEvidence: '`connect ETIMEDOUT` to registry.npmjs.org in 6 repos within 40 minutes, on 3 separate days',
-      failureCount: 44, repoCount: 6, dayCount: 3, jira: jira('SHOP-205'), ...search(3),
+      failureCount: failuresOf('cause-npm'), repoCount: 6, dayCount: 3, jira: jira('SHOP-205'), ...search(3),
       joins: [
         { signatureHash: 'c2e84a1d9f07b653', errorLine: 'npm ERR! network request to https://registry.npmjs.org/left-pad failed, reason: connect ETIMEDOUT', joinedBy: 'exact', reason: 'Same error text in every run.' },
         { signatureHash: '19fa6d03e8b2c7a5', errorLine: 'npm ERR! code ETIMEDOUT', joinedBy: 'fail_together', reason: 'Failed in the same runs as the first error, 9 of 10 times.' },
       ],
-      runTileIds: tiles(44), simulated: false,
+      runTileIds: tiles(RUNS_OF['cause-npm']), simulated: false,
     },
     {
       id: 'cause-regression', title: '`AssertionError: expected 12.35, got 12.34` in 3 repos', titleSource: 'ai', kind: 'code_regression',
       kindLabel: KIND.code_regression.label, kindMeaning: KIND.code_regression.meaning,
       kindEvidence: 'Started with commit `9f3e1c2` on main (day 4, 09:00); every main run since fails',
-      failureCount: 31, repoCount: 3, dayCount: 2, jira: jira('SHOP-202'), ...search(3),
+      failureCount: failuresOf('cause-regression'), repoCount: 3, dayCount: 2, jira: jira('SHOP-202'), ...search(3),
       joins: [
         { signatureHash: 'e0b57c92a4d18f36', errorLine: 'AssertionError: expected 12.35, got 12.34', joinedBy: 'exact', reason: 'Same error text in every run.' },
         { signatureHash: '3d6a8f51c0e92b74', errorLine: 'AssertionError: expected 7.55, got 7.54', joinedBy: 'ai', reason: 'The same rounding mistake with different numbers.' },
       ],
-      runTileIds: tiles(31), simulated: false,
+      runTileIds: tiles(RUNS_OF['cause-regression']), simulated: false,
     },
     {
       id: 'cause-fixture', title: 'Shared test data collides in 14 tests', titleSource: 'ai', kind: 'recurring_flaky',
       kindLabel: KIND.recurring_flaky.label, kindMeaning: KIND.recurring_flaky.meaning,
       kindEvidence: 'Commit `3b7d9e1` both passed and failed in `shop-api`, on 5 separate days',
-      failureCount: 46, repoCount: 2, dayCount: 5, jira: jira('SHOP-203'), ...search(5),
+      failureCount: failuresOf('cause-fixture'), repoCount: 2, dayCount: 5, jira: jira('SHOP-203'), ...search(5),
       joins: [
         { signatureHash: '8a41f7d6b20c9e15', errorLine: 'IntegrityError: duplicate key value violates unique constraint "carts_pkey"', joinedBy: 'exact', reason: 'Same error text in every run.' },
         { signatureHash: 'f6c93e08a1d75b24', errorLine: 'Error: Fixture "cart-1" is already in use', joinedBy: 'fail_together', reason: 'Failed in the same runs as the first error, 13 of 14 times.' },
       ],
-      runTileIds: tiles(46), simulated: false,
+      runTileIds: tiles(RUNS_OF['cause-fixture']), simulated: false,
     },
     {
       id: 'cause-timing', title: '`test_cache_expires` fails on slow runners', titleSource: 'rules', kind: 'recurring_flaky',
       kindLabel: KIND.recurring_flaky.label, kindMeaning: KIND.recurring_flaky.meaning,
       kindEvidence: 'Commit `c81d2a4` both passed and failed in `cart`, on days 2 and 4',
-      failureCount: 21, repoCount: 2, dayCount: 2, jira: jira('SHOP-204'), ...search(2),
+      failureCount: failuresOf('cause-timing'), repoCount: 2, dayCount: 2, jira: jira('SHOP-204'), ...search(2),
       joins: [
         { signatureHash: '24b9d0e7f1a63c85', errorLine: 'AssertionError: cache entry expired after 49 ms, expected at least 50 ms', joinedBy: 'exact', reason: 'Same error text in every run.' },
       ],
-      runTileIds: tiles(21), simulated: false,
+      runTileIds: tiles(RUNS_OF['cause-timing']), simulated: false,
     },
     {
       id: 'cause-docker', title: 'Docker Hub pull limit reached in 2 repos', titleSource: 'ai', kind: 'outside_outage',
       kindLabel: KIND.outside_outage.label, kindMeaning: KIND.outside_outage.meaning,
       kindEvidence: '`toomanyrequests: You have reached your pull rate limit` in 2 repos on day 2',
-      failureCount: 16, repoCount: 2, dayCount: 1, jira: { banner: true }, ...search(1),
+      failureCount: failuresOf('cause-docker'), repoCount: 2, dayCount: 1, jira: { banner: true }, ...search(1),
       joins: [
         { signatureHash: 'b7e3c1a95d0f4826', errorLine: 'toomanyrequests: You have reached your pull rate limit', joinedBy: 'exact', reason: 'Same error text in every run.' },
       ],
-      runTileIds: tiles(16), simulated: true,
+      runTileIds: tiles(RUNS_OF['cause-docker']), simulated: true,
     },
   ];
   return causes.sort((a, b) => b.failureCount * b.repoCount - a.failureCount * a.repoCount);
 }
 
+/** The bundled Week A score, shaped as the real resolver's bundledWeekA() shapes it (src/wiring.ts). */
 const weekA: EvalView = {
-  precision: 0.97, recall: 0.93, causesFound: 6, causesTotal: 6, wrongNotYours: 0, notYoursCoverage: 0.88,
-  rulesHash: '4f9c2a7e81d3', frozen: true, ranAt: '2026-12-05T09:12:00.000Z', onSite: true,
-  perCause: [
-    { trueCause: 'Runner image lost tsc', predicted: 'cause-tsc', failures: 56, purity: 1 },
-    { trueCause: 'npm registry timeouts', predicted: 'cause-npm', failures: 44, purity: 1 },
-    { trueCause: 'Tax rounding on main', predicted: 'cause-regression', failures: 31, purity: 0.97 },
-    { trueCause: 'Shared fixture race', predicted: 'cause-fixture', failures: 46, purity: 0.93 },
-    { trueCause: 'Cache timing test', predicted: 'cause-timing', failures: 21, purity: 1 },
-    { trueCause: 'Docker Hub 429 (simulated)', predicted: 'cause-docker', failures: 16, purity: 1 },
-  ],
+  precision: M.precision, recall: M.recall, causesFound: M.causesFound, causesTotal: M.causesTotal,
+  wrongNotYours: M.wrongNotYours, notYoursCoverage: M.notYoursCoverage,
+  rulesHash: weekARules.rulesHash, frozen: weekARules.frozen, ranAt: weekARules.ranAt, onSite: false,
+  perCause: weekARules.perCause.map((r) => ({ trueCause: r.trueCause, predicted: CARD_OF[r.trueCause] ?? r.predicted, failures: r.failures, purity: r.purity })),
 };
 
 type Mode = 'ready' | 'empty' | 'unconnected' | 'error' | 'cap';
@@ -164,7 +193,9 @@ function overview(): Overview {
   const causes = buildCauses(state.connected);
   const total = causes.length;
   return {
-    counts: { redBuilds: BUILDS_TOTAL + state.extraFailures, causes: total, issues: 5, banners: 1, perTest: 41 },
+    counts: {
+      redBuilds: BUILDS_TOTAL + state.extraFailures, causes: total, issues: M.issues, banners: M.banners, perTest: M.perTest,
+    },
     banner: {
       causeId: 'cause-docker', simulated: true,
       text: 'Outside service down: Docker Hub pull limit reached in 2 repos since 08:40 UTC. Rerun later. '
@@ -174,7 +205,8 @@ function overview(): Overview {
     connection: state.connected
       ? { connected: true, name: 'Same Cause', synced: total, total, lastSyncAt: '2026-12-05T09:14:00.000Z' }
       : { connected: false, synced: 0, total },
-    evals: { weekA, weekB: null }, ai: { mode: 'ai', calls: 21, costUsd: 0.003 },
+    evals: { weekA, weekB: null },
+    ai: { mode: 'ai', calls: weekAClaude.metrics.aiCalls, costUsd: weekAClaude.metrics.aiCostUsd },
     hasSampleData: true, source: state.source,
   };
 }

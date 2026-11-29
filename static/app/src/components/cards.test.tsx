@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { FLAKY_TOOLTIP, KIND_COPY } from '../../../../src/kindCopy';
 import type { CauseCard as CauseCardData, Overview } from '../../../../src/resolverContracts';
 import { mockInvoke, resetMock, setMockLatency } from '../mock/overview';
+import weekARules from '../../../../eval/results/weekA.rules.json';
+import weekAClaude from '../../../../eval/results/weekA.claude.json';
 import { CauseCard, countsLine } from './CauseCard';
 import { CauseList } from './CauseList';
 import { CollapseSlot } from './CollapseSlot';
@@ -28,10 +30,10 @@ const card = (id: string): CauseCardData => {
 };
 
 describe('mock Week A overview (the data the page is built against)', () => {
-  it('matches the sample week: 6 causes, 214 red builds, 5 issues, 1 banner, 41 per test', () => {
-    expect(overview.counts).toEqual({ redBuilds: 214, causes: 6, issues: 5, banners: 1, perTest: 41 });
+  it('matches the sample week: 6 causes, 135 red builds, 5 issues, 1 banner, 39 per test', () => {
+    expect(overview.counts).toEqual({ redBuilds: 135, causes: 6, issues: 5, banners: 1, perTest: 39 });
     expect(overview.causes).toHaveLength(6);
-    expect(overview.causes.reduce((n, c) => n + c.runTileIds.length, 0)).toBe(214);
+    expect(overview.causes.reduce((n, c) => n + c.runTileIds.length, 0)).toBe(135);
     expect(overview.banner?.simulated).toBe(true);
     expect(card('cause-tsc').jira).toMatchObject({ key: 'SHOP-201' });
   });
@@ -42,6 +44,19 @@ describe('mock Week A overview (the data the page is built against)', () => {
     expect(card('cause-tsc').kindLabel).toBe(KIND_COPY.environment_change.label);
     expect(overview.evals.weekB).toBeNull();
   });
+
+  it('takes every count and score from the committed Week A eval, never its own numbers', () => {
+    const m = weekARules.metrics;
+    expect(overview.counts).toMatchObject({ redBuilds: m.redBuilds, issues: m.issues, banners: m.banners, perTest: m.perTest });
+    expect(overview.evals.weekA).toMatchObject({
+      precision: m.precision, recall: m.recall, causesFound: m.causesFound, causesTotal: m.causesTotal,
+      wrongNotYours: m.wrongNotYours, rulesHash: weekARules.rulesHash, onSite: false,
+    });
+    expect(overview.evals.weekA?.perCause.map((r) => r.failures)).toEqual(weekARules.perCause.map((r) => r.failures));
+    expect([...overview.causes].map((c) => c.failureCount).sort((a, b) => a - b))
+      .toEqual(weekARules.perCause.map((r) => r.failures).sort((a, b) => a - b));
+    expect(overview.ai).toEqual({ mode: 'ai', calls: weekAClaude.metrics.aiCalls, costUsd: weekAClaude.metrics.aiCostUsd });
+  });
 });
 
 describe('CountStrip', () => {
@@ -49,11 +64,11 @@ describe('CountStrip', () => {
     render(<CountStrip counts={overview.counts} />);
     const text = screen.getByTestId('count-strip').textContent ?? '';
     expect(text).toContain('This week:');
-    expect(text).toContain('214 red builds');
+    expect(text).toContain('135 red builds');
     expect(text).toContain('6 causes');
     expect(text).toContain('5 Jira issues,1 banner');
     expect(text).toContain('A tool that files one issue per test');
-    expect(text).toContain('would file 41.');
+    expect(text).toContain('would file 39.');
     expect(screen.getByRole('button', { name: 'What counts as a test?' })).toBeTruthy();
   });
 
@@ -84,7 +99,7 @@ describe('CauseCard', () => {
     render(<ul><CauseCard card={card('cause-tsc')} connected /></ul>);
     const li = screen.getByText('Build machine changed').closest('li');
     if (!li) throw new Error('card');
-    expect(li.textContent).toContain('56 failures · 5 repos · 3 days');
+    expect(li.textContent).toContain('41 failures · 5 repos · 3 days');
     expect(within(li).getByRole('link', { name: 'SHOP-201' })).toBeTruthy();
     expect(li.textContent).toContain('Searchable in Rovo · version 4');
     expect(li.textContent).toContain('after the runner image changed from ubuntu-24.04 to ubuntu-26.04');
@@ -134,7 +149,9 @@ describe('CauseList and CollapseSlot', () => {
     render(<CauseList causes={overview.causes} connected />);
     const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(titles).toHaveLength(6);
-    expect(titles[0]).toContain('tsc: command not found');
+    // Ranked by failures times repos: the fixture race (178 failures x 2 repos) leads, then tsc (41 x 5).
+    expect(titles[0]).toContain('Shared test data collides');
+    expect(titles[1]).toContain('tsc: command not found');
   });
 });
 
@@ -156,10 +173,10 @@ describe('ConnectCard', () => {
 describe('ProofStrip', () => {
   it('prints the four lines from design 8, character for character', () => {
     expect(proofLines(overview.evals, overview.ai)).toEqual([
-      'Tuning week (A): precision 0.97, recall 0.93, 6 of 6 causes.',
+      'Tuning week (A): precision 1.00, recall 1.00, 6 of 6 causes.',
       'Hold-out week (B), never tuned on: not scored yet.',
       "Wrong 'Not your change': 0.",
-      'AI: 21 calls, $0.003.',
+      'AI: 18 calls, $0.001.',
     ]);
   });
 
@@ -177,7 +194,7 @@ describe('ProofStrip', () => {
     expect(screen.queryByText('Real cause')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'How we measured' }));
     expect(screen.getByText('Real cause')).toBeTruthy();
-    expect(screen.getByText('4f9c2a7e81d3')).toBeTruthy();
+    expect(screen.getByText('72d4eacf2f53373b')).toBeTruthy();
     expect(screen.getByText(DISCLOSURE)).toBeTruthy();
   });
 
