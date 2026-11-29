@@ -3,7 +3,7 @@ import '../test-support';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { CheckLogResult } from '../../../../src/resolverContracts';
-import { MAX_LOG_BYTES, PasteBox } from './PasteBox';
+import { MAX_LOG_BYTES, PasteBox, sizeLabel } from './PasteBox';
 
 afterEach(cleanup);
 
@@ -46,6 +46,24 @@ describe('PasteBox', () => {
     expect(result.textContent).toContain('New cause');
     expect(result.textContent).toContain('Suggested title: Build tool missing on the runner');
     expect(result.textContent).toContain('Nothing was written to Jira.');
+    // The resolver's note opens with "New cause." too; the result says it once.
+    expect(result.textContent?.match(/New cause/g)).toHaveLength(1);
+  });
+
+  it('says how much of the 64 KB is used without rounding a small paste up to a full kilobyte', () => {
+    expect(sizeLabel(0)).toBe('Up to 64 KB');
+    expect(sizeLabel(70)).toBe('Less than 1 KB of 64 KB');
+    expect(sizeLabel(1023)).toBe('Less than 1 KB of 64 KB');
+    expect(sizeLabel(1024)).toBe('1.0 KB of 64 KB');
+    expect(sizeLabel(1536)).toBe('1.5 KB of 64 KB');
+    expect(sizeLabel(10 * 1024)).toBe('10 KB of 64 KB');
+    expect(sizeLabel(MAX_LOG_BYTES - 1)).toBe('63 KB of 64 KB');
+    expect(sizeLabel(MAX_LOG_BYTES)).toBe('64 KB of 64 KB');
+    expect(sizeLabel(MAX_LOG_BYTES + 1)).toBe('Over 64 KB');
+    render(<PasteBox check={vi.fn()} />);
+    expect(screen.getByTestId('paste-size').textContent).toBe('Up to 64 KB');
+    type('x'.repeat(70));
+    expect(screen.getByTestId('paste-size').textContent).toBe('Less than 1 KB of 64 KB');
   });
 
   it('blocks a paste over 64 KB with a plain note and never calls the resolver', () => {
