@@ -1,11 +1,8 @@
-import SuccessIconModule from '@atlaskit/icon/core/status-success';
-import InfoIconModule from '@atlaskit/icon/core/status-information';
+import SuccessIcon from '@atlaskit/icon/core/status-success';
+import InfoIcon from '@atlaskit/icon/core/status-information';
 import { BRAND } from '../../../../src/brand';
 import type { Overview } from '../../../../src/resolverContracts';
-import { colors, unwrapDefault } from '../theme';
-
-const SuccessIcon = unwrapDefault(SuccessIconModule);
-const InfoIcon = unwrapDefault(InfoIconModule);
+import { colors } from '../theme';
 
 /** Design 6.6. Before a connection it is pinned at the top of the rail; after, it shows the sync count. */
 export function ConnectCard({ connection, embedded = false }: { connection: Overview['connection']; embedded?: boolean }) {

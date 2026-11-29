@@ -1,8 +1,5 @@
 import { Fragment } from 'react';
-import ArrowRightModule from '@atlaskit/icon/core/arrow-right';
-import { unwrapDefault } from '../theme';
-
-const ArrowRight = unwrapDefault(ArrowRightModule);
+import ArrowRight from '@atlaskit/icon/core/arrow-right';
 
 /** The funnel in words, for a site with no builds yet. No numbers: there is nothing to count until a build arrives. */
 export const STEPS = [

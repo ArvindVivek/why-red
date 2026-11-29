@@ -1,18 +1,13 @@
 import { Fragment, useId, useState, type ReactNode } from 'react';
-import LozengeModule from '@atlaskit/lozenge';
-import TooltipModule from '@atlaskit/tooltip';
-import ChevronDownModule from '@atlaskit/icon/core/chevron-down';
-import ChevronRightModule from '@atlaskit/icon/core/chevron-right';
+import Lozenge from '@atlaskit/lozenge';
+import Tooltip from '@atlaskit/tooltip';
+import ChevronDown from '@atlaskit/icon/core/chevron-down';
+import ChevronRight from '@atlaskit/icon/core/chevron-right';
 import { FLAKY_TOOLTIP } from '../../../../src/kindCopy';
 import type { CauseKind } from '../../../../src/contracts';
 import type { CauseCard as CauseCardData } from '../../../../src/resolverContracts';
 import { openLink } from '../api';
-import { colors, unwrapDefault } from '../theme';
-
-const Lozenge = unwrapDefault(LozengeModule);
-const Tooltip = unwrapDefault(TooltipModule);
-const ChevronDown = unwrapDefault(ChevronDownModule);
-const ChevronRight = unwrapDefault(ChevronRightModule);
+import { colors } from '../theme';
 
 /** Evidence and titles use `backticks` for code; render those parts as code so errors read as errors. */
 export function InlineCode({ text }: { text: string }): ReactNode {

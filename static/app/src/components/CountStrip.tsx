@@ -1,12 +1,8 @@
-import TooltipModule from '@atlaskit/tooltip';
-import ArrowRightModule from '@atlaskit/icon/core/arrow-right';
-import HelpIconModule from '@atlaskit/icon/core/question-circle';
+import Tooltip from '@atlaskit/tooltip';
+import ArrowRight from '@atlaskit/icon/core/arrow-right';
+import HelpIcon from '@atlaskit/icon/core/question-circle';
 import type { Overview } from '../../../../src/resolverContracts';
-import { unwrapDefault, useCountUp } from '../theme';
-
-const Tooltip = unwrapDefault(TooltipModule);
-const ArrowRight = unwrapDefault(ArrowRightModule);
-const HelpIcon = unwrapDefault(HelpIconModule);
+import { useCountUp } from '../theme';
 
 const PER_TEST_HELP = 'Counts each distinct failing test, plus each failing job with no test name.';
 

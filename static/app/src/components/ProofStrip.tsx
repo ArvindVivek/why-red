@@ -1,17 +1,10 @@
 import { useId, useState } from 'react';
-import TooltipModule from '@atlaskit/tooltip';
-import ChevronDownModule from '@atlaskit/icon/core/chevron-down';
-import ChevronRightModule from '@atlaskit/icon/core/chevron-right';
-import ClockIconModule from '@atlaskit/icon/core/clock';
-import HelpIconModule from '@atlaskit/icon/core/question-circle';
+import Tooltip from '@atlaskit/tooltip';
+import ChevronDown from '@atlaskit/icon/core/chevron-down';
+import ChevronRight from '@atlaskit/icon/core/chevron-right';
+import ClockIcon from '@atlaskit/icon/core/clock';
+import HelpIcon from '@atlaskit/icon/core/question-circle';
 import type { EvalView, Overview } from '../../../../src/resolverContracts';
-import { unwrapDefault } from '../theme';
-
-const Tooltip = unwrapDefault(TooltipModule);
-const ChevronDown = unwrapDefault(ChevronDownModule);
-const ChevronRight = unwrapDefault(ChevronRightModule);
-const ClockIcon = unwrapDefault(ClockIconModule);
-const HelpIcon = unwrapDefault(HelpIconModule);
 
 /** Design 8: shown always, never behind "How we measured". It is honest about the limit of the hold-out. */
 export const DISCLOSURE = 'We chose the hold-out causes; the rules were frozen before any of its logs existed.';

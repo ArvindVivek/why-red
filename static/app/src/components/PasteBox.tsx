@@ -1,14 +1,10 @@
 import { useId, useState } from 'react';
-import ButtonModule from '@atlaskit/button/new';
-import TextAreaModule from '@atlaskit/textarea';
+import Button from '@atlaskit/button/new';
+import TextArea from '@atlaskit/textarea';
 import type { PatternClass } from '../../../../src/contracts';
 import type { CheckLogResult } from '../../../../src/resolverContracts';
 import { invoke, reportError } from '../api';
-import { unwrapDefault } from '../theme';
 import { InlineCode } from './CauseCard';
-
-const Button = unwrapDefault(ButtonModule);
-const TextArea = unwrapDefault(TextAreaModule);
 
 /** Design 1.2: the paste cap. The resolver enforces it too; this keeps a too-big paste from being sent at all. */
 export const MAX_LOG_BYTES = 64 * 1024;

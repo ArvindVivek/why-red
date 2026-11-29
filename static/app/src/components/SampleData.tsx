@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import ButtonModule from '@atlaskit/button/new';
-import TooltipModule from '@atlaskit/tooltip';
+import Button from '@atlaskit/button/new';
+import Tooltip from '@atlaskit/tooltip';
 import { JobProgress } from '@kit/ui';
 import { invoke, reportError } from '../api';
-import { unwrapDefault } from '../theme';
-
-const Button = unwrapDefault(ButtonModule);
-const Tooltip = unwrapDefault(TooltipModule);
 
 type Week = 'A' | 'B';
 

@@ -1,18 +1,13 @@
 import { useId, useState, type ReactNode } from 'react';
-import ButtonModule from '@atlaskit/button/new';
-import ChevronDownModule from '@atlaskit/icon/core/chevron-down';
-import ChevronRightModule from '@atlaskit/icon/core/chevron-right';
+import Button from '@atlaskit/button/new';
+import ChevronDown from '@atlaskit/icon/core/chevron-down';
+import ChevronRight from '@atlaskit/icon/core/chevron-right';
 import { LimitsLine } from '@kit/ui';
 import type { Overview, SetupView } from '../../../../src/resolverContracts';
 import { invoke, reportError } from '../api';
-import { unwrapDefault } from '../theme';
 import { CiSnippets } from './CiSnippets';
 import { ConnectCard } from './ConnectCard';
 import { SampleData } from './SampleData';
-
-const Button = unwrapDefault(ButtonModule);
-const ChevronDown = unwrapDefault(ChevronDownModule);
-const ChevronRight = unwrapDefault(ChevronRightModule);
 
 type RowId = 'ci' | 'rovo' | 'ai' | 'jira' | 'sample';
 

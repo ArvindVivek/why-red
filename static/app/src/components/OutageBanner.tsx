@@ -1,9 +1,7 @@
-import WarningIconModule from '@atlaskit/icon/core/status-warning';
+import WarningIcon from '@atlaskit/icon/core/status-warning';
 import type { Overview } from '../../../../src/resolverContracts';
-import { colors, unwrapDefault } from '../theme';
+import { colors } from '../theme';
 import { InlineCode } from './CauseCard';
-
-const WarningIcon = unwrapDefault(WarningIconModule);
 
 export const SIMULATED_NOTE = 'Simulated for the demo.';
 

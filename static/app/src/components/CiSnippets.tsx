@@ -1,16 +1,10 @@
 import { Fragment, useId, useState } from 'react';
-import ButtonModule from '@atlaskit/button/new';
-import CopyIconModule from '@atlaskit/icon/core/copy';
-import EyeIconModule from '@atlaskit/icon/core/eye-open';
-import EyeOffIconModule from '@atlaskit/icon/core/eye-open-strikethrough';
+import Button from '@atlaskit/button/new';
+import CopyIcon from '@atlaskit/icon/core/copy';
+import EyeIcon from '@atlaskit/icon/core/eye-open';
+import EyeOffIcon from '@atlaskit/icon/core/eye-open-strikethrough';
 import type { SetupView } from '../../../../src/resolverContracts';
 import { invoke, reportError } from '../api';
-import { unwrapDefault } from '../theme';
-
-const Button = unwrapDefault(ButtonModule);
-const CopyIcon = unwrapDefault(CopyIconModule);
-const EyeIcon = unwrapDefault(EyeIconModule);
-const EyeOffIcon = unwrapDefault(EyeOffIconModule);
 
 // The report step only, from ci/github-actions.yml and ci/bitbucket-pipelines.yml. The full files, with the build
 // step and the comments, ship in the repo's ci folder next to why-red-post.sh.

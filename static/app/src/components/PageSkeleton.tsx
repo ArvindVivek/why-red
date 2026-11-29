@@ -1,13 +1,9 @@
 import type { CSSProperties } from 'react';
-import ArrowRightModule from '@atlaskit/icon/core/arrow-right';
-import HelpIconModule from '@atlaskit/icon/core/question-circle';
+import ArrowRight from '@atlaskit/icon/core/arrow-right';
+import HelpIcon from '@atlaskit/icon/core/question-circle';
 import type { PageLayout } from '../layoutMemory';
-import { unwrapDefault } from '../theme';
 import { LIST_SUB, LIST_TITLE } from './CauseList';
 import { PER_TEST_LEAD, PER_TEST_TAIL } from './CountStrip';
-
-const ArrowRight = unwrapDefault(ArrowRightModule);
-const HelpIcon = unwrapDefault(HelpIconModule);
 
 // Placeholders in the page's own shapes. Each bar wears the class of the text it stands in for, so it gets that
 // text's line height and margins from the one stylesheet: when a font or a gap changes, the placeholder follows, and

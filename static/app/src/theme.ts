@@ -4,14 +4,6 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { token } from '@atlaskit/tokens';
 import { BRAND } from '../../../src/brand';
 
-/**
- * Atlaskit's icon files are CommonJS only. Vite (with "type": "module") can hand back `{ default: Component }` for a
- * default import, so unwrap it when it comes wrapped; otherwise the icon renders as "Element type is invalid".
- */
-export function unwrapDefault<T>(m: T | { default: T }): T {
-  return typeof m === 'object' && m !== null && 'default' in m ? (m as { default: T }).default : (m as T);
-}
-
 export const ACCENT_VAR = '--app-accent';
 
 export const colors = {
