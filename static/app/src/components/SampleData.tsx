@@ -78,9 +78,9 @@ export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail',
   return (
     <div className="sc-stack" style={{ gap: 12 }} data-testid="sample-data">
       {jobId ? (
-        <JobProgress jobId={jobId} onDone={(status) => {
+        <JobProgress jobId={jobId} onDone={(job) => {
           setJobId(null);
-          if (status === 'failed') setNote({ ok: false, text: 'That did not finish. Try again.' });
+          if (job.status === 'failed') setNote({ ok: false, text: 'That did not finish. Try again.' });
           onChanged();
         }} />
       ) : null}

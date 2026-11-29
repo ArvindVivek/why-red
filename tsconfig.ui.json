@@ -14,7 +14,7 @@
     "forceConsistentCasingInFileNames": true,
     "types": [],
     // @kit/ui is the vendored kit UI. Its bare imports resolve from static/app/node_modules, the same way
-    // static/app/kitUiResolve.mjs resolves them for Vite and vitest. At run time the kit UI's '@forge/bridge' is the
+    // static/app/kitUiResolve.ts resolves them for Vite and vitest. At run time the kit UI's '@forge/bridge' is the
     // app's mock-aware stub (static/app/src/kitBridge.ts); for types it is the real package, whose invoke() matches.
     "paths": {
       "@kit/ui": ["./src/kit/ui/index.ts"],

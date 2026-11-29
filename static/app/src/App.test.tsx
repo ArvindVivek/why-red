@@ -2,6 +2,7 @@
 import './test-support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { formatResetTime } from '../../../src/kit/ui/format';
 import type { SetupView } from '../../../src/resolverContracts';
 import { App } from './App';
 import { SetupPanel } from './components/SetupPanel';
@@ -82,7 +83,7 @@ describe('App', () => {
     resetMock('cap');
     render(<App />);
     await screen.findByTestId('count-strip');
-    expect(screen.getByTestId('kit-sample-limit').textContent).toBe("This sample has used today's AI limit. Everything else still works. The limit resets at midnight UTC.");
+    expect(screen.getByTestId('kit-sample-limit').textContent).toBe("This sample has used today's AI limit. Everything else still works. The limit resets every day.");
   });
 
   it('checks a pasted log through the resolver and shows the matched cause', async () => {
@@ -122,7 +123,8 @@ describe('SetupPanel', () => {
   it("shows the kit's AI limits line from the mock backend, through the mock-mode bridge", async () => {
     render(<SetupPanel setup={base} overview={overview} onChanged={() => undefined} />);
     const line = await screen.findByTestId('kit-limits-line');
-    expect(line.textContent).toBe('AI used today: 12,400 of 150,000 sample tokens. Resets at midnight UTC.');
+    // 12,400 of 150,000 is 8%; the reset time is the mock's UTC midnight in the viewer's own time zone.
+    expect(line.textContent).toBe(`AI used today: 8% of today's limit. Resets at ${formatResetTime('2026-12-06T00:00:00.000Z')}.`);
   });
 
   it('keeps the secret masked until Show secret is pressed', async () => {
