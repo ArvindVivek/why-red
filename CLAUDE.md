@@ -12,7 +12,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - Shared kit: `/Users/arvind/Documents/Hackathons/Codegeist 2026/forge-agent-kit` (its contract is `docs/contract.md`).
 
 ## Status (keep this true)
-- **2026-11-28:** kit `v0.1.0-rc1` vendored; WP-00, E1–E6, C1, S (not run), F1, F2, F4, F6, F8, D1+D2 committed locally, plus a security pass (admin-only mutations, viewer-filtered Jira links, no secret for non-admins). `gate:local` is green (vitest 684/685 in 42 files, 1 skipped; kit check clean). Week A eval, rules and live Claude: precision 1.000, recall 1.000, 6/6 causes, 5/5 issues, wrong "Not yours" 0; the Claude run spent $0.0007. Details in `docs/STATUS.md`.
+- **2026-11-28:** kit `v0.1.0-rc1` vendored; WP-00, E1–E6, C1, S (not run), F1, F2, F4, F6, F8, D1+D2 committed locally, plus a security pass (admin-only mutations, viewer-filtered Jira links, no secret for non-admins). Renamed to Why Red; the seed-retry, work-item-key and duplicated comment-rule gaps are fixed; every app state is captured in `docs/screens/` (`static/app/scripts/screens.mjs`, 4.5:1 contrast checked). `gate:local` is green (vitest 691/692 in 43 files, 1 skipped; kit check clean). Week A eval, rules and live Claude: precision 1.000, recall 1.000, 6/6 causes, 5/5 issues, wrong "Not yours" 0; the Claude run spent $0.0007. Details in `docs/STATUS.md`.
 - **Next:** the spikes as soon as the owner unlocks, then WP-F3 and WP-F5; WP-D3 after the Dec 6 freeze.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).

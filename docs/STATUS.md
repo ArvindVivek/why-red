@@ -1,10 +1,10 @@
-# Status (2026-11-28, after the kit rc1 sync session)
+# Status (2026-11-28, after the Why Red rename and gap fixes)
 
 ## Gate
 `npm run gate:local` (with `/opt/homebrew/bin/node`) exits 0:
 - **typecheck:** 0 errors (`tsconfig.json` and `tsconfig.ui.json`).
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
-- **test:** vitest 684 passed and 1 skipped (685 tests) in 42 of 42 files; 42 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
+- **test:** vitest 691 passed and 1 skipped (692 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
 - **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.0-rc1`).
 - **forge lint:** pending unlock.
@@ -49,6 +49,11 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 | Eval Claude mode (`594101a`) | `--ai claude` through the kit `getLlm()` with Forge stand-ins and a spend guard; live Week A run | 682 + 1 skipped |
 | Mock numbers (`c9fd4f4`) | the mock page reads counts, scores and the AI line from the committed eval JSON | 683 + 1 skipped |
 | Secret (`db238f8`) | a non-admin never gets the ingest secret or the web trigger address, only `hasSecret` ("Set" or "Not set") | 684 + 1 skipped |
+| Rename (`033d68a`) | Same Cause is now Why Red (slug `why-red`): brand, manifest, packages, UI copy, CI script and env names, docs, CLAUDE.md paths | 684 + 1 skipped |
+| Seed retry (`9a7c4b9`) | a retried seed step (attempt > 1) reprocesses runs a crashed try stored but never processed | 687 + 1 skipped |
+| Work item key (`fc7b38d`) | UTF-8, SHA-256, CVE-2024 and other standard names are never read as Jira keys | 689 + 1 skipped |
+| Comment rule (`8f90005`) | `pendingComment` in `engine/issueRules` is the one 30-minute rule for the issue rules and the flush job | 691 + 1 skipped |
+| Screens (`cee45a4`) | `static/app/scripts/screens.mjs`: 15 mock states, light and dark, 2x, into `docs/screens/`, with a 4.5:1 contrast check (30 of 30 pass) | 691 + 1 skipped |
 
 ## Security review (2026-11-28)
 - **Every mutation in the app resolver is admin-only:** `revealSecret`, `rotateSecret`, `saveSettings`, `sendTestPost`, `startSeed`, `removeSample`, `sendOneMore` and `rescore`. A non-admin gets the themed "Only a Jira admin can do this." The page disables those buttons with a tooltip.
@@ -65,7 +70,7 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 ## Next
 1. Once the owner unlocks: run SC1, SC2 and SC3, then WP-F3 and WP-F5.
 2. WP-D3 (Week B, an isolated agent, after the Dec 6 freeze), WP-F7 (hero polish), WP-F9 (optional), WP-J1.
-3. Recapture the app page screenshots: the mock numbers changed (135 red builds, the fixture race now ranks first) and non-admins now see a "Secret: Set" line.
+3. App page polish (not bugs, seen in `docs/screens/`): the YAML snippet is cut at the rail edge (it scrolls sideways, with no visible scroll bar on macOS); while a sample week loads, the rail's Load buttons stay enabled; the empty page leaves the left column blank under a small empty state; the paste box rounds 70 bytes up to "1 KB"; a new-cause result says "New cause" twice; the skeleton's list rows do not match the cause cards. `static/app/shots/` is the old WP-F6 set and is superseded.
 
 ## Kit rc1 findings (for Main; the kit was never edited)
 - **(a)** rc1 is the full kit, not a slice.
@@ -93,9 +98,8 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 - **Week A is 135 red builds, not about 214.** The scenarios and one id per run do not fit more into 4400–4650. The mock page now reads the real numbers. The eval counts failures per cause, not builds, so the mock splits the 135 run tiles across cards in proportion to failures.
 - **Seed idempotency:** the seed key gains a generation suffix after an unseed; the unseed key is `unseed:<generation>`, so a double click enqueues once.
 - **On-site eval is rules-only.**
-- **Known gap:** inline ingest inserts the run before processing it, so a crash between the two leaves that run unprocessed on retry.
-- **The flush job's 30-minute rule repeats logic from `issueRules`.** Keep them in step.
-- **The `workItemKey` regex matches "UTF-8".**
+- **Fixed 2026-11-28:** the inline-ingest retry gap, the duplicated 30-minute comment rule and the `workItemKey` "UTF-8" match (see the table above). The comment on the `workItemKey` field in `src/contracts.ts` still shows the bare regex; the contract is frozen, so the lead updates it.
+- **Kept on rename, on purpose:** `SAME_CAUSE_PROMPT`, the job `sc.sameCause` and the `sameCause` method name the task (are these the same cause?), not the product; the frozen seed data keeps `ci.same-cause.example` run URLs and the `same-cause/weekA/` SHA seed; the `sc_` tables and `sc.` jobs stay. No prompt text contains the old name.
 - **`forge lint` is in `gate`,** but it needs a login and analytics consent (kit C16).
 - **`resolverContracts.ts`** keeps an unused `Cause` import, exactly as section 4.1 specifies.
 - **The handler map names differ from the kit's re-export names.**
