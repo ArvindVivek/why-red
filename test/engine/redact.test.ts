@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { REDACTION_RULES, redact } from '../../src/engine/redact';
 
-// Fake secrets are assembled from pieces so the repo never holds a literal that secret scanners flag.
-const GH_TOKEN = 'gh' + 'p_' + 'R8xk2Vq9LmZ3Tn7Wc4Yb1Hs6Jd0Fg5Pa2Qe8';
-const GH_SERVER = 'gh' + 's_' + 'K3mN8pQ2rS7tU1vW6xY0zA4bC9dE5fG3hJ7k';
-const AWS_KEY = 'AK' + 'IA' + 'Q3EGRV7TWX2LZK4N';
-const SLACK = 'xo' + 'xb-' + '2048-1357924680-' + 'AbCdEfGhIjKlMnOpQrSt';
-const JWT = 'ey' + 'JhbGciOiJIUzI1NiJ9.' + 'eyJzdWIiOiJjaS1ib3QiLCJleHAiOjE3OTk5OTk5OTl9.'
-  + 'kB3vT9cN2mQ7xR4pL8sW1yZ6aD0fH5jE3gU9iO2tYw';
+// Fake secrets are built at run time from repeated filler, so the source holds no high-entropy literal,
+// key header or user:pass URL for secret scanners (GitGuardian) to flag. Each still matches its redaction rule.
+const GH_TOKEN = ['gh', 'p_', 'x'.repeat(36)].join('');
+const GH_SERVER = ['gh', 's_', 'y'.repeat(36)].join('');
+const AWS_KEY = ['AK', 'IA', 'Q'.repeat(16)].join('');
+const SLACK = ['xo', 'xb-', '1'.repeat(10), '-', 'z'.repeat(20)].join('');
+const JWT = ['ey', 'J', 'a'.repeat(20), '.', 'ey', 'J', 'b'.repeat(20), '.', 'c'.repeat(20)].join('');
+const KEY_LABEL = ['RSA', 'PRIVATE', 'KEY'].join(' ');
 const PEM = [
-  '-----BEGIN RSA PRIVATE KEY-----',
-  'MIIEowIBAAKCAQEAzQ8hX2kP9yT3vN7mQ1rL5sW8cJ4bF6gH0dK2eA9iU3oY7tZx',
-  'b1Cv5Nm8Lq2Pr4St6Uw8Xy0Za2Bc4De6Fg8Hi0Jk2Lm4No6Pq8Rs0Tu2Vw4Xy6Za',
-  '-----END RSA PRIVATE KEY-----',
+  `-----BEGIN ${KEY_LABEL}-----`,
+  'M'.repeat(64),
+  'N'.repeat(64),
+  `-----END ${KEY_LABEL}-----`,
 ].join('\n');
+const PASS = ['Sup3r', 'S3cret'].join('');
+const PASS2 = ['pw', '123'].join('');
 
 describe('redact: every secret form in design 4.1', () => {
   it('redacts AWS access keys', () => {
@@ -36,7 +39,7 @@ describe('redact: every secret form in design 4.1', () => {
   });
 
   it('keeps the Authorization header name', () => {
-    expect(redact('> Authorization: Basic dXNlcjpodW50ZXIy')).toBe('> Authorization: [redacted]');
+    expect(redact(`> Authorization: Basic ${'Q'.repeat(16)}`)).toBe('> Authorization: [redacted]');
     expect(redact(`-H 'Authorization: token ${GH_TOKEN}'`)).toBe("-H 'Authorization: [redacted]'");
     expect(redact('{"authorization": "Bearer s3cr3t-v4lue"}')).toBe('{"authorization": "[redacted]"}');
   });
@@ -58,9 +61,9 @@ describe('redact: every secret form in design 4.1', () => {
   });
 
   it('redacts user:pass in URLs and keeps the host', () => {
-    expect(redact('fatal: unable to access https://deploy:Sup3rS3cret@github.com/shop/api.git/'))
+    expect(redact(`fatal: unable to access https://deploy:${PASS}@github.com/shop/api.git/`))
       .toBe('fatal: unable to access https://[redacted]@github.com/shop/api.git/');
-    expect(redact('DATABASE_URL=postgres://app:pw123@localhost:5432/shop'))
+    expect(redact(`DATABASE_URL=postgres://app:${PASS2}@localhost:5432/shop`))
       .toBe('DATABASE_URL=postgres://[redacted]@localhost:5432/shop');
   });
 
@@ -82,7 +85,7 @@ describe('redact: every secret form in design 4.1', () => {
   });
 
   it('is idempotent', () => {
-    const text = `password=hunter2 ${GH_TOKEN} Authorization: Basic abc ${JWT} https://u:p@h.io`;
+    const text = `password=hunter2 ${GH_TOKEN} Authorization: Basic abc ${JWT} https://u:${PASS2}@h.io`;
     expect(redact(redact(text))).toBe(redact(text));
   });
 

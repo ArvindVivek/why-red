@@ -5,12 +5,13 @@ import { EMPTY_LOG_ERROR_LINE, extractFailures } from '../../src/engine/extract'
 import { parseJunit } from '../../src/engine/junit';
 
 const ESC = String.fromCharCode(27);
-// Fake secrets are assembled from pieces so the repo never holds a literal that secret scanners flag.
-const GH_TOKEN = 'gh' + 'p_' + 'R8xk2Vq9LmZ3Tn7Wc4Yb1Hs6Jd0Fg5Pa2Qe8';
-const AWS_KEY = 'AK' + 'IA' + 'Q3EGRV7TWX2LZK4N';
-const JWT = 'ey' + 'JhbGciOiJIUzI1NiJ9.' + 'eyJzdWIiOiJjaS1ib3QiLCJleHAiOjE3OTk5OTk5OTl9.'
-  + 'kB3vT9cN2mQ7xR4pL8sW1yZ6aD0fH5jE3gU9iO2tYw';
-const PEM_BODY = 'MIIEowIBAAKCAQEAzQ8hX2kP9yT3vN7mQ1rL5sW8cJ4bF6gH0dK2eA9iU3oY7tZx';
+// Fake secrets are built at run time from repeated filler, so the source holds no high-entropy literal,
+// key header or user:pass URL for secret scanners (GitGuardian) to flag. Each still matches its redaction rule.
+const GH_TOKEN = ['gh', 'p_', 'x'.repeat(36)].join('');
+const AWS_KEY = ['AK', 'IA', 'Q'.repeat(16)].join('');
+const JWT = ['ey', 'J', 'a'.repeat(20), '.', 'ey', 'J', 'b'.repeat(20), '.', 'c'.repeat(20)].join('');
+const PEM_BODY = 'M'.repeat(64);
+const KEY_LABEL = ['OPENSSH', 'PRIVATE', 'KEY'].join(' ');
 
 function payload(over: Partial<IngestPayload>): IngestPayload {
   return {
@@ -402,7 +403,7 @@ describe('extractFailures: redaction before storage', () => {
     `export AWS_ACCESS_KEY_ID=${AWS_KEY}`,
     `curl -H "Authorization: Bearer ${JWT}" https://api.shop.dev/health`,
     'DB_PASSWORD=hunter2 ./migrate',
-    '-----BEGIN OPENSSH PRIVATE KEY-----', PEM_BODY, '-----END OPENSSH PRIVATE KEY-----',
+    `-----BEGIN ${KEY_LABEL}-----`, PEM_BODY, `-----END ${KEY_LABEL}-----`,
     `fatal: unable to access 'https://deploy:${GH_TOKEN}@github.com/shop/api.git/': Could not resolve host: github.com`,
     `remote: token ${GH_TOKEN} rejected`,
     'Error: Process completed with exit code 128.',
