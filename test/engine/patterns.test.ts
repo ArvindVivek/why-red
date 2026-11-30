@@ -37,9 +37,15 @@ describe('classify on hostile lines', () => {
     for (const p of PATTERNS) {
       const re = new RegExp(p.source, p.flags);
       for (const [name, line] of hostile) {
-        const start = performance.now();
-        re.test(line);
-        expect(performance.now() - start, `${p.id} on ${name}`).toBeLessThan(50);
+        // Best of 3: on a busy machine one run can stall past 50 ms (seen at 70 ms under load average 21),
+        // while a pattern with runaway backtracking takes seconds on every run, so it still fails.
+        let best = Infinity;
+        for (let run = 0; run < 3; run++) {
+          const start = performance.now();
+          re.test(line);
+          best = Math.min(best, performance.now() - start);
+        }
+        expect(best, `${p.id} on ${name}`).toBeLessThan(50);
       }
     }
   });
