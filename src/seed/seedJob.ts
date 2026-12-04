@@ -146,6 +146,9 @@ export function registerSeedJobs(deps: SeedDeps): void {
     {
       name: 'Making the sample project',
       async run(ctx) {
+        // The kit shows only what a step reports, so each step names its work first; else the job box's top line
+        // stays blank until the step ends.
+        await ctx.progress('Making the sample project.');
         const data = weekOrThrow(load, ctx.payload.week);
         const keys = await setUpSample(await deps.getStore(), data, deps.kv, ctx.payload.lead);
         return { keys, newestAt: null, processed: 0, duplicates: 0 };
@@ -155,6 +158,7 @@ export function registerSeedJobs(deps: SeedDeps): void {
     {
       name: 'Posting comments',
       async run(ctx) {
+        await ctx.progress('Posting comments on the sample issues.');
         const state = ctx.state as SeedState;
         if (state.newestAt !== null) await flushDueComments(await deps.getStore(), state.newestAt, { seeded: true });
         return state;
@@ -165,7 +169,8 @@ export function registerSeedJobs(deps: SeedDeps): void {
   kit().defineJob<Record<string, never>, { removed: number; rows: number }>(UNSEED_JOB, [
     {
       name: 'Removing sample data',
-      async run() {
+      async run(ctx) {
+        await ctx.progress('Removing sample data.');
         return runUnseed(await deps.getStore(), deps.kv);
       },
     },
