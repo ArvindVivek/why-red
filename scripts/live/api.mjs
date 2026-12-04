@@ -1,0 +1,23 @@
+// Live-site helper (build site only): calls the Jira REST API as the signed-in admin, from inside a page on
+// the site, so the browser's session cookie authenticates it. Prints status and the JSON body (cut).
+// Usage: node scripts/live/api.mjs <METHOD> <path> [jsonBody] [maxChars]
+import { openCopy, BUILD_SITE } from '/Users/arvind/Documents/Hackathons/Codegeist 2026/codegeist-2026/tools/browser/profile.mjs';
+
+const [method, path, body, maxChars = '3000'] = process.argv.slice(2);
+const ctx = await openCopy({ headless: true });
+try {
+  const page = await ctx.newPage();
+  await page.goto(`${BUILD_SITE}/rest/api/3/myself`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const res = await page.evaluate(async ({ method, path, body }) => {
+    const r = await fetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Atlassian-Token': 'no-check' },
+      body: body || undefined,
+    });
+    return { status: r.status, text: await r.text() };
+  }, { method, path, body });
+  console.log('status:', res.status);
+  console.log(res.text.slice(0, Number(maxChars)));
+} finally {
+  await ctx.close();
+}
