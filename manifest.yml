@@ -44,8 +44,24 @@ modules:
     - key: privacy-report
       function: privacy-report-fn
       interval: week
-  # Not deployed until its code lands (design 3.1 holds the full list): graph:connector `why-red-causes` (WP-F3,
-  # shape proven by spikes/sc1-graph). forge lint rejects a manifest whose resources do not exist yet.
+  # Rovo search (design 6, WP-F3): one atlassian:document per cause. An org admin connects it under Atlassian
+  # Administration > Connected apps; onConnectionChange then starts the backfill (src/graph/connector.ts).
+  # Shape proven by spike SC1 (spikes/sc1-graph): https icons, upsert sync.
+  graph:connector:
+    - key: why-red-causes
+      name: Why Red causes
+      icons:
+        light: https://cdn.jsdelivr.net/npm/@tabler/icons@3.53.0/icons/outline/bug.svg
+        dark: https://cdn.jsdelivr.net/npm/@tabler/icons@3.53.0/icons/outline/bug.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: connection-fn
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: true
   # The work item sidebar (WP-F5, option A from spike SC2): the lozenge comes from dynamicProperties, no click.
   jira:issueContext:
     - key: verdict
@@ -112,6 +128,8 @@ modules:
       handler: index.verdictDynamic
     - key: why-red-fn
       handler: index.whyRed
+    - key: connection-fn
+      handler: index.onConnectionChange
 resources:
   - key: app-ui
     path: static/app/dist

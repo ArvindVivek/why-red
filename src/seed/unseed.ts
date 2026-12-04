@@ -1,6 +1,6 @@
 // sc.unseed, "Remove sample data" (design 3.3, design 7): the kit deletes every Jira object it made under the seed
 // tag (the sample project, its work items, the sample issues and comments), then the sc_* rows of both sample weeks
-// go. Live rows stay. Deleting the sample's graph Documents belongs to WP-F3 (design 6.4), which waits on spike SC1.
+// go. Live rows stay. The job then asks for a graph sync, which deletes the removed causes' Documents (design 6.4).
 import type { Store } from '../contracts';
 import { BRAND } from '../brand';
 import { failingRunsOfCause, utcDayOf } from '../engine/kinds';

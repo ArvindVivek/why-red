@@ -81,6 +81,18 @@ describe('sc.processRun', () => {
     expect(follows).toBeGreaterThan(0);
   });
 
+  it('asks for a search sync after each build, and a failed request never fails the job', async () => {
+    const { store, jobs } = setup();
+    const onCausesChanged = vi.fn(async () => { throw new Error('kvs down'); });
+    registerProcessRun({
+      getStore: async () => store, getSettings: async () => SHOP, getCauseAi: () => rulesOnlyCauseAi(), onCausesChanged,
+    });
+    await ingestAll(store, WEEK_A.slice(0, 3));
+    await jobs.runAll();
+    expect(jobs.jobs.every((j) => j.done)).toBe(true);
+    expect(onCausesChanged).toHaveBeenCalledTimes(3);
+  });
+
   it('files nothing and logs when no Jira project is set yet', async () => {
     const { store, jira, jobs } = setup(DEFAULT_SETTINGS);
     await ingestAll(store, WEEK_A);

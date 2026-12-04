@@ -132,6 +132,15 @@ describe('overviewFrom', () => {
     expect(off.causes.every((c) => c.search === 'waiting')).toBe(true);
   });
 
+  it('shows a queued cause the graph refused as a search error, only while connected', async () => {
+    const failing = { ...ctx, searchErrorIds: new Set(['mid', 'big']) };
+    const o = await overviewFrom(fakeStore(causes, runs, failures, ['mid']), failing);
+    // 'big' is synced again, so its old error no longer shows.
+    expect(o.causes.map((c) => [c.id, c.search])).toEqual([['big', 'synced'], ['mid', 'error'], ['small', 'synced']]);
+    const off = await overviewFrom(fakeStore(causes, runs, failures, ['mid']), { ...failing, connection: { connected: false, synced: 0, total: 3 } });
+    expect(off.causes.find((c) => c.id === 'mid')?.search).toBe('waiting');
+  });
+
   it('derives source and sample-data flags, and is empty with no data', async () => {
     const week = await overviewFrom(fakeStore(causes, runs, failures), ctx);
     expect(week).toMatchObject({ source: 'weekA', hasSampleData: true });

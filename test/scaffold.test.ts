@@ -96,7 +96,7 @@ describe('handler map', () => {
     expect(trigger?.key).not.toBe(fn?.key);
   });
   it('registers the built job types at load', () => {
-    expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.evalOnSite']);
+    expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.graphSync', 'sc.evalOnSite']);
   });
   it('exports every function the manifest names', () => {
     const manifest = parse(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8')) as {

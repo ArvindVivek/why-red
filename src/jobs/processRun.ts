@@ -2,7 +2,7 @@
 //   Step 1 runs the engine over the stored run: extract, group, kind, issue rules, verdicts.
 //   Step 2 files the Jira issues the rules asked for, then recomputes the verdicts those issues change
 //   (STATUS finding 1: a verdict computed before the create lacks "Follow SHOP-n").
-// The graph-enqueue step belongs to WP-F3 (sc.graphSync), which waits on spike SC1.
+//   Step 2 ends by asking for a Rovo search sync (sc.graphSync) through onCausesChanged.
 import type { CauseAI, IssueAction, RunRecord, Store, Verdict } from '../contracts';
 import { extractFailures, processRun, verdictFor } from '../engine';
 import { sortRunsByEventTime } from '../engine/kinds';
@@ -23,6 +23,8 @@ export interface ProcessRunDeps {
   getStore(): Promise<Store>;
   getSettings(): Promise<AppSettings>;
   getCauseAi(settings: AppSettings): CauseAI;
+  /** Starts a Rovo search sync after the causes changed (requestGraphSync). A failure never fails the job. */
+  onCausesChanged?: () => Promise<void>;
 }
 
 /**
@@ -104,6 +106,7 @@ export function registerProcessRun(deps: ProcessRunDeps): void {
         const state = ctx.state ?? { creates: [] };
         const store = await deps.getStore();
         const outcomes = await applyCreates(store, state.creates, await deps.getSettings());
+        await deps.onCausesChanged?.().catch((e: unknown) => console.error('processRun: graph sync request failed', e));
         return { ...state, outcomes };
       },
     },

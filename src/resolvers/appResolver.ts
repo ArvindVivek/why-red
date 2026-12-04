@@ -36,6 +36,8 @@ export interface OverviewCtx {
   /** Newest event time. The banner window counts back from it, never from the wall clock. Defaults to the newest cause update. */
   asOf?: string;
   connection: Overview['connection'];
+  /** Queued causes the graph refused (src/graph/sync.ts graphStatus); their card says the search sync failed. */
+  searchErrorIds?: ReadonlySet<string>;
   evals: Overview['evals'];
   ai: Overview['ai'];
   /** Jira issue keys the viewer may open. A cause whose issue is not in it shows as a card with no Jira link. */
@@ -96,7 +98,7 @@ export async function overviewFrom(store: Store, ctx: OverviewCtx): Promise<Over
       jira: c.jiraKey && (!ctx.visibleIssueKeys || ctx.visibleIssueKeys.has(c.jiraKey))
         ? { key: c.jiraKey, url: `${jiraBase}/browse/${c.jiraKey}` }
         : c.kind === 'outside_outage' ? { banner: true } : { cardOnly: true },
-      search: synced ? 'synced' : 'waiting', searchVersion: synced ? c.version : 0,
+      search: synced ? 'synced' : ctx.connection.connected && ctx.searchErrorIds?.has(c.id) ? 'error' : 'waiting', searchVersion: synced ? c.version : 0,
       joins, runTileIds: [...new Set(own.map((f) => f.runId))].sort(), simulated: c.simulated,
     };
   }));

@@ -4,8 +4,8 @@
 //   Steps 2 to N ingest the week in chronological chunks of 25 through ingestPayload (CLAUDE.md rule 6), running
 //   processRun inline, and file the issues each chunk asked for.
 //   The last step posts the comments that are due at the week's newest event time, not the wall clock (rule 5).
-// The graph step (enqueue sc.graphSync) belongs to WP-F3, which waits on spike SC1; until then nothing is written
-// to the Teamwork Graph.
+// The last step, and sc.unseed, also ask for a Rovo search sync (sc.graphSync, src/graph/sync.ts) through
+// onCausesChanged; with no graph connection that does nothing.
 import type { CauseAI, IssueAction, Store } from '../contracts';
 import { BRAND } from '../brand';
 import { comparePayloads } from '../engine/replay';
@@ -42,6 +42,12 @@ export interface SeedDeps {
   getCauseAi(settings: AppSettings): CauseAI;
   kv: SettingsKvs;
   loadWeek?: (week: Week) => SampleWeek | null;
+  /** Starts a Rovo search sync after the causes changed (requestGraphSync). A failure never fails the job. */
+  onCausesChanged?: () => Promise<void>;
+}
+
+async function causesChanged(deps: Pick<SeedDeps, 'onCausesChanged'>): Promise<void> {
+  await deps.onCausesChanged?.().catch((e: unknown) => console.error('seed: graph sync request failed', e));
 }
 
 /** Week A has 243 builds, so 10 chunk steps. The last chunk step takes any remainder, so a bigger week still loads. */
@@ -161,6 +167,7 @@ export function registerSeedJobs(deps: SeedDeps): void {
         await ctx.progress('Posting comments on the sample issues.');
         const state = ctx.state as SeedState;
         if (state.newestAt !== null) await flushDueComments(await deps.getStore(), state.newestAt, { seeded: true });
+        await causesChanged(deps);
         return state;
       },
     },
@@ -171,7 +178,10 @@ export function registerSeedJobs(deps: SeedDeps): void {
       name: 'Removing sample data',
       async run(ctx) {
         await ctx.progress('Removing sample data.');
-        return runUnseed(await deps.getStore(), deps.kv);
+        const out = await runUnseed(await deps.getStore(), deps.kv);
+        // The next sync deletes the Documents of the removed causes (design 6.4).
+        await causesChanged(deps);
+        return out;
       },
     },
   ]);

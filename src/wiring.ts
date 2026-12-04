@@ -1,11 +1,15 @@
 // The lead's wiring (build-plan 4.1): binds the real Forge store, settings and secret to the handlers and to the
 // app page's AppDeps. Each function is small and names the package that owns it. What a later package adds
 // (seeding, rescore, the graph connection) stays absent here until it lands, and the page shows its themed
-// "not ready" state for it. Seeding, "Send one more failure" and rescore landed with WP-F8.
-import { asUser, route, webTrigger } from '@forge/api';
+// "not ready" state for it. Seeding, "Send one more failure" and rescore landed with WP-F8; the graph
+// connection and Rovo search sync with WP-F3.
+import { asUser, getAppContext, route, webTrigger } from '@forge/api';
+import { graph } from '@forge/teamwork-graph';
 import type { CauseAI, Store } from './contracts';
 import type { EvalView } from './resolverContracts';
 import { toEvalView, type EvalScore } from './eval/score';
+import type { ConnectorDeps } from './graph/connector';
+import { graphStatus, requestGraphSync, type GraphClient, type GraphSyncDeps } from './graph/sync';
 import { jiraBaseUrl } from './jira/baseUrl';
 import { ensureSecret, forgeSecretKvs, readSecret, rotateSecret } from './ingest/secret';
 import { EVAL_ON_SITE_JOB, evalIdemKey, evalSetId, onSiteEval } from './jobs/evalOnSite';
@@ -70,12 +74,38 @@ function bundledWeekA(): EvalView {
   return toEvalView(r, { rulesHash: r.rulesHash, frozen: r.frozen, ranAt: r.ranAt, onSite: false });
 }
 
+/** The Why Red app page, `${jiraBase}/jira/apps/<appId>/<environmentId>`: a Document's link for a cause with no issue. */
+export function appPageUrl(jiraBase: string): string {
+  const ctx = getAppContext();
+  return `${jiraBase.replace(/\/+$/, '')}/jira/apps/${ctx.appAri.appId}/${ctx.environmentAri.environmentId}`;
+}
+
+/** sc.graphSync's real dependencies (design 6.4): the Forge store and KVS, and the Teamwork Graph client. */
+export function graphSyncDeps(): GraphSyncDeps {
+  return {
+    getStore, kv: forgeSettingsKvs(), graph: async (): Promise<GraphClient> => graph as unknown as GraphClient,
+    jiraBase: jiraBaseUrl, appPageUrl,
+  };
+}
+
+/** graph:connector datasource.onConnectionChange (design 6.2). */
+export function connectorDeps(): ConnectorDeps {
+  const kv = forgeSettingsKvs();
+  return { kv, getStore, startBackfill: async (connectionId) => requestGraphSync(kv, { backfill: true, connectionId }) };
+}
+
+/** Jobs call this after their causes changed. With no graph connection it does nothing. */
+export async function requestSearchSync(): Promise<void> {
+  await requestGraphSync(forgeSettingsKvs());
+}
+
 async function overviewContext(): Promise<OverviewCtx> {
   const s = await loadSettings();
+  const search = await graphStatus(await getStore(), forgeSettingsKvs());
   return {
     jiraBase: await jiraBaseUrl(),
-    // WP-F3 (graph connection) fills this in.
-    connection: { connected: false, synced: 0, total: 0 },
+    connection: search.connection,
+    searchErrorIds: search.errorIds,
     // Week B has no bundled result until it is scored on Dec 8.
     evals: { weekA: (await onSiteEval('A')) ?? bundledWeekA(), weekB: await onSiteEval('B') },
     ai: { mode: s.aiMode, calls: 0, costUsd: 0 },
