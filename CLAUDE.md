@@ -37,10 +37,15 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
   - The "0 failures" card is fixed (see gotchas).
   - Then kit v0.3.3 (prod 2.3.0): a queued Load says "Starting: reading the first sample builds…" (`WAITING_LABEL`), and the top progress is one slim strip (title, step text, "Step N of M", then the bar). Both were seen live at step 3 of 12.
   - Rovo: the "Why Red" agent is NOT reachable on one-atlas-jjei. The Agents picker on SHOP-1 says "No matching agent found", and Ask Rovo says it has no Why Red agent. On Notice's agent does show, and the install is "Up-to-date". A reinstall is untried because it wipes app data, so the lead decides.
-  - Gate: vitest 786 passed + 1 skipped in 53 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
+  - WP-F3 (Rovo search) is built and deployed: `graph:connector` `why-red-causes`, src/graph/{documents,connector,sync}.ts, and sc.graphSync.
+    - The sync is requested after each build, Load and Remove, and the five-minute sweep retries.
+    - Test status: 35 graph tests pass.
+    - Live status: the page shows "Connect to turn on search". The admin Connect and the Rovo Search check have not run yet.
+    - Both installs run development v4 and are Up-to-date. Prod is 2.4.0.
+  - Gate: vitest 824 passed + 1 skipped in 56 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
 - **Next:**
-  - Try the Rovo action live on one-atlas-jjei.
-  - WP-F3 (SC1 admin half passed); the SC1 non-admin check once the second user exists.
+  - Rovo agent reachability: waiting on the lead's reinstall decision.
+  - WP-F3 live check: an org admin connects `Why Red causes` (Administration > Apps > Connected apps). Then search Rovo for a cause title, and check that the card says "In Rovo search". Then do the SC1 non-admin check once the second user exists.
   - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
