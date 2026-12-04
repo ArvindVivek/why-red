@@ -55,6 +55,44 @@ function weekOrThrow(load: (week: Week) => SampleWeek | null, week: Week): Sampl
   return data;
 }
 
+/**
+ * Runs in the resolver, before the job starts. The kit's ensureProject reads the person who clicked (the project lead)
+ * with asUser, which a queue consumer cannot do: live on 2026-12-04 every seed failed at step 1 with "401 -
+ * AUTH_TYPE_UNAVAILABLE" from src/kit/seed/jira.ts:80. Made here, the project is recorded, so step 1 only finds it.
+ */
+export function ensureSampleProject(): Promise<unknown> {
+  return inSeedScope(true, () => kit().ensureProject(SAMPLE_KEY_PREFIX, SAMPLE_PROJECT_NAME, 'software'));
+}
+
+/** Where the last seed start is remembered, so a load whose job failed can start again. */
+export const SEED_LAST_KV = 'sc:seed:last';
+interface LastSeed { base: string; tries: number; jobId: string }
+
+export interface StartSeedDeps {
+  kv: SettingsKvs;
+  /** The kit's backend getJob status for a job id ('failed' for an unknown id). */
+  jobStatus(jobId: string): Promise<string>;
+  enqueue(idemKey: string): Promise<{ jobId: string }>;
+}
+
+/**
+ * Enqueues the seed job under `base` (one key per week, install and seed generation, so a double click starts one
+ * job). A failed job keeps its key for good, and enqueue with that key returns the dead job, so after a failure
+ * the next start adds a try number to the key.
+ */
+export async function enqueueSeed(base: string, deps: StartSeedDeps): Promise<{ jobId: string }> {
+  const last = (await deps.kv.get(SEED_LAST_KV)) as LastSeed | null | undefined;
+  let tries = 0;
+  if (last && last.base === base) {
+    tries = last.tries;
+    if ((await deps.jobStatus(last.jobId)) === 'failed') tries += 1;
+  }
+  const out = await deps.enqueue(tries > 0 ? `${base}:try${tries}` : base);
+  const record: LastSeed = { base, tries, jobId: out.jobId };
+  await deps.kv.set(SEED_LAST_KV, record);
+  return out;
+}
+
 /** Step 1. Loading the other week first removes it: "Load hold-out week" replaces Week A (design 7). */
 export async function setUpSample(store: Store, data: SampleWeek, kv: SettingsKvs): Promise<Record<string, string>> {
   const other = sourceOf(data.week === 'A' ? 'B' : 'A');

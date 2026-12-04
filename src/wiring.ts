@@ -12,7 +12,7 @@ import { EVAL_ON_SITE_JOB, evalIdemKey, evalSetId, onSiteEval } from './jobs/eva
 import { kit } from './kitAdapter';
 import type { AppDeps, OverviewCtx, SetupInput } from './resolvers/appResolver';
 import { sendOneMore } from './seed/oneMore';
-import { SEED_JOB } from './seed/seedJob';
+import { enqueueSeed, ensureSampleProject, SEED_JOB } from './seed/seedJob';
 import { seedGeneration, UNSEED_JOB, unseedIdemKey } from './seed/unseed';
 import { loadWeek, type Week } from './seed/weeks';
 import { causeAiFor, forgeSettingsKvs, loadSettings, saveSettings } from './settings';
@@ -84,12 +84,19 @@ async function overviewContext(): Promise<OverviewCtx> {
 /** Design 3.3: `seed:{week}:{installId}`, plus the removal count so a load after "Remove sample data" runs again. */
 async function seedIdemKey(week: Week): Promise<string> {
   const gen = await seedGeneration(forgeSettingsKvs());
-  return `seed:${week}:${kit().getInstallId()}${gen > 0 ? `:${gen}` : ''}`;
+  // "seed2": a "seed:" key may belong to a job that died before enqueueSeed kept a record of it (the asUser failure,
+  // 2026-12-04), and the kit's duplicate check misses Forge SQL's error shape, so reusing that key could never start.
+  return `seed2:${week}:${kit().getInstallId()}${gen > 0 ? `:${gen}` : ''}`;
 }
 
 async function startSeed(week: Week, owner: string | null): Promise<{ jobId: string }> {
   if (!loadWeek(week)) throw new Error(`seed: week ${week} is not bundled yet`);
-  return kit().enqueue(SEED_JOB, { week }, await seedIdemKey(week), { owner });
+  await ensureSampleProject();
+  return enqueueSeed(await seedIdemKey(week), {
+    kv: forgeSettingsKvs(),
+    jobStatus: async (jobId) => (await kit().getJob(jobId)).status,
+    enqueue: (key) => kit().enqueue(SEED_JOB, { week }, key, { owner }),
+  });
 }
 
 /** The kit's canRerun allows one score per week per site per UTC day (its v0.1.0 default), as design 3.3 asks. */
