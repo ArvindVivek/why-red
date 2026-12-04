@@ -1,7 +1,8 @@
 // Personal data reporting (contract C20, v0.3.0). Atlassian requires every app that stores account
 // ids to report them weekly through the Personal Data Reporting API and to erase the data of each
 // account it reports back as closed. The app supplies its own ids and its own erase; the kit adds
-// the owners of its kit_job rows and blanks them itself.
+// the owners of its kit_job rows and erases those rows itself (v0.3.2: the payload too, because
+// apps pass the clicker's account id there for seeding, src/seed/index.ts ensureProject).
 //
 // Always vendored: sync-kit refuses to leave this module out (scripts/sync-kit.mjs REQUIRED).
 // Logs carry counts only, never an account id.
@@ -10,6 +11,7 @@ import { now } from '../internal/clock';
 import { errorFields, logSafe, logWarn } from '../internal/log';
 import { sql } from '../internal/runtime';
 import { affectedRows, fromSqlDate } from '../internal/sql';
+import type { JobRow } from '../jobs/store';
 
 export interface AccountRef {
   accountId: string;
@@ -36,7 +38,7 @@ export const PRIVACY_BATCH = 90;
  */
 export function makePersonalDataHandler(adapter: PrivacyAdapter): () => Promise<void> {
   return async () => {
-    const progress = { reported: 0, closed: 0, erased: 0 };
+    const progress = { reported: 0, closed: 0, erased: 0, jobsDeleted: 0, jobsBlanked: 0 };
     let stage = 'collect';
     try {
       const fromApp = await adapter.collect();
@@ -58,8 +60,10 @@ export function makePersonalDataHandler(adapter: PrivacyAdapter): () => Promise<
         progress.closed += closed.length;
         stage = 'app erase';
         await adapter.erase(closed);
-        stage = 'blank kit_job owners';
-        await blankKitJobOwners(closed);
+        stage = 'delete finished kit_job rows';
+        progress.jobsDeleted += await deleteFinishedKitJobs(closed);
+        stage = 'blank live kit_job rows';
+        progress.jobsBlanked += await blankLiveKitJobs(closed);
         progress.erased += closed.length;
       }
       logSafe('privacy', 'personal data report done', { accounts: accounts.length, ...progress });
@@ -118,11 +122,36 @@ async function kitJobOwners(): Promise<AccountRef[]> {
   return out;
 }
 
-/** NULL the owner of every kit_job row these accounts started. Returns the rows changed. */
-async function blankKitJobOwners(accountIds: string[]): Promise<number> {
+// The statuses a job never leaves (typed against the store, so a renamed status fails typecheck).
+// Nothing reads a finished job again except a poll by its id, which then gets the not-found answer
+// (JOB_NOT_FOUND_MESSAGE); its idem key was already retired, and findActiveJob and the reaper look
+// at queued and running rows only.
+const FINISHED_JOB_STATUSES: readonly JobRow['status'][] = ['done', 'failed'];
+
+/**
+ * Delete the finished kit_job rows these accounts started: the payload, state and messages go
+ * with the row. Returns the rows deleted.
+ */
+async function deleteFinishedKitJobs(accountIds: string[]): Promise<number> {
+  const marks = accountIds.map(() => '?').join(', ');
+  const statuses = FINISHED_JOB_STATUSES.map((s) => `'${s}'`).join(', ');
+  const result = await sql
+    .prepare(`DELETE FROM kit_job WHERE owner_account_id IN (${marks}) AND status IN (${statuses})`)
+    .bindParams(...accountIds)
+    .execute();
+  return affectedRows(result);
+}
+
+/**
+ * Every row these accounts still own after the delete (queued or running, or one that finished in
+ * between): NULL the owner and empty the payload ('{}': payload_json is NOT NULL). A step that runs
+ * later sees an empty payload; the job's own state stays so it can finish or fail as usual.
+ * Returns the rows changed.
+ */
+async function blankLiveKitJobs(accountIds: string[]): Promise<number> {
   const marks = accountIds.map(() => '?').join(', ');
   const result = await sql
-    .prepare(`UPDATE kit_job SET owner_account_id = NULL WHERE owner_account_id IN (${marks})`)
+    .prepare(`UPDATE kit_job SET owner_account_id = NULL, payload_json = '{}' WHERE owner_account_id IN (${marks})`)
     .bindParams(...accountIds)
     .execute();
   return affectedRows(result);

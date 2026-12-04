@@ -1,7 +1,7 @@
 {
-  "tag": "v0.3.1",
-  "commit": "c42b165462cc3068a1cfafc035ef7cf2e6f2512a",
-  "date": "2026-12-04T08:15:52-08:00",
+  "tag": "v0.3.2",
+  "commit": "878fab4fa5c4f989691fbda5f1e1f2f2d3071ac4",
+  "date": "2026-12-04T12:13:48-08:00",
   "exclude": [
     "seed/confluence",
     "seed/jsm"
@@ -35,7 +35,7 @@
     "src/kit/llm/index.ts": "5783310db61bca31ae332e6b0766becc665b56a8b49e36c633f9dff7931d538d",
     "src/kit/llm/schema.ts": "f088a6cf6f487605353b08f477b73c6755a6e2497d7ca15377476127c43ac2db",
     "src/kit/llm/trace.ts": "61bba0659c3462adb2b9cadb95b6864b4b54fe3924bb937e5b5ee42314875972",
-    "src/kit/privacy/index.ts": "4a0cb5342da4c9a8f9bcc07950c3d50cfbea2fc1d644d1dc30738e73ed83c198",
+    "src/kit/privacy/index.ts": "45c9875afe39c1f9fc5c9a2669f46ebd3696a31a0855a9096cb785e5633bf36f",
     "src/kit/resolvers.ts": "89a4dd093c2d0df3e75d42afd9d689aa35ef59a7af37f2197d0f0fdba6c5eaf7",
     "src/kit/seed/http.ts": "1bb48af82f4dbaa6fce78694a14b7e5652893550f98d60c8a990b407231985a1",
     "src/kit/seed/index.ts": "2bb05150349016e4f9e90b72f85df0487bccd768268c1e8dbafd7ab594cac364",
