@@ -92,7 +92,10 @@ export function makeFakeStore(): FakeStore {
  * they interleave. `issueCalls` and `commentCalls` count every call, including the ones that adopt.
  */
 export function makeFakeKit() {
-  const issues = new Map<string, { id: string; key: string; fields: IssueFields }>();
+  const issues = new Map<string, { id: string; key: string; fields: IssueFields; tag?: string | null }>();
+  // Like the kit: an object is recorded under the seed tag current when it was made, and ensureComment finds its
+  // parent only under the current tag, so a comment made outside the tag cannot reach a seeded issue.
+  let currentTag: string | null = null;
   const comments = new Map<string, { id: string; parent: string; body: string }>();
   const seedTags: string[] = [];
   const kitState = {
@@ -108,7 +111,7 @@ export function makeFakeKit() {
       if (!found) {
         const n = issues.size + 1;
         // Like Jira: a numeric id and a separate key, so a test can tell which one the app kept.
-        found = { id: `100${n}`, key: `SHOP-${n}`, fields };
+        found = { id: `100${n}`, key: `SHOP-${n}`, fields, tag: currentTag };
         issues.set(externalKey, found);
       }
       return { id: found.id, key: found.key };
@@ -117,7 +120,8 @@ export function makeFakeKit() {
       kitState.commentCalls += 1;
       await Promise.resolve();
       if (kitState.failComment) throw new Error('jira is down');
-      if (!issues.has(parentExternalKey)) throw new Error(`no parent ${parentExternalKey}`);
+      const parent = issues.get(parentExternalKey);
+      if (!parent || (parent.tag ?? null) !== currentTag) throw new Error(`no parent ${parentExternalKey}`);
       let found = comments.get(externalKey);
       if (!found) {
         found = { id: `c${comments.size + 1}`, parent: parentExternalKey, body };
@@ -127,7 +131,9 @@ export function makeFakeKit() {
     },
     async withSeedTag(tag, fn) {
       seedTags.push(tag);
-      return fn();
+      const before = currentTag;
+      currentTag = tag;
+      try { return await fn(); } finally { currentTag = before; }
     },
   };
   return { runtime, kitState };

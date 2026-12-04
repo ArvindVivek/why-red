@@ -45,7 +45,10 @@ export async function applyComment(store: Store, action: CommentAction, ctx: Com
     if (last !== null && Date.parse(last) >= Date.parse(action.throughEventAt)) return 'skipped';
     const text = commentTextFor(action, cause, ctx.runs);
     if (text === '') return 'skipped';
-    const seeded = cause.simulated || ctx.seeded === true;
+    // A cause with a sample-week run had its issue filed by the seed job, inside the seed tag. The scheduled flush
+    // passes no seeded flag, so without the runs check its comment looked for the parent outside the tag and failed
+    // every 5 minutes (live, 2026-12-04, after "Send one more failure").
+    const seeded = cause.simulated || ctx.seeded === true || ctx.runs.some((r) => r.source !== 'live');
     await inSeedScope(seeded, () => kit().ensureComment(
       commentExternalKey(cause.id, action.throughEventAt), issueExternalKey(cause.id), text,
     ));

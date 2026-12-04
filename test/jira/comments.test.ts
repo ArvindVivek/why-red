@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BRAND } from '../../src/brand';
 import type { IssueAction } from '../../src/contracts';
 import { setKitRuntime } from '../../src/kitAdapter';
 import { applyComment, commentExternalKey, runsOfCause } from '../../src/jira/comments';
@@ -43,6 +44,22 @@ describe('applyComment', () => {
       body: '2 more failures from this cause since 10:30: run 4430 (shop-api, main), run 4431 (shop-web, SHOP-150-x)',
     });
     expect(store.commentLog).toEqual([{ causeId: 'c1', throughEventAt: T('10:45'), runCount: 2 }]);
+  });
+
+  // Live 2026-12-04: the scheduled flush passes no seeded flag, and a sample cause's issue lives under the seed tag.
+  it('comments inside the seed tag for a cause with sample-week runs, even when the caller passes no seeded flag', async () => {
+    const { fake, store, cause, action } = setup();
+    fake.kitState.issues.get('sc-cause-c1')!.tag = BRAND.seedTag;
+    const runs = [mkRun('4430', T('10:30'), { source: 'weekA' }), mkRun('4431', T('10:45'))];
+
+    expect(await applyComment(store, action, { cause, runs })).toBe('posted');
+    expect(fake.kitState.seedTags).toEqual([BRAND.seedTag]);
+  });
+
+  it('comments outside the seed tag for a cause with only live runs', async () => {
+    const { fake, store, cause, runs, action } = setup();
+    expect(await applyComment(store, action, { cause, runs })).toBe('posted');
+    expect(fake.kitState.seedTags).toEqual([]);
   });
 
   it('the same action twice (even with a stale cause copy) makes one comment and one log row', async () => {
