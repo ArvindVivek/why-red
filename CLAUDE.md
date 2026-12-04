@@ -43,11 +43,17 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
     - Live status: the page shows "Connect to turn on search". The admin Connect and the Rovo Search check have not run yet.
     - Both installs run development v4 and are Up-to-date. Prod is 2.4.0.
   - Gate: vitest 824 passed + 1 skipped in 56 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
+- **2026-12-04, 4.8.0: issue security levels, Connect copy, spike cleanup** (2386229, 5b23866; deployed dev 4.8.0, no reinstall):
+  - Live SHOP (team-managed) has "SHOP: Simplified Issue Security Scheme" with `levels: []`. Under 4.7.0's 404-only rule SHOP counted as closed, so the live Documents carried no keys or error lines. Now a scheme with zero levels counts as open; any level, or no levels list, does not.
+  - `CONNECT_STEPS` names Atlassian Administration → Connectors → Add connector → Why Red causes → Connect.
+  - The SC1 spike app (fe2a2040) is uninstalled from one-atlas-jjei (still on cg26-build); a Rovo search for "quillmarrow" no longer finds its Document.
+  - Committed, NOT deployed: `DOCUMENT_FORMAT` 3, so the next deploy re-sends every cause under the zero-levels rule.
+  - Gate: vitest 844 passed + 1 skipped in 58 files, all checks clean.
 - **2026-12-04, 4.7.0: search privacy, part 2** (66e3e45; deployed dev 4.7.0, both installs Up-to-date, no reinstall):
   - An error line shows only when every failure carrying it came from a run of a work item in an open project (`errorLineWorkItems` in `src/graph/documents.ts`); a failure with no known project hides it.
   - Graph state holds `format` (`DOCUMENT_FORMAT`), `epoch` and `openProjects`. A format mismatch re-queues every cause (1 SQL) and raises the epoch, which lifts `updateSequenceNumber` (epoch x 1e9 + version) so the graph takes the overwrite. Bump `DOCUMENT_FORMAT` whenever what a Document may hold changes.
   - The hourly sweep re-checks the stored open projects as the app (Jira reads, 0 SQL, before its 2 SQL reads) and, if one dropped, starts a `recheckOpen` sync that re-sends every cause.
-  - Live: SHOP's permission scheme grants Browse projects to `applicationRole` with no parameter, so it passes the open check (issue security not read by hand).
+  - Live: SHOP's permission scheme grants Browse projects to `applicationRole` with no parameter, but its issue security check failed (see 4.8.0), so `open` was empty live under 4.7.0.
   - Gate: vitest 843 passed + 1 skipped in 58 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
 - **2026-12-04, 4.6.0: SQL quota, search privacy, chip** (5c63112, 6a86c1f, c15063b; deployed dev 4.6.0, both installs Up-to-date, no reinstall):
   - Forge SQL: 50,182 of the 100k free requests went in 4 days. Before, a Load cost 3,108 SQL, and every five-minute tick spent about 29 (comment flush), 3 (kit reaper) and 2 (graph sweep). That came to about 9,800 a day per site with nobody using it. After, a Load costs 2,674. An idle tick costs 1 SQL (`reap`); the flush runs only when `sc:comments-due` is set, and the migrations and sweep run hourly (`atMostEvery`). `test/seed/sqlCost.test.ts` pins these numbers.
@@ -58,7 +64,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **Demo note:** the demo opens the Rovo agent from Rovo > Agents > All agents > Why Red, not from the SHOP-1 Agents picker (that picker's search does not surface it; platform behavior).
 - **Next:**
   - Rovo agent: prove one chat answer by hand from Agents > All agents > Why Red.
-  - Connect card copy (`static/app/src/components/ConnectCard.tsx` `CONNECT_STEPS`) still names the old path "Apps → Site → Connected apps"; the live path is Administration → Connectors → Add connector. Fix in the next planned deploy.
+  - Next batched deploy ships `DOCUMENT_FORMAT` 3 (re-sends every cause).
   - The SC1 non-admin search check once the second user exists.
   - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
@@ -255,7 +261,7 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **A queued processRun can outlive its run.** The kit queue can hold "Send one more failure"'s job for minutes. A Remove in between deleted the run, then `adoptingStore` reported it as inserted, and the job wrote orphan failures that kept a "0 failures" cause through the next Remove. `adoptingStore` now adopts only a run that still exists, and `removeSource` sweeps failures whose run is gone.
 - **The deploy type-checks the kit UI against the root `node_modules`.** Once the UI Kit sidebar exists, `forge deploy`'s ts-loader checks all of `src`. `@forge/bridge` hoisted `@atlaskit/tokens` 1.61.0, which has no radius tokens, so the root pins 20.15.0 (the version `static/app` uses).
 - **Forge SQL is metered per statement** (100k free requests a month per app). A scheduled trigger that reads SQL every five minutes costs about 290 runs a day per site, times every statement. Gate scheduled work on a KVS mark or an `atMostEvery` KVS timestamp, and pin the cost in `test/seed/sqlCost.test.ts` (`test/store/sqliteClient.ts` logs each statement). A kit request is open with Main: the kit reaper should skip `runMigrations` once migrated.
-- **Graph Documents are visible to every site user** (the connector does not copy Jira permissions; the admin Connect page warns about this). Issue keys and error lines from projects that are not open to everyone stay out (`src/graph/openProjects.ts`).
+- **Graph Documents are visible to every site user** (the connector does not copy Jira permissions; the admin Connect page warns about this). Issue keys and error lines from projects that are not open to everyone stay out (`src/graph/openProjects.ts`). A team-managed project always has an issue security scheme; read its `levels` before calling it closed.
 - **The Connect path moved:** admin.atlassian.com > Connectors > Add connector. In a scripted walk, dismiss the "Not now" quiz modal, pick the org with `text="Select"`, and click Connect with `nth: -1` (an SCIM "Connect" button matches first). Forge logs show nothing for a successful `onConnectionChange`; the admin Connectors list shows the object count.
 - **`walk.mjs` `frameText` can read the loading placeholder,** which holds the words "Connect to turn on search". Judge the app page from the screenshot, not from the frame text.
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.
