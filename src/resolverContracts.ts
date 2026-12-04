@@ -4,7 +4,7 @@ export interface CauseCard {
   kindEvidence: string; failureCount: number; repoCount: number; dayCount: number;
   jira: { key: string; url: string } | { banner: true } | { cardOnly: true };
   search: 'synced' | 'waiting' | 'error';
-  searchVersion: number;           // graph_synced_version; shown as "Searchable in Rovo · version {n}" (design 6)
+  searchVersion: number;           // graph_synced_version (design 6); not shown. Once connected, the card says "In Rovo search", "Adding to Rovo search" or "Search sync failed…" from `search`
   joins: { signatureHash: string; errorLine: string; joinedBy: 'exact' | 'fail_together' | 'ai'; reason: string }[];
   runTileIds: string[];            // one per red build in this cause, for the collapse animation
   simulated: boolean;
