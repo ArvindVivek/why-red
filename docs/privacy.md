@@ -23,7 +23,8 @@ All of this lives in Forge SQL and Forge key-value storage, which Atlassian host
   - Build results carry no author names or email addresses.
 - **What it works out from those builds:** the causes, their Jira issue keys, the verdict for each work item, and a log of the comments it wrote.
 - **Settings:** the Jira project and issue type to use, whether AI is on, and the secret your CI uses to send builds. The secret is kept in Forge's encrypted secret storage.
-- **Background job records:** progress for jobs such as loading the sample data. Each one stores the Atlassian account id of the person who started it, so only that person (or a site admin) can see its progress.
+- **Background job records:** progress for jobs such as loading the sample data. Each one stores the Atlassian account id of the person who started it, so only that person (or a site admin) can see its progress. A "Load sample week" job also stores that account id as the sample project's lead.
+- **Closed accounts:** Why Red reports the account ids it stores to Atlassian once a week, as Atlassian requires. When Atlassian says an account was closed, Why Red blanks that id everywhere it stored it.
 - **AI usage records:** the date, model, token counts, cost and a one-way fingerprint of each AI request. The text of the request is not stored.
 - **The sample data you load:** a sample project's work items and issues, recorded so that "Remove sample data" can delete them again.
 

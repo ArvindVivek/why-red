@@ -40,6 +40,10 @@ modules:
     - key: retention
       function: retention-fn
       interval: day
+    # Weekly personal data report (kit contract C20). A trigger key must differ from its function key.
+    - key: privacy-report
+      function: privacy-report-fn
+      interval: week
   # Not deployed until their code lands (design 3.1 holds the full list): jira:issueContext `verdict` (WP-F5),
   # graph:connector `why-red-causes` (WP-F3, shape proven by spikes/sc1-graph), rovo:agent and its action.
   # forge lint rejects a manifest whose resources or prompt files do not exist yet.
@@ -61,6 +65,8 @@ modules:
       handler: index.fiveMinute
     - key: retention-fn
       handler: index.retention
+    - key: privacy-report-fn
+      handler: index.personalData
     - key: app-resolver
       handler: index.appResolver
 resources:
@@ -78,6 +84,8 @@ permissions:
     # The seeder creates and deletes the sample project through the kit. POST and DELETE /rest/api/3/project need
     # manage:jira-configuration; manage:jira-project got "401 scope does not match" live on 2026-12-04.
     - manage:jira-configuration
+    # The weekly personal data report (kit C20). forge lint does not ask for it; the API needs it.
+    - report:personal-data
     # Only if the design 6.7 graph read ships (decided Dec 3; names NOT CHECKED):
     # - read:graph:issue:jira
     # - read:graph:pull-request:external

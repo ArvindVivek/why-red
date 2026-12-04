@@ -18,7 +18,8 @@ import { forgeSecretKvs, readSecret } from './ingest/secret';
 import { makeIngestHandler } from './ingest/webtrigger';
 import { makeFlushComments } from './jobs/flushComments';
 import { makeFiveMinute } from './jobs/fiveMinute';
-import { reaperTrigger } from './kit';
+import { makePersonalDataHandler, reaperTrigger } from './kit';
+import { privacyAdapter } from './privacy/adapter';
 import { makeRetention } from './jobs/retention';
 import { registerAllJobs } from './jobs/registry';
 import { setAppDeps } from './resolvers/appResolver';
@@ -42,6 +43,8 @@ export const flushComments = makeFlushComments(getStore);
 // Forge allows one fiveMinute trigger per app, so the kit reaper and the comment flush share it.
 export const fiveMinute = makeFiveMinute(reaperTrigger, flushComments);
 export const retention = makeRetention(getStore);
+// Weekly personal data report (kit C20): the kit adds kit_job owners; the adapter adds seed-payload leads.
+export const personalData = makePersonalDataHandler(privacyAdapter());
 export const verdictResolver = notReady('verdictResolver');
 export const verdictDynamic = notReady('verdictDynamic');
 export { appResolver } from './resolvers/appResolver';

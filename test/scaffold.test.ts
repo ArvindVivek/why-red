@@ -12,6 +12,7 @@ vi.mock('../src/kitRuntime', async () => {
 });
 vi.mock('../src/kit', () => ({
   jobConsumer: async () => undefined, reaperTrigger: async () => undefined, installTrigger: async () => undefined,
+  makePersonalDataHandler: () => async () => undefined,
 }));
 import { BRAND } from '../src/brand';
 import { kit, setKitRuntime } from '../src/kitAdapter';
@@ -59,6 +60,7 @@ describe('handler map', () => {
     };
     const named = manifest.modules.function.map((f) => f.handler.replace(/^index\./, ''));
     expect(named).toContain('fiveMinute');
+    expect(named).toContain('personalData');
     for (const name of [...named, 'flushComments', 'verdictResolver', 'verdictDynamic', 'onConnectionChange',
       'whyRed', 'kitReaper']) {
       expect(typeof (handlers as Record<string, unknown>)[name]).toBe('function');
@@ -80,6 +82,18 @@ describe('handler map', () => {
     };
     // manage:jira-project is not enough: the live seed got "401 Unauthorized; scope does not match" (2026-12-04).
     expect(manifest.permissions.scopes).toContain('manage:jira-configuration');
+  });
+  it('wires the weekly personal data report (kit C20): its scope, a week trigger, and a trigger key apart from its function', () => {
+    const manifest = parse(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8')) as {
+      permissions: { scopes: string[] };
+      modules: { scheduledTrigger: { key: string; function: string; interval: string }[]; function: { key: string; handler: string }[] };
+    };
+    // forge lint never asks for this scope; the report API refuses without it.
+    expect(manifest.permissions.scopes).toContain('report:personal-data');
+    const fn = manifest.modules.function.find((f) => f.handler === 'index.personalData');
+    const trigger = manifest.modules.scheduledTrigger.find((t) => t.function === fn?.key);
+    expect(trigger?.interval).toBe('week');
+    expect(trigger?.key).not.toBe(fn?.key);
   });
   it('registers the built job types at load', () => {
     expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.evalOnSite']);
