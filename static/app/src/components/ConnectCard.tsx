@@ -6,7 +6,7 @@ import { colors } from '../theme';
 
 // The unconnected card's words, shared with its loading placeholder so the placeholder wraps where the card will.
 export const CONNECT_TITLE = 'Connect to turn on search';
-export const CONNECT_STEPS = `An org admin turns this on once: Atlassian Administration → Apps → Site → Connected apps → ${BRAND.displayName} → Connections → Connect. Give it any nickname.`;
+export const CONNECT_STEPS = `An org admin turns this on once: Atlassian Administration → Connectors → Add connector → ${BRAND.displayName} causes → Connect. Give it any nickname.`;
 export const CONNECT_WHAT = 'Cause summaries become searchable by everyone on this site.';
 export const CONNECT_WITHOUT = 'Everything else works without it. Causes wait in the queue and sync on Connect.';
 

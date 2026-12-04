@@ -191,7 +191,7 @@ describe('ConnectCard', () => {
     render(<ConnectCard connection={{ connected: false, synced: 0, total: 6 }} />);
     const text = screen.getByTestId('connect-card').textContent ?? '';
     expect(text).toContain('Connect to turn on search');
-    expect(text).toContain('Connected apps → Why Red → Connections → Connect. Give it any nickname.');
+    expect(text).toContain('Atlassian Administration → Connectors → Add connector → Why Red causes → Connect. Give it any nickname.');
     expect(text).toContain('Cause summaries become searchable by everyone on this site.');
   });
 
