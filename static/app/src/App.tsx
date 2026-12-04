@@ -49,6 +49,7 @@ export function App() {
   const [limits] = useRemote<Limits>('kit.limits');
   // The empty page has two sets of sample buttons (the empty state and Setup); one lock covers both.
   const [sampleRunning, setSampleRunning] = useState(false);
+  const [progressSlot, setProgressSlot] = useState<HTMLElement | null>(null);
   const [ciRequest, setCiRequest] = useState(0);
   const mainRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLElement>(null);
@@ -102,6 +103,8 @@ export function App() {
               </>
             ) : (
               <>
+                {/* A running Load or Remove shows its progress here, above the numbers it is changing (SampleData). */}
+                <div ref={setProgressSlot} className="sc-job-slot" />
                 {/* The funnel leads, and notices sit under it: it is where the skeleton drew it, whatever else shows. */}
                 <CountStrip counts={o.counts} source={o.source} hasSampleData={o.hasSampleData} />
                 {capped ? <SampleLimitReached /> : null}
@@ -123,7 +126,8 @@ export function App() {
           {o === null ? <ProofSkeleton /> : <ProofStrip evals={o.evals} ai={o.ai} />}
           {o === null ? <SetupSkeleton connected={expectConnected} /> : setup.status === 'ready' ? (
             <SetupPanel setup={setup.data} overview={o} onChanged={refresh} showCi={!isEmpty(o)} aiCapped={capped}
-              sampleLocked={sampleRunning} onSampleRunning={setSampleRunning} resumeSample={!isEmpty(o)} />
+              sampleLocked={sampleRunning} onSampleRunning={setSampleRunning} resumeSample={!isEmpty(o)}
+              progressSlot={isEmpty(o) ? null : progressSlot} />
           ) : (
             <div className="sc-card"><ErrorState align="left" title="Could not load setup. Try again." onRetry={() => reloadSetup()} /></div>
           )}

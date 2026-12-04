@@ -42,7 +42,7 @@ export interface VerdictView {
 //   sendTestPost(): { ok: boolean; message: string }
 //   startSeed({ week: 'A' | 'B' }): { jobId: string }
 //   removeSample(): { jobId: string }
-//   activeSampleJob(): { jobId: string | null }               // the caller's running Load or Remove, after a reload (kit C21)
+//   activeSampleJob(): { jobId: string | null; kind?: 'load' | 'remove' }   // the caller's running Load or Remove, after a reload (kit C21); kind only with a jobId
 //   sendOneMore(): { ok: boolean; message: string }
 //   rescore({ week: 'A' | 'B' }): { jobId: string } | { allowed: false }
 //   plus kit.getJob and kit.limits through registerKitResolvers(resolver)

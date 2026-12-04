@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import Button from '@atlaskit/button/new';
 import Tooltip from '@atlaskit/tooltip';
 import { JobProgress } from '@kit/ui';
@@ -40,11 +41,27 @@ export interface SampleDataProps {
    * locked. Only one set on the page resumes, or the job would show twice.
    */
   resume?: boolean;
+  /**
+   * Where a running Load or Remove shows its progress in the rail layout: the top of the main column, so the page's
+   * half-loaded numbers read as in progress and the bar is in view after a reload. Without it, the rail shows it.
+   */
+  progressSlot?: HTMLElement | null;
+  /** Tells the caller which job runs (null when none), so the Setup row can say "Loading" instead of "Loaded". */
+  onJobChange?: (kind: SampleJobKind | null) => void;
 }
 
+export type SampleJobKind = 'load' | 'remove';
+
+/** The heading over the top-of-page progress. */
+export const JOB_TITLE: Record<SampleJobKind, string> = {
+  load: 'Loading sample data',
+  remove: 'Removing sample data',
+};
+
 /** Design 1.2 Setup (e): Load sample week, Load hold-out week, Send one more failure, Remove sample data. */
-export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail', onGoToCi, locked = false, onRunningChange, resume = false }: SampleDataProps) {
-  const [jobId, setJobId] = useState<string | null>(null);
+export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail', onGoToCi, locked = false, onRunningChange, resume = false, progressSlot = null, onJobChange }: SampleDataProps) {
+  const [job, setJob] = useState<{ id: string; kind: SampleJobKind } | null>(null);
+  const jobId = job?.id ?? null;
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [starting, setStarting] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -63,23 +80,30 @@ export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail',
   // Loading the week replaces the empty state (and this set with it), so let go of the lock on the way out.
   useEffect(() => () => { if (told.current) tell.current?.(false); }, []);
 
+  const tellJob = useRef(onJobChange);
+  useEffect(() => { tellJob.current = onJobChange; });
+  const jobKind = job?.kind ?? null;
+  useEffect(() => { tellJob.current?.(jobKind); }, [jobKind]);
+  useEffect(() => () => tellJob.current?.(null), []);
+
   useEffect(() => {
     if (!resume) return undefined;
     let live = true;
-    invoke<{ jobId?: string | null }>('activeSampleJob').then((r) => {
+    invoke<{ jobId?: string | null; kind?: SampleJobKind }>('activeSampleJob').then((r) => {
       const found = r?.jobId;
-      if (live && typeof found === 'string' && found !== '') setJobId((cur) => cur ?? found);
+      if (!live || typeof found !== 'string' || found === '') return;
+      setJob((cur) => cur ?? { id: found, kind: r.kind === 'remove' ? 'remove' : 'load' });
     }, (e: unknown) => reportError('activeSampleJob', e));
     return () => { live = false; };
   }, [resume]);
 
-  const start = async (fn: string, payload?: Record<string, unknown>): Promise<void> => {
+  const start = async (fn: 'startSeed' | 'removeSample', payload?: Record<string, unknown>): Promise<void> => {
     setNote(null);
     setConfirmRemove(false);
     setStarting(true);
     try {
       const r = await invoke<{ jobId: string } | { allowed: false }>(fn, payload);
-      if ('jobId' in r) setJobId(r.jobId);
+      if ('jobId' in r) setJob({ id: r.jobId, kind: fn === 'removeSample' ? 'remove' : 'load' });
     } catch (e) {
       reportError(fn, e);
       setNote({ ok: false, text: 'That did not start. Try again.' });
@@ -105,10 +129,10 @@ export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail',
 
   const week = (w: Week) => () => { void start('startSeed', { week: w }); };
 
-  const progress = jobId ? (
-    <JobProgress jobId={jobId} onDone={(job) => {
-      setJobId(null);
-      if (job.status === 'failed') setNote({ ok: false, text: 'That did not finish. Try again.' });
+  const progress = job ? (
+    <JobProgress jobId={job.id} onDone={(done) => {
+      setJob(null);
+      if (done.status === 'failed') setNote({ ok: false, text: 'That did not finish. Try again.' });
       onChanged();
     }} />
   ) : null;
@@ -131,9 +155,20 @@ export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail',
     );
   }
 
+  // With a slot, the one progress box moves to the top of the main column under a heading; the row keeps a pointer.
+  const atTop = job && progressSlot ? createPortal(
+    <section className="sc-card sc-job-bar" aria-label={JOB_TITLE[job.kind]} data-testid="sample-job-bar">
+      <h2 className="sc-job-title">{JOB_TITLE[job.kind]}</h2>
+      <p className="sc-sub">{job.kind === 'load' ? 'The numbers below fill in as it goes.' : 'The sample builds and the Jira issues made from them come off this page.'}</p>
+      {progress}
+    </section>,
+    progressSlot,
+  ) : null;
+
   return (
     <div className="sc-stack" style={{ gap: 12 }} data-testid="sample-data">
-      {progress}
+      {atTop}
+      {job && atTop ? <p className="sc-note" role="status">{JOB_TITLE[job.kind]}. Its progress shows at the top of the page.</p> : progress}
       <p className="sc-sub">
         The sample week is real failure logs from eight sample repos, replayed as one week. The hold-out week is a second set of real
         failure logs, with causes the rules had never seen.

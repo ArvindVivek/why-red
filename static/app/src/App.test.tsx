@@ -11,7 +11,7 @@ import { CONNECT_STEPS, CONNECT_TITLE } from './components/ConnectCard';
 import { sourceNote } from './components/CountStrip';
 import { SIMULATED_NOTE } from './components/OutageBanner';
 import { MAX_CARDS, measureLayout, readLayout, readSeen, writeLayout } from './layoutMemory';
-import { jiraLine, SetupPanel } from './components/SetupPanel';
+import { jiraLine, sampleSummary, SetupPanel } from './components/SetupPanel';
 import { ADMIN_ONLY_TIP } from './components/SampleData';
 import { mockInvoke, resetMock, setMockJobMs, setMockLatency } from './mock/overview';
 import { PAGE_CSS } from './theme';
@@ -121,8 +121,12 @@ describe('App', () => {
     render(<App />);
     const strip = await screen.findByTestId('count-strip');
     const main = strip.parentElement as HTMLElement;
-    expect(main.firstElementChild).toBe(strip);
-    expect(Array.from(main.children).map((c) => c.getAttribute('data-testid'))).toEqual(['count-strip', 'outage-banner', 'collapse-slot']);
+    // The job slot is display: contents and empty with no job running, so it draws no box and the funnel still leads.
+    const slot = main.firstElementChild as HTMLElement;
+    expect(slot.className).toBe('sc-job-slot');
+    expect(slot.childElementCount).toBe(0);
+    expect(slot.nextElementSibling).toBe(strip);
+    expect(Array.from(main.children).slice(1).map((c) => c.getAttribute('data-testid'))).toEqual(['count-strip', 'outage-banner', 'collapse-slot']);
     expect(screen.getByTestId('source-note').textContent).toBe('Sample week: real failure logs from eight sample repos, replayed as one week.');
   });
 
@@ -446,6 +450,36 @@ describe('SetupPanel', () => {
     expect(screen.getByRole('button', { name: 'Sample data' }).getAttribute('aria-expanded')).toBe('true');
     expect((screen.getByRole('button', { name: 'Load sample week' }) as HTMLButtonElement).disabled).toBe(true);
     expect(running).toHaveBeenLastCalledWith(true);
+  });
+
+  it('with a top slot, a resumed Remove shows its titled progress at the top and the row never says "Loaded"', async () => {
+    setMockJobMs(60_000);
+    await mockInvoke('removeSample', {});
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    try {
+      render(<SetupPanel setup={{ ...base, isAdmin: true }} overview={{ ...overview, hasSampleData: true }}
+        onChanged={() => undefined} resumeSample progressSlot={slot} />);
+      await waitFor(() => expect(slot.querySelector('[data-testid="sample-job-bar"]')).not.toBeNull());
+      const bar = slot.querySelector('[data-testid="sample-job-bar"]') as HTMLElement;
+      expect(bar.querySelector('h2')?.textContent).toBe('Removing sample data');
+      const row = screen.getByRole('button', { name: 'Sample data' });
+      // The row hears of the job in an effect after the bar's render.
+      await waitFor(() => expect(row.textContent).toContain('Removing…'));
+      expect(row.textContent).not.toContain('Loaded');
+      // The progress is in the slot, so the rail row stays as the person left it and only points there.
+      expect(row.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByText(/Its progress shows at the top of the page/)).toBeTruthy();
+    } finally {
+      slot.remove();
+    }
+  });
+
+  it('names the Sample data row by the running job first, then by what is stored', () => {
+    expect(sampleSummary('load', true)).toBe('Loading…');
+    expect(sampleSummary('remove', true)).toBe('Removing…');
+    expect(sampleSummary(null, true)).toBe('Loaded');
+    expect(sampleSummary(null, false)).toBe('Not loaded');
   });
 
   it('a set that does not resume leaves a running job to the other set', async () => {

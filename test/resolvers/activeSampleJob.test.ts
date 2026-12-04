@@ -25,13 +25,13 @@ describe('activeSampleJob', () => {
   it("returns the caller's running Remove, looked up by the context's account id only", async () => {
     const find = fakeKit({ [`${UNSEED_JOB}|acct-me`]: 'job-remove' });
     // A payload owner is ignored: whoever sends it must not find another person's job.
-    expect(await call({ accountId: 'acct-me' }, { owner: 'acct-other' })).toEqual({ jobId: 'job-remove' });
+    expect(await call({ accountId: 'acct-me' }, { owner: 'acct-other' })).toEqual({ jobId: 'job-remove', kind: 'remove' });
     for (const [, owner] of find.mock.calls) expect(owner).toBe('acct-me');
   });
 
   it('checks Load before Remove and returns the Load when one runs', async () => {
     const find = fakeKit({ [`${SEED_JOB}|acct-me`]: 'job-load' });
-    expect(await call({ accountId: 'acct-me' })).toEqual({ jobId: 'job-load' });
+    expect(await call({ accountId: 'acct-me' })).toEqual({ jobId: 'job-load', kind: 'load' });
     expect(find.mock.calls.map(([type]) => type)).toEqual([SEED_JOB]);
   });
 

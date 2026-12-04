@@ -8,7 +8,7 @@ import { SAMPLE_KEY_PREFIX } from '../../../../src/seed/rewriteKeys';
 import { invoke, reportError } from '../api';
 import { CiSnippets } from './CiSnippets';
 import { ConnectCard } from './ConnectCard';
-import { SampleData } from './SampleData';
+import { SampleData, type SampleJobKind } from './SampleData';
 
 type RowId = 'ci' | 'rovo' | 'ai' | 'jira' | 'sample';
 
@@ -20,6 +20,13 @@ type RowId = 'ci' | 'rovo' | 'ai' | 'jira' | 'sample';
 export function jiraLine(saved: { projectKey: string; issueType: string }, hasSampleData: boolean): string {
   if (saved.projectKey && saved.issueType) return `${saved.projectKey} · ${saved.issueType}`;
   return hasSampleData ? `Sample issues go to ${SAMPLE_KEY_PREFIX}. Yours: not set yet` : 'Not set yet';
+}
+
+/** The Sample data row's summary: a running job wins over what is stored, so a half-loaded week never reads "Loaded". */
+export function sampleSummary(job: SampleJobKind | null, hasSampleData: boolean): string {
+  if (job === 'load') return 'Loading…';
+  if (job === 'remove') return 'Removing…';
+  return hasSampleData ? 'Loaded' : 'Not loaded';
 }
 
 export interface SetupPanelProps {
@@ -35,6 +42,8 @@ export interface SetupPanelProps {
   onSampleRunning?: (running: boolean) => void;
   /** This panel's Sample data set picks up a running Load or Remove after a reload (the empty page's set does otherwise). */
   resumeSample?: boolean;
+  /** The top of the main column, where a running Load or Remove shows its progress (SampleData `progressSlot`). */
+  progressSlot?: HTMLElement | null;
 }
 
 interface PartProps { title: string; summary: string; open: boolean; onToggle: () => void; children: ReactNode }
@@ -65,7 +74,8 @@ function Part({ title, summary, open, onToggle, children }: PartProps) {
  * jobs an admin does once, so each is a closed row under the proof and the causes keep the page. On a site with no
  * builds the CI step is the one thing to do, so the page shows it in the main column and this panel leaves it out.
  */
-export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped = false, sampleLocked = false, onSampleRunning, resumeSample = false }: SetupPanelProps) {
+export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped = false, sampleLocked = false, onSampleRunning, resumeSample = false, progressSlot = null }: SetupPanelProps) {
+  const [sampleJob, setSampleJob] = useState<SampleJobKind | null>(null);
   const [aiMode, setAiMode] = useState(setup.aiMode);
   const [projectKey, setProjectKey] = useState(setup.projectKey ?? '');
   const [issueType, setIssueType] = useState(setup.issueTypeName ?? '');
@@ -142,11 +152,11 @@ export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped
         </div>
         {noteFor('jira')}
       </Part>
-      <Part title="Sample data" summary={overview.hasSampleData ? 'Loaded' : 'Not loaded'} open={open.sample} onToggle={toggle('sample')}>
+      <Part title="Sample data" summary={sampleSummary(sampleJob, overview.hasSampleData)} open={open.sample} onToggle={toggle('sample')}>
         <SampleData hasSampleData={overview.hasSampleData} isAdmin={setup.isAdmin} onChanged={onChanged}
-          locked={sampleLocked} resume={resumeSample} onRunningChange={(running) => {
-            // A Load or Remove picked up after a reload opens the row, so its progress shows instead of a closed row.
-            if (running) setOpen((o) => (o.sample ? o : { ...o, sample: true }));
+          locked={sampleLocked} resume={resumeSample} progressSlot={progressSlot} onJobChange={setSampleJob} onRunningChange={(running) => {
+            // Without a top slot, a Load or Remove picked up after a reload opens the row, so its progress shows.
+            if (running && !progressSlot) setOpen((o) => (o.sample ? o : { ...o, sample: true }));
             onSampleRunning?.(running);
           }} />
       </Part>

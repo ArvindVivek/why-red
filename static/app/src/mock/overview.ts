@@ -278,7 +278,7 @@ function handle(name: string, payload: Record<string, unknown>): unknown {
     case 'removeSample': return startJob('remove');
     case 'activeSampleJob': {
       const running = [...state.jobs.keys()].reverse().find((id) => jobStatus(id).status === 'running');
-      return { jobId: running ?? null };
+      return running ? { jobId: running, kind: state.jobs.get(running)?.kind === 'remove' ? 'remove' : 'load' } : { jobId: null };
     }
     // The real resolver's words (ONE_MORE_MESSAGES.sent in src/seed/oneMore.ts), so the captured screen is the real one.
     case 'sendOneMore': state.extraFailures += 1; return { ok: true, message: 'Sent. The comment shows on the sample issue within a few minutes.' };

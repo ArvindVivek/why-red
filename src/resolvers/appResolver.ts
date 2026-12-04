@@ -279,7 +279,8 @@ export function createAppResolver(deps: () => Partial<AppDeps> = () => installed
     if (!owner) return { jobId: null };
     for (const type of SAMPLE_JOB_TYPES) {
       const found = await kit().findActiveJob(type, owner);
-      if (found) return { jobId: found.jobId };
+      // The kind names the page's progress bar ("Loading" or "Removing") after a reload.
+      if (found) return { jobId: found.jobId, kind: type === UNSEED_JOB ? 'remove' : 'load' };
     }
     return { jobId: null };
   });

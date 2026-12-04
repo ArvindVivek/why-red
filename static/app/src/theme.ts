@@ -287,6 +287,11 @@ export const PAGE_CSS = `${SHELL_CSS}
 .sc-note.warn { background: ${colors.bgWarning}; }
 .sc-btns { display: flex; flex-wrap: wrap; gap: ${space.s100}; }
 .sc-empty-progress { width: min(440px, 76vw); text-align: left; }
+/* The slot takes no box (and so no flex gap) until a Load or Remove puts its progress there. */
+.sc-job-slot { display: contents; }
+.sc-job-bar { display: flex; flex-direction: column; gap: ${space.s100}; border-left: 3px solid var(${ACCENT_VAR}); }
+.sc-job-title { font: ${fonts.headingSmall}; margin: 0; color: ${colors.text}; }
+.sc-job-bar > .sc-sub { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* A placeholder bar: last in the sheet, so it can stand on any text class and keep that class's line height. */
