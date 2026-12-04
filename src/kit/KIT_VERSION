@@ -1,7 +1,7 @@
 {
-  "tag": "v0.2.2",
-  "commit": "a0ffece2683409486dd4b89e20df7b047577b2c6",
-  "date": "2026-12-04T01:11:50-08:00",
+  "tag": "v0.2.3",
+  "commit": "4089a6859fbe7c3b911310980f025f77296d0bb2",
+  "date": "2026-12-04T01:40:09-08:00",
   "files": {
     "scripts/sync-kit.mjs": "44ba36207275dfe5306f0b66ccd32b0373776227a65ae20e0ff7e6ad9adcbeb7",
     "src/kit/ai-switch.ts": "c8ddee85234e3ae21fced89c8b61dbf055fb77be45cba6a885a79831ddf74fa0",
@@ -48,7 +48,7 @@
     "src/kit/testing/node.ts": "47ead8cd54027f71f87e2e94564c3aa5b251558beeb98b13fafad56f7cfb4fdb",
     "src/kit/testing/sql.ts": "d3fc40e2aa839c8b9e3a5856787d639b1d0d05d3278ef2db6da28c6d184a6297",
     "src/kit/types.ts": "9f3205c8b5dab71a004397c0b944c7e7170550c0a3507470dd8670537b7e200b",
-    "src/kit/ui/AppShell.tsx": "0fdf8cd865070305741b61a825235eca5bdcb5db63cfc51171a26f448f85cf77",
+    "src/kit/ui/AppShell.tsx": "4d1256c4b46c86711bc543b36078e87dbf3f0d2b568a0596a52b4fac044cfb99",
     "src/kit/ui/EmptyState.tsx": "922ea25203269da13565670f7a94fe4e4c3c3cd8f19ddb2c12569cddaeaad15b",
     "src/kit/ui/ErrorState.tsx": "47246430101039302c76cc1d3cb9a22d7fd55ce42a45f6d6aea910b0d7b589de",
     "src/kit/ui/JobProgress.tsx": "341206b426019e390f372ead92639b4cc6c5a04461b7e809638d871b611c9cab",

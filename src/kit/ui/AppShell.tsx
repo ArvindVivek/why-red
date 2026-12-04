@@ -18,6 +18,13 @@ export interface AppShellProps {
    * It never sets a minimum height; `minHeight` and `padding` still win when passed.
    */
   compact?: boolean;
+  /**
+   * v0.2.3. Leave out the title and accent mark, for a page where Jira or Confluence already shows
+   * the app's name above it. `title` then names the content region for screen readers. Actions
+   * still show, right-aligned on their own row; with no actions there is no header at all, and the
+   * content starts at the padding edge.
+   */
+  hideTitle?: boolean;
 }
 
 // The page itself: no browser margin, and the themed background, text color and font on the body, so
@@ -32,7 +39,7 @@ const BASE_PAGE_CSS =
  * so every token follows the person's light or dark setting. Put `<LimitsLine />` in `children`
  * where the app wants it.
  */
-export function AppShell({ accent: accentColor, title, actions, children, minHeight, padding, compact = false }: AppShellProps) {
+export function AppShell({ accent: accentColor, title, actions, children, minHeight, padding, compact = false, hideTitle = false }: AppShellProps) {
   useEffect(() => {
     // Tokens only resolve once the theme is enabled. A failure leaves the light fallbacks in place.
     view.theme.enable().catch((e: unknown) => console.error('[forge-agent-kit/ui] theme.enable failed', e));
@@ -49,8 +56,15 @@ export function AppShell({ accent: accentColor, title, actions, children, minHei
   } as CSSProperties;
 
   const actionsBox = actions ? <div style={{ display: 'flex', alignItems: 'center', gap: space.s100 }}>{actions}</div> : null;
-  // Compact: a short vertical accent mark beside a small title, all on one row.
-  const header = compact ? (
+  // Hidden title: only the actions, right-aligned, with the same gap below as the visible header.
+  const header = hideTitle ? (
+    actionsBox && (
+      <header style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: compact ? space.s150 : space.s300 }} data-kit-hidden-title="">
+        {actionsBox}
+      </header>
+    )
+  ) : compact ? (
+    // Compact: a short vertical accent mark beside a small title, all on one row.
     <header style={{ marginBottom: space.s150 }} data-kit-compact="">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space.s150, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: space.s100, minWidth: 0 }}>
@@ -78,7 +92,7 @@ export function AppShell({ accent: accentColor, title, actions, children, minHei
       <style data-kit-base-css="">{BASE_PAGE_CSS}</style>
       <div style={root} data-testid="kit-app-shell">
         {header}
-        <main>{children}</main>
+        <main aria-label={hideTitle ? title : undefined}>{children}</main>
       </div>
     </>
   );
