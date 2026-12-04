@@ -14,6 +14,9 @@ function failed(what: string, status: number): Error {
 // Why 50: the page size the servicedesk list accepts without a cap surprise; one page covers any
 // demo site, and the loop below follows isLastPage for the rest.
 const PAGE_SIZE = 50;
+// Why 300: long enough for JSM's "Please provide a value for required field '<label>'" with a
+// long label, short enough to keep a log line readable.
+const ERROR_TEXT_MAX = 300;
 
 /** Map a project key to its service desk id by reading the service desk list (not a search). */
 export async function getServiceDeskId(projectKey: string): Promise<string> {
@@ -40,7 +43,13 @@ export async function createRequest(serviceDeskId: string, fields: RequestFields
     headers: JSON_HEADERS,
     body: JSON.stringify(payload),
   });
-  if (r.status !== 200 && r.status !== 201) throw failed('create request', r.status);
+  if (r.status !== 200 && r.status !== 201) {
+    // JSM names the missing field only in errorMessage (live, 2026-12-04: the external template's
+    // request type needs a description, though its field list marks only summary as required).
+    const reply = (await r.json().catch(() => null)) as { errorMessage?: unknown } | null;
+    const why = typeof reply?.errorMessage === 'string' ? `: ${reply.errorMessage.slice(0, ERROR_TEXT_MAX)}` : '';
+    throw new Error(`seed: create request failed (status ${r.status})${why}`);
+  }
   const body = (await r.json().catch(() => null)) as { issueId?: unknown } | null;
   if (!body || (typeof body.issueId !== 'string' && typeof body.issueId !== 'number')) throw new Error('seed: create request reply had no issueId');
   return String(body.issueId);

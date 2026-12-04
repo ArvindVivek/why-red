@@ -57,6 +57,7 @@ export {
   removeAll,
   ensureSpace,
   getServiceDeskId,
+  ensureServiceDesk,
   ensureComment,
 } from './seed';
 

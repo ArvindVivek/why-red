@@ -140,6 +140,9 @@ export const LOCK_WAIT_MAX_MS = 200;
 // After this long without the lock, checkAndReserve refuses the call, and the bookkeeping writes
 // (record, release) go ahead unlocked so no usage is lost.
 export const LOCK_GIVE_UP_MS = 1_500;
+// When the spend check still finds the lock busy, generateJSON waits this long and checks once
+// more (about 2 s more in all) before failing closed as provider_error, never as cap_reached.
+export const LOCK_BUSY_RETRY_MS = 300;
 
 // ---- Answer cache (contract C6) ----
 
@@ -158,6 +161,18 @@ export const JOB_MAX_ATTEMPTS = 3;
 export const HEARTBEAT_STALE_S = 360;
 // A queued job that has not started in 10 minutes lost its event; the reaper re-sends it.
 export const QUEUED_STALE_S = 600;
+// A job never claimed (step 0, attempt 0) normally starts within seconds. Live (2026-12-04) the
+// first push after a deploy or install failed 3 times of 3, and 600 s plus the 5-minute reaper
+// cadence left a judge's first click waiting 11 to 15 minutes. So the reaper resends such a job
+// after 60 s, and kit.getJob, polled every few seconds while someone watches, resends it after
+// 20 s: long enough that a normally delivered event has already claimed the job, and a duplicate
+// event is dropped by the claim anyway.
+export const UNSTARTED_STALE_S = 60;
+export const UNSTARTED_RESEND_S = 20;
+// Tries for one queue push and the waits between them: about 1.5 s in all, cheap inside a
+// resolver's 25 s, and it rides out a one-off push error without waiting for any resend.
+export const PUSH_TRIES = 3;
+export const PUSH_BACKOFF_MS = [400, 1_200] as const;
 // Two re-queues are enough to ride out a platform hiccup; a third means the job is broken.
 export const REAP_MAX_TIMES = 2;
 // One reaper pass stays far inside its function timeout.

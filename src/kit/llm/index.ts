@@ -10,13 +10,14 @@ import {
   costUsd,
   CUT_OFF_RETRY_FACTOR,
   JOB_ATTEMPT_TIMEOUT_MS,
+  LOCK_BUSY_RETRY_MS,
   readEnv,
   RESOLVER_ATTEMPT_TIMEOUT_MS,
   ROVO_ATTEMPT_MAX_MS,
   ROVO_MIN_RETRY_MS,
   THINKING_HEADROOM,
 } from '../config';
-import { now } from '../internal/clock';
+import { now, sleep } from '../internal/clock';
 import { currentJob, currentRovoDeadline, reportPrompt } from '../internal/context';
 import { getAiEnabled } from '../ai-switch';
 import { callPromptHash } from '../internal/hash';
@@ -46,6 +47,8 @@ function fail(reason: FailReason): { ok: false; reason: FailReason } {
   return { ok: false, reason };
 }
 
+// The AI path logs the error name only, never its message (unlike errorFields elsewhere): a
+// JSON.parse or SDK error message can quote the model's answer (CLAUDE.md rule 2).
 function errorName(e: unknown): string {
   const name = (e as { name?: unknown } | null)?.name;
   return typeof name === 'string' ? name : 'Error';
@@ -199,11 +202,22 @@ async function runPipeline<T>(req: LlmRequest): Promise<LlmResult<T>> {
     const inEst = inputEstimate(attemptReq);
     const est = inEst + maxOut + headroom;
     let allowed: boolean;
+    let busy: true | undefined;
     try {
-      ({ allowed } = await checkAndReserve(installId, est));
+      ({ allowed, busy } = await checkAndReserve(installId, est));
+      // A busy spend lock is contention, not a spent budget: wait a moment and ask once more.
+      if (busy) {
+        await sleep(LOCK_BUSY_RETRY_MS);
+        ({ allowed, busy } = await checkAndReserve(installId, est));
+      }
     } catch (e) {
       capFailure('cap check', e);
       return finish('provider_error');   // production: fail closed, no unchecked call
+    }
+    if (busy) {
+      // Still busy: fail closed without a call, and never say the budget is spent.
+      logSafe('llm', 'spend lock busy; no call made', { job: req.job });
+      return finish('provider_error');
     }
     if (!allowed) {
       logSafe('llm', 'cap reached', { job: req.job });

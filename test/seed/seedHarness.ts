@@ -4,14 +4,17 @@ import type { KitRuntime } from '../../src/kitAdapter';
 import { setKitRuntime } from '../../src/kitAdapter';
 import { rulesOnlyCauseAi } from '../../src/ai/rulesOnlyCauseAi';
 import { registerProcessRun } from '../../src/jobs/processRun';
-import { registerSeedJobs, SEED_JOB } from '../../src/seed/seedJob';
+import { registerSeedJobs, SEED_JOB, type SeedPayload } from '../../src/seed/seedJob';
 import type { SampleWeek, Week } from '../../src/seed/weeks';
 import { DEFAULT_SETTINGS, type AppSettings, type SettingsKvs } from '../../src/settings';
 import { memoryStore } from '../../src/store/memoryStore';
 import { makeFakeKit } from '../jira/fakeStore';
 import { makeFakeJobs } from '../jobs/fakeJobs';
 
-export function memoryKv(): SettingsKvs & { data: Map<string, unknown> } {
+/** The account id the harness seeds as (the person who clicked "Load sample week"). */
+export const SEED_LEAD = 'acct-lead-1';
+
+export function memoryKv():SettingsKvs & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
   return {
     data,
@@ -27,8 +30,11 @@ export function seedHarness(opts: { settings?: AppSettings; loadWeek?: (w: Week)
   const jobs = makeFakeJobs();
   const projects: string[] = [];
   const removals: string[] = [];
+  /** The lead account id of every ensureProject call. */
+  const leads: string[] = [];
   const seedKit: Partial<KitRuntime> = {
-    async ensureProject(key) {
+    async ensureProject(key, _name, _type, leadAccountId) {
+      leads.push(leadAccountId);
       if (!projects.includes(key)) projects.push(key);
       return { id: '10000', key };
     },
@@ -51,9 +57,10 @@ export function seedHarness(opts: { settings?: AppSettings; loadWeek?: (w: Week)
 
   /** Runs sc.seed for a week as a fresh job, the way a load after the idempotency window would. */
   async function seed(week: Week = 'A', idemKey = `seed:${week}:${jobs.jobs.length}`): Promise<string> {
-    const { jobId } = await jobs.runtime.enqueue!(SEED_JOB, { week }, idemKey);
+    const payload: SeedPayload = { week, lead: SEED_LEAD };
+    const { jobId } = await jobs.runtime.enqueue!(SEED_JOB, payload, idemKey);
     await jobs.run(jobId);
     return jobId;
   }
-  return { store, kv, jira, jobs, projects, removals, seed };
+  return { store, kv, jira, jobs, projects, removals, leads, seed };
 }

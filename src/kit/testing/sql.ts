@@ -18,11 +18,17 @@
 //    Unmatched statements return { rows: [] } for SELECT and { rows: { affectedRows: 0 } } otherwise.
 import { isDuplicateKeyError } from '../internal/sql';
 
-/** The error Forge SQL raises on a unique-key clash; isDuplicateKeyError() recognizes it. */
+/**
+ * The error Forge SQL raises on a unique-key clash, in its live shape (On Notice, cg26-build,
+ * 2026-12-04): the top level says only 'Unknown SQL execution error', and the MySQL detail is in
+ * context.debug. isDuplicateKeyError() recognizes it.
+ */
 export function duplicateKeyError(table: string, key: string): Error {
-  const e = new Error(`Duplicate entry '${key}' for key '${table}'`) as Error & { code: string };
-  e.name = 'ForgeSQLAPIError';
+  const e = new Error('Unknown SQL execution error') as Error & { code: string; context: unknown };
   e.code = 'SQL_EXECUTION_ERROR';
+  e.context = {
+    debug: { message: `ERROR 1062 (23000): Duplicate entry '?' for key '${table}.${key}'`, code: 'ER_DUP_ENTRY', errno: 1062 },
+  };
   return e;
 }
 

@@ -25,7 +25,8 @@ export const SEED_CHUNK = 25;
 export const SAMPLE_PROJECT_NAME = 'Shop (sample)';
 const WORK_ITEM_TYPE = 'Task';
 
-export interface SeedPayload { week: Week }
+/** `lead`: the account id of the person who clicked, the sample project's lead. */
+export interface SeedPayload { week: Week; lead: string }
 export interface SeedState {
   keys: Record<string, string>;
   /** Newest event time ingested so far; the comment step uses it as "now". */
@@ -55,48 +56,13 @@ function weekOrThrow(load: (week: Week) => SampleWeek | null, week: Week): Sampl
   return data;
 }
 
-// TODO(kit 0.1.2): drop once the kit's ensureProject stops calling asUser inside a job.
 /**
- * Runs in the resolver, before the job starts. The kit's ensureProject reads the person who clicked (the project lead)
- * with asUser, which a queue consumer cannot do: live on 2026-12-04 every seed failed at step 1 with "401 -
- * AUTH_TYPE_UNAVAILABLE" from src/kit/seed/jira.ts:80. Made here, the project is recorded, so step 1 only finds it.
+ * Step 1. Loading the other week first removes it: "Load hold-out week" replaces Week A (design 7).
+ * `leadAccountId` is the person who clicked, read in the resolver: a job step has no user (kit v0.2.0 ensureProject).
  */
-export function ensureSampleProject(): Promise<unknown> {
-  return inSeedScope(true, () => kit().ensureProject(SAMPLE_KEY_PREFIX, SAMPLE_PROJECT_NAME, 'software'));
-}
-
-// TODO(kit 0.1.2): once isDuplicateKeyError reads context.debug, recheck whether the seed2 key is still needed.
-/** Where the last seed start is remembered, so a load whose job failed can start again. */
-export const SEED_LAST_KV = 'sc:seed:last';
-interface LastSeed { base: string; tries: number; jobId: string }
-
-export interface StartSeedDeps {
-  kv: SettingsKvs;
-  /** The kit's backend getJob status for a job id ('failed' for an unknown id). */
-  jobStatus(jobId: string): Promise<string>;
-  enqueue(idemKey: string): Promise<{ jobId: string }>;
-}
-
-/**
- * Enqueues the seed job under `base` (one key per week, install and seed generation, so a double click starts one
- * job). A failed job keeps its key for good, and enqueue with that key returns the dead job, so after a failure
- * the next start adds a try number to the key.
- */
-export async function enqueueSeed(base: string, deps: StartSeedDeps): Promise<{ jobId: string }> {
-  const last = (await deps.kv.get(SEED_LAST_KV)) as LastSeed | null | undefined;
-  let tries = 0;
-  if (last && last.base === base) {
-    tries = last.tries;
-    if ((await deps.jobStatus(last.jobId)) === 'failed') tries += 1;
-  }
-  const out = await deps.enqueue(tries > 0 ? `${base}:try${tries}` : base);
-  const record: LastSeed = { base, tries, jobId: out.jobId };
-  await deps.kv.set(SEED_LAST_KV, record);
-  return out;
-}
-
-/** Step 1. Loading the other week first removes it: "Load hold-out week" replaces Week A (design 7). */
-export async function setUpSample(store: Store, data: SampleWeek, kv: SettingsKvs): Promise<Record<string, string>> {
+export async function setUpSample(
+  store: Store, data: SampleWeek, kv: SettingsKvs, leadAccountId: string,
+): Promise<Record<string, string>> {
   const other = sourceOf(data.week === 'A' ? 'B' : 'A');
   // Checked first: removeSource also sweeps causes with no failures left (merged-away ones too), so calling it when
   // the other week is absent would change a loaded week and break "a second load is a no-op".
@@ -105,7 +71,7 @@ export async function setUpSample(store: Store, data: SampleWeek, kv: SettingsKv
     await kit().removeAll(BRAND.seedTag);
   }
   const keys = await inSeedScope(true, async () => {
-    await kit().ensureProject(SAMPLE_KEY_PREFIX, SAMPLE_PROJECT_NAME, 'software');
+    await kit().ensureProject(SAMPLE_KEY_PREFIX, SAMPLE_PROJECT_NAME, 'software', leadAccountId);
     const out: Record<string, string> = {};
     for (const wi of sampleWorkItems(data.payloads)) {
       const created = await kit().ensureIssue(wi.externalKey, {
@@ -181,7 +147,7 @@ export function registerSeedJobs(deps: SeedDeps): void {
       name: 'Making the sample project',
       async run(ctx) {
         const data = weekOrThrow(load, ctx.payload.week);
-        const keys = await setUpSample(await deps.getStore(), data, deps.kv);
+        const keys = await setUpSample(await deps.getStore(), data, deps.kv, ctx.payload.lead);
         return { keys, newestAt: null, processed: 0, duplicates: 0 };
       },
     },

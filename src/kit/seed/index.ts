@@ -4,7 +4,7 @@
 import { now } from '../internal/clock';
 import { currentSeedTag } from '../internal/context';
 import { newId } from '../internal/hash';
-import { logWarn } from '../internal/log';
+import { errorFields, logWarn } from '../internal/log';
 import { isDuplicateKeyError } from '../internal/sql';
 import type { IssueFields, RequestFields } from '../types';
 import * as confluence from './confluence';
@@ -67,7 +67,7 @@ async function discard(spec: EnsureSpec, objectId: string): Promise<void> {
   try {
     await spec.remove(objectId);
   } catch (e) {
-    logWarn('seed', 'could not delete an object that lost a create race', { type: spec.type, objectId, error: e instanceof Error ? e.name : 'error' });
+    logWarn('seed', 'could not delete an object that lost a create race', { type: spec.type, objectId, ...errorFields(e) });
   }
 }
 
@@ -76,7 +76,17 @@ async function discard(spec: EnsureSpec, objectId: string): Promise<void> {
  * remembered per call: the create reply or the exists check hands it over, and a lost race falls
  * back to one more read of the winner's object.
  */
-export async function ensureProject(key: string, name: string, type: 'software' | 'service_desk'): Promise<{ id: string; key: string }> {
+export async function ensureProject(
+  key: string,
+  name: string,
+  type: 'software' | 'service_desk',
+  leadAccountId: string,
+): Promise<{ id: string; key: string }> {
+  // Seeding runs in a job step, where asUser() fails (PROXY_ERR, live 2026-12-04), so the lead's
+  // account id comes from the resolver (req.context.accountId) through the job payload.
+  if (typeof leadAccountId !== 'string' || leadAccountId === '' || leadAccountId === 'undefined') {
+    throw new Error('seed: ensureProject needs the lead account id (req.context.accountId from the resolver)');
+  }
   const keys = new Map<string, string>();
   const id = await ensure({
     key,
@@ -89,7 +99,7 @@ export async function ensureProject(key: string, name: string, type: 'software' 
     },
     // The project lead is the person who clicked (contract C13).
     create: async () => {
-      const created = await jira.createProject(key, name, type, await jira.getClickerAccountId());
+      const created = await jira.createProject(key, name, type, leadAccountId);
       keys.set(created.id, created.key);
       return created.id;
     },
@@ -157,6 +167,28 @@ export function ensureRequest(externalKey: string, serviceDeskId: string, fields
 
 export function getServiceDeskId(projectKey: string): Promise<string> {
   return jsm.getServiceDeskId(projectKey);
+}
+
+/**
+ * A service desk to seed requests into: create (or reuse) the project `key` with the external JSM
+ * template, and if that fails, fall back to the existing desk of `fallbackProjectKey` (a site whose
+ * JSM refuses the template, or an app without project scopes). `created` says which one it is;
+ * only a created project is removed by removeAll.
+ */
+export async function ensureServiceDesk(
+  key: string,
+  name: string,
+  leadAccountId: string,
+  fallbackProjectKey?: string,
+): Promise<{ deskId: string; projectKey: string; created: boolean }> {
+  try {
+    const project = await ensureProject(key, name, 'service_desk', leadAccountId);
+    return { deskId: await jsm.getServiceDeskId(project.key), projectKey: project.key, created: true };
+  } catch (e) {
+    if (fallbackProjectKey === undefined || fallbackProjectKey === '') throw e;
+    logWarn('seed', 'service project create failed; using the existing desk', { fallbackProjectKey, ...errorFields(e) });
+    return { deskId: await jsm.getServiceDeskId(fallbackProjectKey), projectKey: fallbackProjectKey, created: false };
+  }
 }
 
 export async function ensureComment(
@@ -241,7 +273,7 @@ export async function removeAll(seedTag: string): Promise<{ removed: number }> {
         }
       } catch (e) {
         // The row stays recorded, so a second click finishes the job.
-        logWarn('seed', 'could not delete a seeded object', { type: row.type, objectId: row.object_id, error: e instanceof Error ? e.message : 'error' });
+        logWarn('seed', 'could not delete a seeded object', { type: row.type, objectId: row.object_id, ...errorFields(e) });
       }
     }
   }

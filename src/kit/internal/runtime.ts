@@ -23,12 +23,18 @@ export interface KitRuntime {
 /**
  * The invoking user's account id from the Forge runtime (`aaid`). This is a fallback for
  * enqueue() when the app does not pass the owner; apps should pass `req.context.accountId`.
- * Any error, or no user (a trigger or a consumer), gives undefined. Live check pending.
+ * Any error, or no user (a trigger or a consumer), gives undefined.
+ *
+ * Verified live (harness, 2026-12-03): with a user it is the account id; with none (a web
+ * trigger, a consumer) the runtime sets the string "undefined", not a missing value, so the
+ * placeholder strings are rejected too. Exported for its unit test only.
  */
-function forgeAccountId(): string | undefined {
+export function forgeAccountId(): string | undefined {
   try {
     const aaid = __getRuntime().aaid;
-    return typeof aaid === 'string' && aaid !== '' ? aaid : undefined;
+    return typeof aaid === 'string' && aaid !== '' && aaid !== 'undefined' && aaid !== 'null'
+      ? aaid
+      : undefined;
   } catch {
     return undefined;
   }

@@ -26,7 +26,18 @@ export type JobRow = {
 export interface JobStore {
   /** Insert a new row. Throws Forge SQL's duplicate-key error when idemKey already exists. */
   insert(row: JobRow): Promise<void>;
-  findIdByIdemKey(idemKey: string): Promise<string | null>;
+  /** The job holding `idemKey`, with its status, or null. */
+  findByIdemKey(idemKey: string): Promise<{ id: string; status: JobRow['status'] } | null>;
+  /**
+   * Free a finished job's idem key so a new job can take it: set it to `retired:<id>`, guarded on
+   * the key and on status done or failed. Returns the number of rows changed.
+   */
+  retireIdemKey(id: string, idemKey: string): Promise<number>;
+  /**
+   * The early resend for a job whose first event never arrived: bump updated_at, guarded on status
+   * queued, step 0, attempt 0 (never claimed) and updated_at before `before`. Returns rows changed.
+   */
+  touchUnstarted(id: string, at: number, before: number): Promise<number>;
   get(id: string): Promise<JobRow | null>;
   /**
    * The guarded claim (contract C10): status -> running, heartbeat -> at, attempt + 1, only when
@@ -44,8 +55,11 @@ export interface JobStore {
   /** A failed attempt that will be retried: back to queued, attempt kept. */
   requeue(id: string, at: number): Promise<void>;
   fail(id: string, message: string, at: number): Promise<void>;
-  /** Running with heartbeat before runningBefore, or queued and untouched since queuedBefore. */
-  findStale(runningBefore: number, queuedBefore: number, limit: number): Promise<JobRow[]>;
+  /**
+   * Running with heartbeat before runningBefore, queued and untouched since queuedBefore, or never
+   * started (step 0, attempt 0) and untouched since unstartedBefore.
+   */
+  findStale(runningBefore: number, queuedBefore: number, unstartedBefore: number, limit: number): Promise<JobRow[]>;
   /** The reaper's re-queue: reaped + 1, status queued, guarded on the reaped count it read. */
   markReaped(id: string, reapedSeen: number, at: number): Promise<number>;
 }
@@ -110,9 +124,25 @@ export const jobStore: JobStore = {
     );
   },
 
-  async findIdByIdemKey(idemKey) {
-    const rows = await select('SELECT id FROM kit_job WHERE idem_key = ? LIMIT 1', idemKey);
-    return rows[0]?.id ?? null;
+  async findByIdemKey(idemKey) {
+    const rows = await select('SELECT id, status FROM kit_job WHERE idem_key = ? LIMIT 1', idemKey);
+    return rows[0] ? { id: rows[0].id, status: rows[0].status as JobRow['status'] } : null;
+  },
+
+  async retireIdemKey(id, idemKey) {
+    const result = await run(
+      "UPDATE kit_job SET idem_key = ? WHERE id = ? AND idem_key = ? AND status IN ('done', 'failed')",
+      `retired:${id}`, id, idemKey,
+    );
+    return affectedRows(result);
+  },
+
+  async touchUnstarted(id, at, before) {
+    const result = await run(
+      "UPDATE kit_job SET updated_at = ? WHERE id = ? AND status = 'queued' AND step = 0 AND attempt = 0 AND updated_at < ?",
+      toSqlDate(at), id, toSqlDate(before),
+    );
+    return affectedRows(result);
   },
 
   async get(id) {
@@ -159,15 +189,16 @@ export const jobStore: JobStore = {
     );
   },
 
-  async findStale(runningBefore, queuedBefore, limit) {
-    // LIMIT is a kit constant, not user input; it is inlined because some MySQL front ends reject
-    // a bound LIMIT parameter.
+  async findStale(runningBefore, queuedBefore, unstartedBefore, limit) {
+    // LIMIT is a kit constant, not user input. It is inlined because Forge SQL refuses a bound
+    // LIMIT parameter (ER_WRONG_ARGUMENTS 1210, seen live); src/sql-text.test.ts guards this.
     const n = Math.max(1, Math.trunc(limit));
     const rows = await select(
       `SELECT ${COLUMNS} FROM kit_job ` +
         "WHERE (status = 'running' AND heartbeat_at < ?) OR (status = 'queued' AND updated_at < ?) " +
+        "OR (status = 'queued' AND step = 0 AND attempt = 0 AND updated_at < ?) " +
         `ORDER BY updated_at LIMIT ${n}`,
-      toSqlDate(runningBefore), toSqlDate(queuedBefore),
+      toSqlDate(runningBefore), toSqlDate(queuedBefore), toSqlDate(unstartedBefore),
     );
     return rows.map(toRow);
   },

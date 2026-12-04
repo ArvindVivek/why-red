@@ -1,6 +1,6 @@
 // Confluence REST calls for the seeder (contract C13, design section 7). Pure HTTP.
-// UNVERIFIED until the dev-site spike (design section 7): space create and delete use the v1
-// endpoints (/wiki/rest/api/space), pages use v2 (/wiki/api/v2/pages).
+// Checked live on cg26-build (2026-12-04): space create and delete use the v1 endpoints
+// (/wiki/rest/api/space); the space check and pages use v2 (/wiki/api/v2/spaces, /pages).
 import { asApp, route } from '@forge/api';
 
 const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
@@ -20,11 +20,18 @@ export async function createSpace(key: string, name: string): Promise<string> {
   return key;
 }
 
+/**
+ * v2 lookup by key: an empty result means gone. Live (StillTrue, 2026-12-04) the v1
+ * GET /wiki/rest/api/space/{key} answers 410 Gone when called as the app, so v0.1.1's ensureSpace
+ * failed on every rerun.
+ */
 export async function spaceExists(key: string): Promise<boolean> {
-  const r = await asApp().requestConfluence(route`/wiki/rest/api/space/${key}`, { headers: { Accept: 'application/json' } });
-  if (r.status === 200) return true;
+  const r = await asApp().requestConfluence(route`/wiki/api/v2/spaces?keys=${key}`, { headers: { Accept: 'application/json' } });
   if (r.status === 404) return false;
-  throw failed('check space', r.status);
+  if (r.status !== 200) throw failed('check space', r.status);
+  const body = (await r.json().catch(() => null)) as { results?: { key?: unknown }[] } | null;
+  if (!body || !Array.isArray(body.results)) throw new Error('seed: check space reply had no results');
+  return body.results.some((s) => s.key === key);
 }
 
 /** The delete is a long task on Confluence's side: 202 means accepted, which counts as removed. */

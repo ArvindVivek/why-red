@@ -12,7 +12,7 @@ import { EVAL_ON_SITE_JOB, evalIdemKey, evalSetId, onSiteEval } from './jobs/eva
 import { kit } from './kitAdapter';
 import type { AppDeps, OverviewCtx, SetupInput } from './resolvers/appResolver';
 import { sendOneMore } from './seed/oneMore';
-import { enqueueSeed, ensureSampleProject, SEED_JOB } from './seed/seedJob';
+import { SEED_JOB, type SeedPayload } from './seed/seedJob';
 import { seedGeneration, UNSEED_JOB, unseedIdemKey } from './seed/unseed';
 import { loadWeek, type Week } from './seed/weeks';
 import { causeAiFor, forgeSettingsKvs, loadSettings, saveSettings } from './settings';
@@ -84,19 +84,19 @@ async function overviewContext(): Promise<OverviewCtx> {
 /** Design 3.3: `seed:{week}:{installId}`, plus the removal count so a load after "Remove sample data" runs again. */
 async function seedIdemKey(week: Week): Promise<string> {
   const gen = await seedGeneration(forgeSettingsKvs());
-  // "seed2": a "seed:" key may belong to a job that died before enqueueSeed kept a record of it (the asUser failure,
-  // 2026-12-04), and the kit's duplicate check misses Forge SQL's error shape, so reusing that key could never start.
-  return `seed2:${week}:${kit().getInstallId()}${gen > 0 ? `:${gen}` : ''}`;
+  return `seed:${week}:${kit().getInstallId()}${gen > 0 ? `:${gen}` : ''}`;
 }
 
+/**
+ * A double click while the job runs gets the same job back. Since kit v0.2.0 a finished or failed job's key is
+ * retired, so a load after a failure starts again (a load of a week already stored is a no-op).
+ */
 async function startSeed(week: Week, owner: string | null): Promise<{ jobId: string }> {
   if (!loadWeek(week)) throw new Error(`seed: week ${week} is not bundled yet`);
-  await ensureSampleProject();
-  return enqueueSeed(await seedIdemKey(week), {
-    kv: forgeSettingsKvs(),
-    jobStatus: async (jobId) => (await kit().getJob(jobId)).status,
-    enqueue: (key) => kit().enqueue(SEED_JOB, { week }, key, { owner }),
-  });
+  // The sample project's lead; a job step has no user, so it travels in the payload.
+  if (!owner) throw new Error('seed: no account id in the resolver context');
+  const payload: SeedPayload = { week, lead: owner };
+  return kit().enqueue(SEED_JOB, payload, await seedIdemKey(week), { owner });
 }
 
 /** The kit's canRerun allows one score per week per site per UTC day (its v0.1.0 default), as design 3.3 asks. */

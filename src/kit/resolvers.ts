@@ -8,7 +8,7 @@ import { setAiEnabled } from './ai-switch';
 import { readLimits } from './caps';
 import { JOB_FAILED_MESSAGE } from './config';
 import { getInstallId } from './internal/install';
-import { logSafe, logWarn } from './internal/log';
+import { errorFields, logSafe, logWarn } from './internal/log';
 import { readJob, type JobInfo } from './jobs';
 import type { JobStatus, LimitsInfo } from './types';
 
@@ -68,7 +68,7 @@ async function mayViewJob(req: KitResolverRequest, job: JobInfo, canViewJob: Kit
   try {
     return (await canViewJob(req, job)) === true;
   } catch (e) {
-    logWarn('resolvers', 'canViewJob threw', { error: e instanceof Error ? e.name : 'unknown' });
+    logWarn('resolvers', 'canViewJob threw', errorFields(e));
     return false;
   }
 }
@@ -87,31 +87,25 @@ async function filteredState(req: KitResolverRequest, job: JobInfo, state: unkno
   try {
     return await filter(req, job, state);
   } catch (e) {
-    logWarn('resolvers', 'stateFor threw', { error: e instanceof Error ? e.name : 'unknown' });
+    logWarn('resolvers', 'stateFor threw', errorFields(e));
     return undefined;
   }
 }
 
 /**
- * True when the calling user is a site admin: Jira ADMINISTER, or for a Confluence app the
- * Confluence 'administer' operation. Both calls run as the user, so the product decides.
- * Any error or unexpected reply counts as not an admin. Live check pending (contract C18).
+ * True when the calling user is a Jira admin (ADMINISTER), asked as the user so Jira decides.
+ * Any error or unexpected reply counts as not an admin (contract C18).
+ *
+ * Jira only, since v0.1.2: the old Confluence fallback called /wiki/rest/api/user/current, and
+ * forge lint flags that path as needing read:confluence-user in every app that bundles the kit,
+ * whether or not the code runs. A Confluence-only app passes its own `isAdmin` option.
  */
 export async function isSiteAdmin(): Promise<boolean> {
   try {
     const jira = await asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
-    if (jira.ok) {
-      const body = (await jira.json()) as { permissions?: { ADMINISTER?: { havePermission?: unknown } } };
-      return body.permissions?.ADMINISTER?.havePermission === true;
-    }
-  } catch {
-    // Not a Jira app, or Jira is unreachable: try Confluence below.
-  }
-  try {
-    const wiki = await asUser().requestConfluence(route`/wiki/rest/api/user/current?expand=operations`);
-    if (!wiki.ok) return false;
-    const body = (await wiki.json()) as { operations?: { operation?: unknown; targetType?: unknown }[] };
-    return (body.operations ?? []).some((o) => o.operation === 'administer' && o.targetType === 'application');
+    if (!jira.ok) return false;
+    const body = (await jira.json()) as { permissions?: { ADMINISTER?: { havePermission?: unknown } } };
+    return body.permissions?.ADMINISTER?.havePermission === true;
   } catch {
     return false;
   }
@@ -148,7 +142,7 @@ export function registerKitResolvers(resolver: Resolver, options: KitResolverOpt
     try {
       allowed = await isAdmin(req);
     } catch (e) {
-      logWarn('resolvers', 'admin check threw', { error: e instanceof Error ? e.name : 'unknown' });
+      logWarn('resolvers', 'admin check threw', errorFields(e));
     }
     if (!allowed) {
       logSafe('resolvers', 'ai switch refused: not a site admin');

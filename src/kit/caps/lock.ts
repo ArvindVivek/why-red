@@ -23,7 +23,7 @@ import {
 } from '../config';
 import { now, random, sleep } from '../internal/clock';
 import { newId } from '../internal/hash';
-import { logWarn } from '../internal/log';
+import { errorFields, logWarn } from '../internal/log';
 
 interface LockValue { owner: string; expiresAt: number }
 
@@ -107,7 +107,7 @@ async function releaseLock(lockKey: string, owner: string): Promise<void> {
     await kvs.delete(lockKey);
   } catch (e) {
     // The 60 s TTL frees the lock anyway; never let a failed delete hide fn's result.
-    logWarn('caps', 'lock release failed', { lockKey, error: e instanceof Error ? e.name : 'unknown' });
+    logWarn('caps', 'lock release failed', { lockKey, ...errorFields(e) });
   }
 }
 

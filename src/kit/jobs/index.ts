@@ -11,15 +11,19 @@ import {
   JOB_QUEUE,
   JOB_RETRY_DELAYS_S,
   JOB_UNKNOWN_TYPE_MESSAGE,
+  PUSH_BACKOFF_MS,
+  PUSH_TRIES,
   QUEUED_STALE_S,
   REAP_BATCH,
   REAP_MAX_TIMES,
+  UNSTARTED_RESEND_S,
+  UNSTARTED_STALE_S,
 } from '../config';
-import { now } from '../internal/clock';
+import { now, sleep } from '../internal/clock';
 import { runInJob } from '../internal/context';
 import { isKitUserError } from '../internal/errors';
 import { newId, sha256Hex } from '../internal/hash';
-import { logSafe, logWarn } from '../internal/log';
+import { errorFields, logSafe, logWarn } from '../internal/log';
 import { currentAccountId } from '../internal/runtime';
 import { isDuplicateKeyError } from '../internal/sql';
 import type { JobStatus, JobStep, JobStepContext } from '../types';
@@ -42,19 +46,24 @@ function jobQueue(): Queue {
   return queue;
 }
 
+/** Push one event, trying PUSH_TRIES times. False when every try failed. */
 async function push(jobId: string, step: number): Promise<boolean> {
-  try {
-    await jobQueue().push({ body: { jobId, step } });
-    return true;
-  } catch (e) {
-    // The row stays queued; the reaper sends it again (design section 4).
-    logWarn('jobs', 'queue push failed; the reaper will resend', { jobId, step, error: errorName(e) });
-    return false;
+  for (let tryNo = 1; ; tryNo++) {
+    try {
+      await jobQueue().push({ body: { jobId, step } });
+      if (tryNo > 1) logSafe('jobs', 'queue push worked on a later try', { jobId, step, try: tryNo });
+      return true;
+    } catch (e) {
+      if (tryNo >= PUSH_TRIES) {
+        // The row stays queued; kit.getJob or the reaper sends it again (design section 4).
+        logWarn('jobs', 'queue push failed; it will be resent', { jobId, step, tries: tryNo, ...errorFields(e, { trusted: true }) });
+        return false;
+      }
+      logWarn('jobs', 'queue push failed; trying again', { jobId, step, try: tryNo, ...errorFields(e, { trusted: true }) });
+      const waits: readonly number[] = PUSH_BACKOFF_MS;
+      await sleep(waits[tryNo - 1] ?? PUSH_BACKOFF_MS[1]);
+    }
   }
-}
-
-function errorName(e: unknown): string {
-  return e instanceof Error ? e.name : typeof e;
 }
 
 export function defineJob<P, S>(type: string, steps: JobStep<P, S>[]): void {
@@ -103,13 +112,20 @@ export async function enqueue<P>(type: string, payload: P, idemKey: string, opti
     updatedAt: at,
     owner: ownerFor(options),
   };
-  try {
-    await jobStore.insert(row);
-  } catch (e) {
-    if (!isDuplicateKeyError(e)) throw e;
-    const existing = await jobStore.findIdByIdemKey(key);
-    if (existing) return { jobId: existing };
-    throw e;
+  // A repeated key returns the job while it is queued or running. A done or failed job gives up
+  // its key (retireIdemKey), so a later click starts afresh instead of being stuck on an old
+  // result. Two tries cover a racing click that takes the freed key first.
+  for (let tryNo = 1; ; tryNo++) {
+    try {
+      await jobStore.insert(row);
+      break;
+    } catch (e) {
+      if (!isDuplicateKeyError(e)) throw e;
+      const existing = await jobStore.findByIdemKey(key);
+      if (existing && (existing.status === 'queued' || existing.status === 'running')) return { jobId: existing.id };
+      if (tryNo >= 2) throw e;
+      if (existing) await jobStore.retireIdemKey(existing.id, key);
+    }
   }
   await push(row.id, 0);
   return { jobId: row.id };
@@ -135,10 +151,30 @@ export async function readJob(jobId: string): Promise<{ status: JobStatus; info:
     const status: JobStatus = { status: row.status, step: row.step, total: row.total, message: row.message };
     // The state the last finished step returned; absent until a step has saved one.
     if (row.stateJson !== null) status.state = JSON.parse(row.stateJson) as unknown;
+    await resendIfUnstarted(row);
     return { status, info: { jobId: row.id, type: row.type, owner: row.owner } };
   } catch (e) {
-    logWarn('jobs', 'getJob could not read kit_job', { error: errorName(e) });
+    logWarn('jobs', 'getJob could not read kit_job', errorFields(e, { trusted: true }));
     return { status: { status: 'queued', step: 0, total: 0, message: JOB_SETTING_UP_MESSAGE }, info: null };
+  }
+}
+
+/**
+ * The poll-driven resend (UNSTARTED_RESEND_S): a job never claimed after that long lost its first
+ * event, usually to a push that failed right after a deploy. Only never-claimed jobs qualify, so
+ * a retry waiting out its retryAfter is never sped up. touchUnstarted lets one poller win.
+ */
+async function resendIfUnstarted(row: JobRow): Promise<void> {
+  if (row.status !== 'queued' || row.step !== 0 || row.attempt !== 0) return;
+  const at = now();
+  const before = at - UNSTARTED_RESEND_S * 1000;
+  if (row.updatedAt >= before) return;
+  try {
+    if ((await jobStore.touchUnstarted(row.id, at, before)) !== 1) return;
+    logSafe('jobs', 'job not started yet; resending its first event', { jobId: row.id });
+    await push(row.id, 0);
+  } catch (e) {
+    logWarn('jobs', 'resend failed', { jobId: row.id, ...errorFields(e, { trusted: true }) });
   }
 }
 
@@ -192,14 +228,14 @@ export async function runJobEvent(jobId: string, step: number): Promise<unknown>
 }
 
 async function onStepError(row: JobRow, step: number, e: unknown): Promise<unknown> {
-  const fields = { jobId: row.id, type: row.type, step, attempt: row.attempt, error: errorName(e) };
+  const fields = { jobId: row.id, type: row.type, step, attempt: row.attempt, ...errorFields(e) };
   if (row.attempt < JOB_MAX_ATTEMPTS) {
     await jobStore.requeue(row.id, now());
     // attempt 1 waits the first delay, attempt 2 the second; any later attempt reuses the last one.
     const delays: readonly number[] = JOB_RETRY_DELAYS_S;
     const retryAfter = delays[row.attempt - 1] ?? JOB_RETRY_DELAYS_S[1];
     logWarn('jobs', 'step failed; retrying', { ...fields, retryAfter });
-    return new InvocationError({ retryAfter, retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST });
+    return retryRequest(retryAfter, row.id, step);
   }
   const message = isKitUserError(e) ? e.message.slice(0, MESSAGE_MAX_CHARS) : JOB_FAILED_MESSAGE;
   logWarn('jobs', 'step failed; job failed', fields);
@@ -207,10 +243,30 @@ async function onStepError(row: JobRow, step: number, e: unknown): Promise<unkno
   return undefined;
 }
 
+/**
+ * The retry request a consumer returns (Forge docs: return, never throw, an InvocationError).
+ * `retryData` must be set. Live on the Forge Node 22 wrapper (2026-12-04), a retry request
+ * without it made wipeResultIfAsyncAndNotRetryRequest call Buffer.byteLength(undefined) and throw
+ * ERR_INVALID_ARG_TYPE; the invocation then counted as a crash, so the platform retried on its own
+ * schedule (16 s and 69 s) instead of retryAfter (30 s and 120 s). The data is ids only.
+ */
+function retryRequest(retryAfter: number, jobId: string, step: number): unknown {
+  return new InvocationError({
+    retryAfter,
+    retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST,
+    retryData: JSON.stringify({ jobId, step }),
+  });
+}
+
 /** Re-queue stalled jobs, fail ones reaped too often; returns the number re-queued (contract C10). */
 export async function reap(): Promise<number> {
   const at = now();
-  const stale = await jobStore.findStale(at - HEARTBEAT_STALE_S * 1000, at - QUEUED_STALE_S * 1000, REAP_BATCH);
+  const stale = await jobStore.findStale(
+    at - HEARTBEAT_STALE_S * 1000,
+    at - QUEUED_STALE_S * 1000,
+    at - UNSTARTED_STALE_S * 1000,
+    REAP_BATCH,
+  );
   let requeued = 0;
   for (const row of stale) {
     if (row.reaped >= REAP_MAX_TIMES) {

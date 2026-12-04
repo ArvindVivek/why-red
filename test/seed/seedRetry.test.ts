@@ -14,7 +14,7 @@ import { memoryStore } from '../../src/store/memoryStore';
 import { makeFakeKit } from '../jira/fakeStore';
 import { makeFakeJobs } from '../jobs/fakeJobs';
 import { livePayload, TSC_LOG } from '../ingest/payloads';
-import { memoryKv, seedHarness } from './seedHarness';
+import { memoryKv, SEED_LEAD, seedHarness } from './seedHarness';
 
 const WEEK_A = loadWeek('A')!;
 
@@ -85,7 +85,7 @@ describe('inline ingest after a crash', () => {
     registerProcessRun(deps);
     registerSeedJobs({ ...deps, kv: memoryKv() });
     const steps = jobs.types.get(SEED_JOB) as JobStep<unknown, unknown>[];
-    const { jobId } = await jobs.runtime.enqueue!(SEED_JOB, { week: 'A' }, 'seed:A:retry');
+    const { jobId } = await jobs.runtime.enqueue!(SEED_JOB, { week: 'A', lead: SEED_LEAD }, 'seed:A:retry');
     const payload = jobs.jobs.find((j) => j.id === jobId)!.payload;
     const ctx = (step: number, state: unknown, attempt: number) =>
       ({ jobId, payload, state, step, attempt, progress: async () => undefined });

@@ -2,17 +2,26 @@
 // nothing about kit_seed_object. Every path goes through `route` from @forge/api. Errors carry a
 // status only, never a response body (CLAUDE.md rule 2).
 import { asApp, asUser, route } from '@forge/api';
+import { currentJob } from '../internal/context';
 
 export type Caller = 'app' | 'user';
 
-// Template keys per project type. UNVERIFIED until the spike on the dev site (design section 7):
-// these are the keys Atlassian documents for "Create project" (simplified Kanban software
-// project, and the IT service management service project).
+// Template keys per project type. Live on cg26-build (2026-12-04): the software template works.
+// The documented service template (simplified-it-service-management, v0.1.1) answers 400 "The
+// project template specified does not exist"; simplified-external-service-desk is the one that
+// creates a JSM project over REST there (On Notice). See docs/spikes.md for the desk lookup.
 export const SOFTWARE_TEMPLATE = 'com.pyxis.greenhopper.jira:gh-simplified-agility-kanban';
-export const SERVICE_DESK_TEMPLATE = 'com.atlassian.servicedesk:simplified-it-service-management';
+export const SERVICE_DESK_TEMPLATE = 'com.atlassian.servicedesk:simplified-external-service-desk';
 
+/**
+ * asUser() has no user inside a job step (a queue consumer): live it fails with PROXY_ERR even with
+ * the right scopes (Pass Muster, 2026-12-04). So a 'user' call inside a job throws a clear error
+ * at once instead of a proxy failure deep in the request.
+ */
 export function jiraAs(caller: Caller) {
-  return caller === 'user' ? asUser() : asApp();
+  if (caller !== 'user') return asApp();
+  if (currentJob()) throw new Error('seed: a comment as the user cannot be made inside a job step; seed it as the app');
+  return asUser();
 }
 
 /** Plain text to Atlassian Document Format: one paragraph per line; blank lines are dropped. */
@@ -74,15 +83,6 @@ async function deleteAt(path: ReturnType<typeof route>, what: string): Promise<b
 }
 
 // ---- projects ----
-
-/** The account id of the person who clicked: the project lead (contract C13). */
-export async function getClickerAccountId(): Promise<string> {
-  const r = await asUser().requestJira(route`/rest/api/3/myself`, { headers: { Accept: 'application/json' } });
-  if (r.status !== 200) throw failed('read current user', r.status);
-  const body = (await r.json()) as { accountId?: unknown };
-  if (typeof body.accountId !== 'string') throw new Error('seed: current user reply had no accountId');
-  return body.accountId;
-}
 
 export async function createProject(
   key: string,

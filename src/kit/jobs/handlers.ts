@@ -2,7 +2,7 @@
 // None of them reaches a model (CLAUDE.md rule 3): this folder never imports src/llm.
 import { MIGRATE_JOB_TYPE } from '../config';
 import { newId } from '../internal/hash';
-import { logSafe, logWarn } from '../internal/log';
+import { errorFields, logSafe, logWarn } from '../internal/log';
 import { ensureJobTable, registeredMigrations, runMigrations } from '../sql/migrations';
 import { defineJob, enqueue, reap, runJobEvent } from './index';
 
@@ -17,10 +17,6 @@ defineJob<Record<string, never>, null>(MIGRATE_JOB_TYPE, [
     },
   },
 ]);
-
-function errorName(e: unknown): string {
-  return e instanceof Error ? e.name : typeof e;
-}
 
 /** Queue consumer for `kit-jobs`. The event body is only { jobId, step }. */
 export async function jobConsumer(event: unknown, _context: unknown): Promise<unknown> {
@@ -40,13 +36,13 @@ export async function reaperTrigger(_event: unknown, _context: unknown): Promise
   try {
     await runMigrations(registeredMigrations());
   } catch (e) {
-    logWarn('sql', 'fallback migrations failed', { error: errorName(e) });
+    logWarn('sql', 'fallback migrations failed', errorFields(e, { trusted: true }));
   }
   try {
     const requeued = await reap();
     return { requeued };
   } catch (e) {
-    logWarn('jobs', 'reaper pass failed', { error: errorName(e) });
+    logWarn('jobs', 'reaper pass failed', errorFields(e, { trusted: true }));
     return { requeued: 0 };
   }
 }
@@ -62,7 +58,7 @@ export async function installTrigger(_event: unknown, _context: unknown): Promis
     return { jobId };
   } catch (e) {
     // The reaper runs the same migrations within five minutes.
-    logWarn('sql', 'could not queue the migration job', { error: errorName(e) });
+    logWarn('sql', 'could not queue the migration job', errorFields(e, { trusted: true }));
     return undefined;
   }
 }

@@ -68,10 +68,11 @@ async function readGlobal(key: string): Promise<GlobalCap> {
  * Allow the call when today's used plus reserved tokens plus `estTokens` fit the daily limit and
  * this month's spend is still under the monthly limit; on allow, reserve `estTokens`.
  * Fails closed: when the lock never comes, the call is refused, because parallel unlocked checks
- * would all pass and together overspend the cap.
+ * would all pass and together overspend the cap. That refusal sets `busy`, so the caller never
+ * reports a busy lock as a spent budget (v0.1.1 showed `cap_reached` for it).
  */
-export function checkAndReserve(installId: string, estTokens: number): Promise<{ allowed: boolean }> {
-  return withLock(dailyLockKey(installId), async () => {
+export function checkAndReserve(installId: string, estTokens: number): Promise<{ allowed: boolean; busy?: true }> {
+  return withLock<{ allowed: boolean; busy?: true }>(dailyLockKey(installId), async () => {
     const at = now();
     const env = readEnv();
     const key = dailyKey(installId, at);
@@ -84,7 +85,7 @@ export function checkAndReserve(installId: string, estTokens: number): Promise<{
     daily.reservedTokens += estTokens;
     await kvs.set(key, daily, { ttl: DAILY_TTL });
     return { allowed: true };
-  }, () => ({ allowed: false }));
+  }, () => ({ allowed: false, busy: true }));
 }
 
 /**
