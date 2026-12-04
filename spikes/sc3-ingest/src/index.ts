@@ -136,7 +136,13 @@ export async function ingest(req: WebTriggerRequest): Promise<WebTriggerResponse
     return json(202, { ok: true, runId: row.runId, jobId, ms: Date.now() - receivedAt });
   } catch (e) {
     // Never echo the request; the error name and message are enough to debug a spike.
-    console.error('[sc3] ingest failed', e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+    // code and details are set on @forge/events InternalServerError (the push API's own reason).
+    const extra = e as { code?: unknown; details?: unknown };
+    console.error(
+      '[sc3] ingest failed',
+      e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+      JSON.stringify({ code: extra?.code, details: extra?.details }),
+    );
     return json(500, { ok: false, reason: 'internal error' });
   }
 }

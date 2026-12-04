@@ -1,7 +1,7 @@
 # Spike SC2: when does the issueContext dynamicProperties lozenge show (option A), and does a read-only Forge
 # custom field show in Details without a click (option B)? README.md has the run steps.
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register`
+  id: ari:cloud:ecosystem::app/1c0e8ed6-e87a-453e-a72e-6cc060e2abe9
   runtime:
     name: nodejs22.x
     memoryMB: 256

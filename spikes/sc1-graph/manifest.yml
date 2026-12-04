@@ -1,7 +1,7 @@
 # Spike SC1 (kill gate G1). One atlassian:document through graph:connector, then Rovo Search.
 # README.md has the run steps. Keys marked VERIFY are what this spike settles for the real manifest.
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register`
+  id: ari:cloud:ecosystem::app/fe2a2040-6df9-4f6a-b11e-3e88f1dc046b
   runtime:
     name: nodejs22.x
     memoryMB: 256

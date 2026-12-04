@@ -1,7 +1,7 @@
 # Spike SC3: can the ingest path (web trigger -> queue -> consumer -> Forge SQL) take 200 posts a minute with
 # 64 KB log tails, p95 post-to-row 60 s or less, and seed 214 runs in 8 minutes or less? README.md has the steps.
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register`
+  id: ari:cloud:ecosystem::app/7ac45c48-8d06-4f01-b539-0f26b44330a6
   runtime:
     name: nodejs22.x
     memoryMB: 256
