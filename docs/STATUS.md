@@ -61,6 +61,23 @@
 
 Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. The Claude run (rerun on kit v0.1.0) used the real kit `getLlm()` in plain Node through the kit node runtime, with `--max-usd 0.10`; it logged no "cap record failed".
 
+## Kit v0.2.9 and the reload key bug (2026-12-04, deployed 3.10.0 and 3.11.0)
+- **Kit v0.2.9 (5649cb0) vendored** (b5817d7). `kit.config.json` leaves out `seed/confluence` and `seed/jsm`, which Why Red never calls, so forge lint's scope checks pass with no new scopes ("No issues found"). It brings `hideTitle`, first-call migrations (logged live: `kit_v4_job_progress_done`, `kit_v4_job_progress_total`), JobProgress "Step 1 of N" with a bar, and `KitHttpError.status`.
+- **Live bug: after a Remove and Load, the tsc card linked the wrong issue and only 4 Bugs were filed.**
+  - Root cause: "Send one more failure" stores a live build, and unseed keeps live rows, so the tsc cause survived the removal still keyed SHOP-12.
+  - The sample project was deleted, so the reload skipped that cause (it already had a key), and Jira handed SHOP-12 to the deadline Bug.
+  - Fix (55da4ea, `src/seed/unseed.ts`): unseed clears every kept cause's `SHOP-` key with `setJiraKey(id, null, 'failed')`, so the next load files it again. The new test failed before the fix ("expected 'SHOP-12' to be null").
+- **Checked live on 3.11.0:**
+  - JobProgress was read about 5 s into both the removal and the load.
+  - The Remove left 1 build, 1 cause and 0 issues. The Load filed SHOP-11 to SHOP-15, with SHOP-12 as tsc.
+  - The page shows 136 → 6 → 5 + 1.
+  - The one WARN in the logs is the kit failing to delete a comment whose issue was already gone with the project. It is harmless.
+- **Gate:** vitest 729 + 1 skipped in 45 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues. Week A rules is unchanged: 6/6, P/R 1.000.
+- **Left:**
+  - The kept tsc card still shows "42 failures · 3 repos · 3 days" while only 1 build remains after a Remove.
+  - "Send one more failure" cannot be repeated after Remove and reload: its live run persists. Fixing that means removing the live run, which needs a Store contract change (lead).
+  - JobProgress has an unexplained blank band above the step line.
+
 ## Design pass 3 (2026-12-04, deployed after 3.7.0)
 Lead review of live 03 and 07. Each fix, with its commit:
 1. **Check a log said "New cause" for `sh: 1: tsc: command not found`** (the demo paste). The stored signature came from `scripts/build.sh: line 6: tsc: …`. The engine now strips shell prefixes (`sh: 1:`, `/bin/sh: line N:`, `<path>: line N:`) before signing (8b90ad1), so the paste matches SHOP-12. rules_hash `a64a45dc91d7d976`; Week A rules stays 6/6, precision and recall 1.000.
