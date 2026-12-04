@@ -7,7 +7,7 @@
 import { registerGraphSync } from '../graph/sync';
 import { registerSeedJobs } from '../seed/seedJob';
 import { causeAiFor, forgeSettingsKvs, loadSettings } from '../settings';
-import { getStore, graphSyncDeps, requestSearchSync } from '../wiring';
+import { getStore, graphSyncDeps, onCausesChanged } from '../wiring';
 import { registerEvalOnSite } from './evalOnSite';
 import { registerProcessRun } from './processRun';
 
@@ -19,9 +19,9 @@ let registered = false;
 export function registerAllJobs(): void {
   if (registered) return;
   registered = true;
-  registerProcessRun({ getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor, onCausesChanged: requestSearchSync });
+  registerProcessRun({ getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor, onCausesChanged });
   registerSeedJobs({
-    getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor, kv: forgeSettingsKvs(), onCausesChanged: requestSearchSync,
+    getStore, getSettings: () => loadSettings(), getCauseAi: causeAiFor, kv: forgeSettingsKvs(), onCausesChanged,
   });
   registerGraphSync(graphSyncDeps());
   // seed/FROZEN.json does not exist before the Dec 6 freeze; `npm run freeze` is when this compares rules_hash.

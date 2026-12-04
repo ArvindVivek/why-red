@@ -1,5 +1,6 @@
 // Shared setup for the WP-F8 tests: the Jira fake from test/jira plus the kit seed calls (ensureProject, removeAll),
 // the fake job runner, an in-memory KVS and the seed jobs registered against a memory store.
+import type { Store } from '../../src/contracts';
 import type { KitRuntime } from '../../src/kitAdapter';
 import { setKitRuntime } from '../../src/kitAdapter';
 import { rulesOnlyCauseAi } from '../../src/ai/rulesOnlyCauseAi';
@@ -28,8 +29,11 @@ export function memoryKv():SettingsKvs & { data: Map<string, unknown> } {
   };
 }
 
-export function seedHarness(opts: { settings?: AppSettings; loadWeek?: (w: Week) => SampleWeek | null } = {}) {
-  const store = memoryStore();
+export function seedHarness(
+  opts: { settings?: AppSettings; loadWeek?: (w: Week) => SampleWeek | null; store?: Store } = {},
+) {
+  // A test may pass sqlStore over node:sqlite to count the SQL a Load costs (test/seed/sqlCost.test.ts).
+  const store = opts.store ?? memoryStore();
   const kv = memoryKv();
   const jira = makeFakeKit();
   const jobs = makeFakeJobs();

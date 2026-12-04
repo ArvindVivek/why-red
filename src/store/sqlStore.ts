@@ -218,14 +218,28 @@ export function sqlStore(deps: SqlStoreDeps = {}): SqlStore {
   }
 
   async function writeSignatureIndex(causeId: string, hashes: string[]): Promise<void> {
-    await d.exec('DELETE FROM sc_cause_signature WHERE cause_id = ?', [causeId]);
-    for (const part of chunks(hashes)) {
+    // The cause's old rows and any other cause's rows for these hashes go in one statement for the first chunk.
+    const [first = [], ...rest] = chunks(hashes);
+    await d.exec(first.length === 0 ? 'DELETE FROM sc_cause_signature WHERE cause_id = ?'
+      : `DELETE FROM sc_cause_signature WHERE cause_id = ? OR signature_hash IN (${placeholders(first.length)})`, [causeId, ...first]);
+    for (const part of rest) {
       await d.exec(`DELETE FROM sc_cause_signature WHERE signature_hash IN (${placeholders(part.length)})`, part);
     }
-    for (const h of hashes) {
-      await upsert(d,
-        ['UPDATE sc_cause_signature SET cause_id = ? WHERE signature_hash = ?', [causeId, h]],
-        ['INSERT INTO sc_cause_signature (signature_hash, cause_id) VALUES (?, ?)', [h, causeId]]);
+    // Forge SQL is metered per statement, and the deletes above leave no row for these hashes, so one multi-row
+    // INSERT per chunk replaces an UPDATE plus an INSERT per hash. Only a concurrent writer that re-added a hash
+    // makes it hit a duplicate key; then that chunk falls back to the row-by-row upsert.
+    for (const part of chunks([...new Set(hashes)])) {
+      try {
+        await d.exec(`INSERT INTO sc_cause_signature (signature_hash, cause_id) VALUES ${part.map(() => '(?, ?)').join(', ')}`,
+          part.flatMap((h) => [h, causeId]));
+      } catch (e) {
+        if (!isDuplicateKey(e)) throw e;
+        for (const h of part) {
+          await upsert(d,
+            ['UPDATE sc_cause_signature SET cause_id = ? WHERE signature_hash = ?', [causeId, h]],
+            ['INSERT INTO sc_cause_signature (signature_hash, cause_id) VALUES (?, ?)', [h, causeId]]);
+        }
+      }
     }
   }
 

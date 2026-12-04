@@ -42,7 +42,7 @@ export interface SeedDeps {
   getCauseAi(settings: AppSettings): CauseAI;
   kv: SettingsKvs;
   loadWeek?: (week: Week) => SampleWeek | null;
-  /** Starts a Rovo search sync after the causes changed (requestGraphSync). A failure never fails the job. */
+  /** After the causes changed: marks comments due and starts a Rovo search sync (wiring). A failure never fails the job. */
   onCausesChanged?: () => Promise<void>;
 }
 

@@ -3,16 +3,18 @@
 // (seeding, rescore, the graph connection) stays absent here until it lands, and the page shows its themed
 // "not ready" state for it. Seeding, "Send one more failure" and rescore landed with WP-F8; the graph
 // connection and Rovo search sync with WP-F3.
-import { asUser, getAppContext, route, webTrigger } from '@forge/api';
+import { asApp, assumeTrustedRoute, asUser, getAppContext, route, webTrigger } from '@forge/api';
 import { graph } from '@forge/teamwork-graph';
 import type { CauseAI, Store } from './contracts';
 import type { EvalView } from './resolverContracts';
 import { toEvalView, type EvalScore } from './eval/score';
 import type { ConnectorDeps } from './graph/connector';
+import { openProjects, type JiraGet } from './graph/openProjects';
 import { graphStatus, requestGraphSync, type GraphClient, type GraphSyncDeps } from './graph/sync';
 import { jiraBaseUrl } from './jira/baseUrl';
 import { ensureSecret, forgeSecretKvs, readSecret, rotateSecret } from './ingest/secret';
 import { EVAL_ON_SITE_JOB, evalIdemKey, evalSetId, onSiteEval } from './jobs/evalOnSite';
+import { markCommentsDue } from './jobs/flushComments';
 import { kit } from './kitAdapter';
 import type { AppDeps, OverviewCtx, SetupInput } from './resolvers/appResolver';
 import { sendOneMore } from './seed/oneMore';
@@ -84,9 +86,16 @@ export function appPageUrl(jiraBase: string): string {
 export function graphSyncDeps(): GraphSyncDeps {
   return {
     getStore, kv: forgeSettingsKvs(), graph: async (): Promise<GraphClient> => graph as unknown as GraphClient,
-    jiraBase: jiraBaseUrl, appPageUrl,
+    jiraBase: jiraBaseUrl, appPageUrl, openProjects: async (keys) => openProjects(jiraGetAsApp, keys),
   };
 }
+
+/** A Jira GET as the app, for the project checks in src/graph/openProjects.ts (manage:jira-configuration). */
+const jiraGetAsApp: JiraGet = async (path) => {
+  // openProjects.ts builds every path from fixed text and encodeURIComponent'd keys and ids.
+  const res = await asApp().requestJira(assumeTrustedRoute(path), { headers: { Accept: 'application/json' } });
+  return res.ok ? { ok: true, body: await res.json() } : { ok: false, status: res.status };
+};
 
 /** graph:connector datasource.onConnectionChange (design 6.2). */
 export function connectorDeps(): ConnectorDeps {
@@ -94,9 +103,14 @@ export function connectorDeps(): ConnectorDeps {
   return { kv, getStore, startBackfill: async (connectionId) => requestGraphSync(kv, { backfill: true, connectionId }) };
 }
 
-/** Jobs call this after their causes changed. With no graph connection it does nothing. */
-export async function requestSearchSync(): Promise<void> {
-  await requestGraphSync(forgeSettingsKvs());
+/**
+ * Jobs call this after their causes changed: it lets the next scheduled comment flush run (markCommentsDue), and
+ * asks for a Rovo search sync, which does nothing with no graph connection. A failed mark never stops the sync.
+ */
+export async function onCausesChanged(): Promise<void> {
+  const kv = forgeSettingsKvs();
+  await markCommentsDue(kv).catch((e: unknown) => console.error('could not mark comments due', e));
+  await requestGraphSync(kv);
 }
 
 async function overviewContext(): Promise<OverviewCtx> {

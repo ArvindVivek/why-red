@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setKitRuntime } from '../../src/kitAdapter';
-import { flushDueComments, makeFlushComments } from '../../src/jobs/flushComments';
+import { COMMENTS_DUE_KEY, flushDueComments, makeFlushComments, markCommentsDue } from '../../src/jobs/flushComments';
 import { applyCreate } from '../../src/jira/issues';
 import { makeFakeKit, makeFakeStore, mkCause, mkFailure, mkRun } from './fakeStore';
 
@@ -154,6 +154,52 @@ describe('makeFlushComments', () => {
 
     expect(await handler()).toEqual({ posted: 1, skipped: 0 });
     expect(getStore).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with the comments-due mark (Forge SQL is metered)', () => {
+    function memKv(init: Record<string, unknown> = {}) {
+      const m = new Map<string, unknown>(Object.entries(init));
+      return {
+        m,
+        get: vi.fn(async (k: string) => m.get(k)),
+        set: vi.fn(async (k: string, v: unknown) => { m.set(k, v); }),
+        delete: vi.fn(async (k: string) => { m.delete(k); }),
+      };
+    }
+
+    it('opens no store at all when no job marked comments due', async () => {
+      const kv = memKv();
+      const getStore = vi.fn(async () => setup().store);
+      expect(await makeFlushComments(getStore, { kv, now: () => T('10:50') })()).toEqual({ posted: 0, skipped: 0 });
+      expect(getStore).not.toHaveBeenCalled();
+    });
+
+    it('posts, then clears the mark once nothing is waiting', async () => {
+      const kv = memKv();
+      await markCommentsDue(kv, T('10:45'));
+      const { store } = setup();
+      const handler = makeFlushComments(async () => store, { kv, now: () => T('10:50') });
+      expect(await handler()).toEqual({ posted: 1, skipped: 0 });
+      expect(kv.m.has(COMMENTS_DUE_KEY)).toBe(false);
+    });
+
+    it('keeps the mark while a comment waits for its window', async () => {
+      const kv = memKv();
+      await markCommentsDue(kv, T('10:45'));
+      const { store } = setup({ lastCommentEventAt: T('10:40') });
+      store.add({ runs: [mkRun('4440', T('10:45'))], failures: [mkFailure('4440')] });
+      expect(await makeFlushComments(async () => store, { kv, now: () => T('11:05') })()).toEqual({ posted: 0, skipped: 1 });
+      expect(kv.m.get(COMMENTS_DUE_KEY)).toBe(T('10:45'));
+    });
+
+    it('keeps a newer mark that a job set during the pass', async () => {
+      const kv = memKv();
+      await markCommentsDue(kv, T('10:45'));
+      const { store } = setup();
+      const getStore = async () => { await markCommentsDue(kv, T('10:49')); return store; };
+      await makeFlushComments(getStore, { kv, now: () => T('10:50') })();
+      expect(kv.m.get(COMMENTS_DUE_KEY)).toBe(T('10:49'));
+    });
   });
 
   it('does not throw when the store cannot be opened', async () => {

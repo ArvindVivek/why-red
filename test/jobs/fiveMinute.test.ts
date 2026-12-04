@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { makeFiveMinute } from '../../src/jobs/fiveMinute';
+import { atMostEvery, makeFiveMinute } from '../../src/jobs/fiveMinute';
 
 describe('five-minute trigger', () => {
   it('runs the reaper, then the flush', async () => {
@@ -35,5 +35,21 @@ describe('five-minute trigger', () => {
     const broken = makeFiveMinute(async () => 1, async () => 2, async () => { throw new Error('kvs down'); });
     expect(await broken({}, {})).toEqual({ reaper: 1, flush: 2, graph: null });
     err.mockRestore();
+  });
+});
+
+describe('atMostEvery', () => {
+  it('runs the part once per window and returns null in between', async () => {
+    const m = new Map<string, unknown>();
+    const kv = { get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => { m.set(k, v); } };
+    let t = 1_000_000;
+    const part = vi.fn(async () => 'ran');
+    const gated = atMostEvery(kv, 'k', 3_600_000, part, () => t);
+    expect(await gated()).toBe('ran');
+    t += 3_599_999;
+    expect(await gated()).toBeNull();
+    t += 1;
+    expect(await gated()).toBe('ran');
+    expect(part).toHaveBeenCalledTimes(2);
   });
 });

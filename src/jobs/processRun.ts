@@ -23,7 +23,7 @@ export interface ProcessRunDeps {
   getStore(): Promise<Store>;
   getSettings(): Promise<AppSettings>;
   getCauseAi(settings: AppSettings): CauseAI;
-  /** Starts a Rovo search sync after the causes changed (requestGraphSync). A failure never fails the job. */
+  /** After the causes changed: marks comments due and starts a Rovo search sync (wiring). A failure never fails the job. */
   onCausesChanged?: () => Promise<void>;
 }
 
