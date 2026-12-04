@@ -44,9 +44,46 @@ modules:
     - key: privacy-report
       function: privacy-report-fn
       interval: week
-  # Not deployed until their code lands (design 3.1 holds the full list): jira:issueContext `verdict` (WP-F5),
-  # graph:connector `why-red-causes` (WP-F3, shape proven by spikes/sc1-graph), rovo:agent and its action.
-  # forge lint rejects a manifest whose resources or prompt files do not exist yet.
+  # Not deployed until its code lands (design 3.1 holds the full list): graph:connector `why-red-causes` (WP-F3,
+  # shape proven by spikes/sc1-graph). forge lint rejects a manifest whose resources do not exist yet.
+  # The work item sidebar (WP-F5, option A from spike SC2): the lozenge comes from dynamicProperties, no click.
+  jira:issueContext:
+    - key: verdict
+      title: Why Red
+      label: Build check
+      resource: verdict-ui
+      render: native
+      resolver:
+        function: verdict-resolver
+      dynamicProperties:
+        function: verdict-dynamic
+  rovo:agent:
+    - key: why-red-agent
+      name: Why Red
+      description: Tells you whether a red build on a Jira work item is your change, and shows the evidence.
+      prompt: resource:agent;prompt.md
+      conversationStarters:
+        - Why is the build red on this work item?
+        - What is breaking our builds this week?
+      actions:
+        - why-is-my-build-red
+  action:
+    - key: why-is-my-build-red
+      name: Why is my build red
+      function: why-red-fn
+      actionVerb: GET
+      description: Returns the stored build verdict and its evidence for a Jira work item key or a CI run link.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: A Jira work item key, for example SHOP-142.
+        runUrl:
+          title: CI run link
+          type: string
+          required: false
+          description: The link to a CI run that Why Red has seen.
   jira:globalPage:
     - key: why-red
       title: Why Red
@@ -69,9 +106,19 @@ modules:
       handler: index.personalData
     - key: app-resolver
       handler: index.appResolver
+    - key: verdict-resolver
+      handler: index.verdictResolver
+    - key: verdict-dynamic
+      handler: index.verdictDynamic
+    - key: why-red-fn
+      handler: index.whyRed
 resources:
   - key: app-ui
     path: static/app/dist
+  - key: verdict-ui
+    path: src/frontend/verdict.tsx
+  - key: agent
+    path: resources/agent
 permissions:
   scopes:
     - read:jira-work

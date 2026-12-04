@@ -98,9 +98,13 @@ describe('handler map', () => {
   it('registers the built job types at load', () => {
     expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.evalOnSite']);
   });
-  it('answers a stub call with a plain message, not a raw error', async () => {
-    const res = await handlers.whyRed();
-    expect(res.statusCode).toBe(503);
-    expect(JSON.parse(res.body).message).toMatch(/still being set up/);
+  it('exports every function the manifest names', () => {
+    const manifest = parse(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8')) as {
+      modules: { function: { key: string; handler: string }[] };
+    };
+    const exported = handlers as unknown as Record<string, unknown>;
+    for (const { handler } of manifest.modules.function) {
+      expect(typeof exported[handler.replace(/^index\./, '')], handler).toBe('function');
+    }
   });
 });
