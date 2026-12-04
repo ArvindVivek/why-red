@@ -43,6 +43,12 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
     - Live status: the page shows "Connect to turn on search". The admin Connect and the Rovo Search check have not run yet.
     - Both installs run development v4 and are Up-to-date. Prod is 2.4.0.
   - Gate: vitest 824 passed + 1 skipped in 56 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
+- **2026-12-04, 4.7.0: search privacy, part 2** (66e3e45; deployed dev 4.7.0, both installs Up-to-date, no reinstall):
+  - An error line shows only when every failure carrying it came from a run of a work item in an open project (`errorLineWorkItems` in `src/graph/documents.ts`); a failure with no known project hides it.
+  - Graph state holds `format` (`DOCUMENT_FORMAT`), `epoch` and `openProjects`. A format mismatch re-queues every cause (1 SQL) and raises the epoch, which lifts `updateSequenceNumber` (epoch x 1e9 + version) so the graph takes the overwrite. Bump `DOCUMENT_FORMAT` whenever what a Document may hold changes.
+  - The hourly sweep re-checks the stored open projects as the app (Jira reads, 0 SQL, before its 2 SQL reads) and, if one dropped, starts a `recheckOpen` sync that re-sends every cause.
+  - Live: SHOP's permission scheme grants Browse projects to `applicationRole` with no parameter, so it passes the open check (issue security not read by hand).
+  - Gate: vitest 843 passed + 1 skipped in 58 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
 - **2026-12-04, 4.6.0: SQL quota, search privacy, chip** (5c63112, 6a86c1f, c15063b; deployed dev 4.6.0, both installs Up-to-date, no reinstall):
   - Forge SQL: 50,182 of the 100k free requests went in 4 days. Before, a Load cost 3,108 SQL, and every five-minute tick spent about 29 (comment flush), 3 (kit reaper) and 2 (graph sweep). That came to about 9,800 a day per site with nobody using it. After, a Load costs 2,674. An idle tick costs 1 SQL (`reap`); the flush runs only when `sc:comments-due` is set, and the migrations and sweep run hourly (`atMostEvery`). `test/seed/sqlCost.test.ts` pins these numbers.
   - Search privacy: a Document names issue keys, links and the error line only for projects open to everyone (`src/graph/openProjects.ts`). Otherwise the jira line says "Filed (open Why Red to see the issue)". The Connect card's line "searchable by everyone on this site" still holds.
