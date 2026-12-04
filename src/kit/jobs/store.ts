@@ -64,6 +64,8 @@ export interface JobStore {
   findStale(runningBefore: number, queuedBefore: number, unstartedBefore: number, limit: number): Promise<JobRow[]>;
   /** The reaper's re-queue: reaped + 1, status queued, guarded on the reaped count it read. */
   markReaped(id: string, reapedSeen: number, at: number): Promise<number>;
+  /** v0.3.1: queued or running jobs of this type and owner, newest created first, at most limit. */
+  findActive(type: string, owner: string, limit: number): Promise<JobRow[]>;
 }
 
 const COLUMNS =
@@ -246,5 +248,16 @@ export const jobStore: JobStore = {
       toSqlDate(at), id, reapedSeen,
     );
     return affectedRows(result);
+  },
+
+  async findActive(type, owner, limit) {
+    // LIMIT is inlined for the same reason as in findStale.
+    const n = Math.max(1, Math.trunc(limit));
+    const rows = await selectRows(
+      "SELECT {cols} FROM kit_job WHERE type = ? AND owner_account_id = ? AND status IN ('queued', 'running') " +
+        `ORDER BY created_at DESC LIMIT ${n}`,
+      type, owner,
+    );
+    return rows.map(toRow);
   },
 };

@@ -304,3 +304,42 @@ export async function reap(): Promise<number> {
   if (stale.length > 0) logSafe('jobs', 'reaper pass', { stale: stale.length, requeued });
   return requeued;
 }
+
+// How many queued or running rows findActiveJob reads before dropping stale ones. One person
+// rarely has more than one or two of a type in flight; 10 leaves room for stale rows the reaper
+// has not reached yet.
+const ACTIVE_SCAN = 10;
+
+/** The reaper's test (the same three cases as jobStore.findStale), for one row at time `at`. */
+function isStale(row: JobRow, at: number): boolean {
+  if (row.status === 'running') return row.heartbeatAt !== null && row.heartbeatAt < at - HEARTBEAT_STALE_S * 1000;
+  if (row.status !== 'queued') return false;
+  if (row.updatedAt < at - QUEUED_STALE_S * 1000) return true;
+  return row.step === 0 && row.attempt === 0 && row.updatedAt < at - UNSTARTED_STALE_S * 1000;
+}
+
+/**
+ * v0.3.1 (contract C21): the newest queued or running job of this type started by this owner, so a
+ * page reload can reattach its progress bar. A job the reaper would call stale does not count.
+ * `owner` must be `req.context.accountId` read in the resolver, never a value from the client
+ * payload, or anyone could find another person's job. Null for a blank, "undefined" or "null"
+ * owner, and when kit_job (or a column) is missing before the first migration. Never throws.
+ */
+export async function findActiveJob(type: string, owner: string): Promise<{ jobId: string } | null> {
+  if (typeof type !== 'string' || type === '' || !isOwner(owner)) return null;
+  try {
+    const at = now();
+    const rows = await jobStore.findActive(type, owner, ACTIVE_SCAN);
+    const live = rows.filter((r) => !isStale(r, at)).sort((a, b) => b.createdAt - a.createdAt)[0];
+    return live ? { jobId: live.id } : null;
+  } catch (e) {
+    logWarn('jobs', 'findActiveJob could not read kit_job', errorFields(e, { trusted: true }));
+    return null;
+  }
+}
+
+function isOwner(owner: unknown): owner is string {
+  if (typeof owner !== 'string') return false;
+  const v = owner.trim();
+  return v !== '' && v !== 'undefined' && v !== 'null';
+}

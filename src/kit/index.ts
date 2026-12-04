@@ -39,7 +39,7 @@ export { getLlm } from './llm';
 export { readLimits, limits, checkAndReserve, record, KitCapError } from './caps';
 
 // ---- jobs ----
-export { defineJob, enqueue, getJob, reap } from './jobs';
+export { defineJob, enqueue, findActiveJob, getJob, reap } from './jobs';
 export type { EnqueueOptions, JobInfo } from './jobs';
 
 // ---- sql ----
@@ -70,6 +70,10 @@ export type { JobStateFilter, KitResolverOptions, KitResolverRequest } from './r
 // This site's installation id, read per call from the Forge context; it throws outside Forge
 // rather than fall back to an id that other sites would share.
 export { getInstallId } from './internal/install';
+
+// ---- personal data reporting (C20, v0.3.0) ----
+export { makePersonalDataHandler } from './privacy';
+export type { AccountRef, PrivacyAdapter } from './privacy';
 
 // ---- handlers for the manifest (C10) ----
 export { jobConsumer, reaperTrigger, installTrigger } from './jobs/handlers';

@@ -29,6 +29,11 @@ const VENDOR_REL = 'src/kit';
 const VERSION_FILE = 'KIT_VERSION';
 const CONFIG_FILE = 'kit.config.json';
 const MARKER = /\/\/ kit-module: ([A-Za-z0-9/_-]+)\s*$/;
+// Kit modules an app may never leave out, with the reason sync-kit gives. Checked before the
+// optional-module markers, so the refusal says why rather than "unknown module".
+export const REQUIRED_MODULES = {
+  privacy: 'Atlassian requires every app that stores account ids to report them (contract C20)',
+};
 // Large enough for any single source file; execFileSync fails past this.
 const MAX_BUFFER = 64 * 1024 * 1024;
 
@@ -61,6 +66,11 @@ export function readExclude(app) {
   const exclude = config && typeof config === 'object' ? (config.exclude ?? []) : null;
   if (!Array.isArray(exclude) || !exclude.every((e) => typeof e === 'string' && e !== '')) {
     throw new SyncError(`${CONFIG_FILE} "exclude" must be a list of module names, for example ["seed/confluence"].`);
+  }
+  for (const name of exclude) {
+    const top = name.split('/')[0];
+    const required = Object.hasOwn(REQUIRED_MODULES, top) ? REQUIRED_MODULES[top] : undefined;
+    if (required) throw new SyncError(`${CONFIG_FILE} excludes "${name}", but every app needs it: ${required}.`);
   }
   return [...new Set(exclude)].sort();
 }
