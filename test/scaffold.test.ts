@@ -68,6 +68,12 @@ describe('handler map', () => {
     const text = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
     expect(text.match(/interval: fiveMinute/g)).toHaveLength(1);
   });
+  it('lets the app page apply inline styles (Atlaskit and the kit UI style inline; Forge CSP blocks it otherwise)', () => {
+    const manifest = parse(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8')) as {
+      permissions: { content?: { styles?: string[] } };
+    };
+    expect(manifest.permissions.content?.styles).toContain('unsafe-inline');
+  });
   it('registers the built job types at load', () => {
     expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.evalOnSite']);
   });

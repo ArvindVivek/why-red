@@ -79,6 +79,11 @@ permissions:
     # Only if the design 6.7 graph read ships (decided Dec 3; names NOT CHECKED):
     # - read:graph:issue:jira
     # - read:graph:pull-request:external
+  # Atlaskit and the kit UI set inline styles; without this the Custom UI CSP blocks them and the app page
+  # renders unstyled (seen live 2026-12-04: "Applying inline style violates ... style-src").
+  content:
+    styles:
+      - unsafe-inline
   external:
     fetch:
       backend:
