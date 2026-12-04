@@ -68,9 +68,12 @@ function sourceOf(runs: RunRecord[]): Overview['source'] {
 }
 
 export async function overviewFrom(store: Store, ctx: OverviewCtx): Promise<Overview> {
-  const [causes, stale, runs, failures] = await Promise.all([
+  const [stored, stale, runs, failures] = await Promise.all([
     store.causes(), store.causes({ staleGraph: true }), store.runs({}), store.failures({}),
   ]);
+  // A cause merged into an older one stays as an empty row with no signatures (pipeline.ts). It is not a cause any
+  // more, so it gets no card and no count, as in the eval (live 2026-12-04: "8 causes", two at 0 failures).
+  const causes = stored.filter((c) => c.signatureHashes.length > 0);
   const staleIds = new Set(stale.map((c) => c.id));
   const ranked = [...causes].sort(rank);
   const jiraBase = ctx.jiraBase.replace(/\/+$/, '');

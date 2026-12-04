@@ -30,7 +30,7 @@ function cause(over: Partial<Cause> & { id: string }): Cause {
   return {
     kind: 'environment_change', kindEvidence: 'evidence', title: `Title ${over.id}`, titleSource: 'rules', state: 'open',
     jiraKey: null, firstSeenAt: '2026-03-04T09:10:00.000Z', updatedAt: '2026-03-04T10:00:00.000Z', firstBadSha: null,
-    fixedSha: null, signatureHashes: [], joins: [], failureCount: 1, repoCount: 1, dayCount: 1, lastCommentEventAt: null,
+    fixedSha: null, signatureHashes: [`sig-${over.id}`], joins: [], failureCount: 1, repoCount: 1, dayCount: 1, lastCommentEventAt: null,
     version: 3, simulated: false, ...over,
   };
 }
@@ -79,6 +79,14 @@ describe('overviewFrom', () => {
     const o = await overviewFrom(fakeStore(causes, runs, failures), ctx);
     expect(o.counts).toMatchObject({ redBuilds: 3, causes: 3, issues: 1, banners: 1 });
     expect(o.counts.perTest).toBeGreaterThanOrEqual(2);
+  });
+
+  // Live 2026-12-04: the page said "8 causes" and showed two cards at 0 failures, the empty rows a merge leaves.
+  it('leaves out a cause merged into another (no signatures): no card and no count', async () => {
+    const merged = cause({ id: 'merged', signatureHashes: [], failureCount: 0, repoCount: 0, dayCount: 0, state: 'quiet' });
+    const o = await overviewFrom(fakeStore([...causes, merged], runs, failures), ctx);
+    expect(o.causes.map((c) => c.id)).toEqual(['big', 'mid', 'small']);
+    expect(o.counts.causes).toBe(3);
   });
 
   it('fills the kind label and meaning from the shared copy', async () => {
