@@ -41,7 +41,7 @@ describe('applyComment', () => {
     expect(fake.kitState.comments.get(key)).toEqual({
       id: 'c1',
       parent: 'sc-cause-c1',
-      body: '2 more failures from this cause since 10:30: run 4430 (shop-api, main), run 4431 (shop-web, SHOP-150-x)',
+      body: '2 more failures from this cause since Jan 5, 10:30 UTC: run 4430 (shop-api, main), run 4431 (shop-web, SHOP-150-x)',
     });
     expect(store.commentLog).toEqual([{ causeId: 'c1', throughEventAt: T('10:45'), runCount: 2 }]);
   });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import type { Cause, FailureRecord, IssueAction, RunRecord } from '../../src/contracts';
 import { kindFor } from '../../src/engine/kinds';
-import { commentTextFor, issueActionsFor, pendingComment } from '../../src/engine/issueRules';
+import { commentTextFor, issueActionsFor, pendingComment, utcSince } from '../../src/engine/issueRules';
 
 // ---- local fixtures ----
 const T0 = Date.parse('2026-11-20T10:00:00Z');
@@ -293,6 +293,12 @@ describe('pendingComment: the one 30-minute rule for the issue rules and the flu
 });
 
 describe('commentTextFor', () => {
+  it('dates the since time in UTC, so a reader in any zone or on a later day knows when', () => {
+    expect(utcSince('2026-12-04T10:51:09Z')).toBe('Dec 4, 10:51 UTC');
+    // Late evening in New York is already the next day in UTC; the comment names the UTC day.
+    expect(utcSince('2026-12-31T23:59:00-05:00')).toBe('Jan 1, 04:59 UTC');
+  });
+
   const issue = { jiraKey: 'SC-9', kind: 'environment_change' as const };
 
   it('lists runs with repo and work item key, or branch when there is none', () => {
@@ -301,7 +307,7 @@ describe('commentTextFor', () => {
     const c = causeFor(runs, failures, issue);
     const action = issueActionsFor(c, runs, failures, null)[0] as Extract<IssueAction, { type: 'comment' }>;
     expect(commentTextFor(action, c, runs)).toBe(
-      '3 more failures from this cause since 10:30: run 4430 (shop-api, SHOP-150), run 4431 (cart, main), '
+      '3 more failures from this cause since Nov 20, 10:30 UTC: run 4430 (shop-api, SHOP-150), run 4431 (cart, main), '
       + 'run 4432 (shop-api, SHOP-152)',
     );
   });
@@ -311,7 +317,7 @@ describe('commentTextFor', () => {
     const c = causeFor(runs, failures, issue);
     const action = issueActionsFor(c, runs, failures, null)[0] as Extract<IssueAction, { type: 'comment' }>;
     expect(commentTextFor(action, c, runs))
-      .toBe('1 more failure from this cause since 11:05: run 4430 (shop-api, SHOP-150)');
+      .toBe('1 more failure from this cause since Nov 20, 11:05 UTC: run 4430 (shop-api, SHOP-150)');
   });
 
   it('lists at most 5 runs, then how many more', () => {
@@ -319,7 +325,7 @@ describe('commentTextFor', () => {
     const c = causeFor(runs, failures, issue);
     const action = issueActionsFor(c, runs, failures, null)[0] as Extract<IssueAction, { type: 'comment' }>;
     expect(commentTextFor(action, c, runs)).toBe(
-      '7 more failures from this cause since 10:00: run 4430 (shop-api, SHOP-150), run 4431 (shop-api, SHOP-151), '
+      '7 more failures from this cause since Nov 20, 10:00 UTC: run 4430 (shop-api, SHOP-150), run 4431 (shop-api, SHOP-151), '
       + 'run 4432 (shop-api, SHOP-152), run 4433 (shop-api, SHOP-153), run 4434 (shop-api, SHOP-154), and 2 more',
     );
   });
@@ -333,7 +339,7 @@ describe('commentTextFor', () => {
     const action = issueActionsFor(c, allRuns, allFails, at(20))[0] as Extract<IssueAction, { type: 'comment' }>;
     expect(action.runIds).toEqual(['r303', 'r4440']);
     expect(commentTextFor(action, c, allRuns)).toBe(
-      'Passed on main at commit 7a7a7a7.\n1 more failure from this cause since 11:30: run 4440 (shop-api, SHOP-150)',
+      'Passed on main at commit 7a7a7a7.\n1 more failure from this cause since Nov 20, 11:30 UTC: run 4440 (shop-api, SHOP-150)',
     );
   });
 });

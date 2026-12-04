@@ -60,7 +60,7 @@ The build reads the numbered lines below. Lines starting with `>` are delivery a
 
 **7.** When the same failure comes back, nobody gets a new ticket. Thirty-eight more failures from this cause became one comment on the issue you already have.
 > Delivery (11 s): A small smile on "nobody gets a new ticket".
-> Shot: SHOP-12 in Jira (`docs/screens/live/10-jira-bug-SHOP-12-comment.png`): the Bug, then its comment "38 more failures from this cause since 10:51 …". The issue count on the app page stays at 5.
+> Shot: SHOP-12 in Jira (`docs/screens/live/10-jira-bug-SHOP-12-comment.png`): the Bug, then its comment "38 more failures from this cause since Dec 4, 10:51 UTC …". The issue count on the app page stays at 5.
 
 **8.** An outside service going down gets a banner, not a ticket. But real bugs are never hidden. When a change broke main, that got its own issue.
 > Delivery (12 s): Even, then serious on "never hidden".

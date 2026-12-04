@@ -33,7 +33,7 @@ describe('flushDueComments', () => {
     expect(await flushDueComments(store, T('10:50'))).toEqual({ posted: 1, skipped: 0 });
 
     expect([...fake.kitState.comments.values()].map((c) => c.body)).toEqual([
-      '2 more failures from this cause since 10:30: run 4430 (shop-api, main), run 4431 (shop-api, main)',
+      '2 more failures from this cause since Jan 5, 10:30 UTC: run 4430 (shop-api, main), run 4431 (shop-api, main)',
     ]);
     expect(store.commentLog).toEqual([{ causeId: 'c1', throughEventAt: T('10:40'), runCount: 2 }]);
   });
@@ -55,7 +55,7 @@ describe('flushDueComments', () => {
     // 11:10 is exactly 30 minutes after: due. The window is a minimum gap, so 30 is enough.
     expect(await flushDueComments(store, T('11:10'))).toEqual({ posted: 1, skipped: 0 });
     expect([...fake.kitState.comments.values()][0].body).toBe(
-      '1 more failure from this cause since 10:45: run 4440 (shop-api, main)',
+      '1 more failure from this cause since Jan 5, 10:45 UTC: run 4440 (shop-api, main)',
     );
   });
 
@@ -140,7 +140,7 @@ describe('create, then flush', () => {
     store.add({ runs: [mkRun('4440', T('11:20'))], failures: [mkFailure('4440')] });
     expect(await flushDueComments(store, T('11:20'))).toEqual({ posted: 1, skipped: 0 });
     expect([...fake.kitState.comments.values()].map((c) => c.body)).toEqual([
-      '1 more failure from this cause since 11:20: run 4440 (shop-api, main)',
+      '1 more failure from this cause since Jan 5, 11:20 UTC: run 4440 (shop-api, main)',
     ]);
   });
 });

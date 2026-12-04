@@ -37,8 +37,12 @@ function utcStamp(iso: string): string {
   return new Date(iso).toISOString().slice(0, 16).replace('T', ' ');
 }
 
-function utcClock(iso: string): string {
-  return new Date(iso).toISOString().slice(11, 16);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Dec 4, 10:51 UTC". A comment is read days later, by people in any zone, so a bare clock time is not enough. */
+export function utcSince(iso: string): string {
+  const d = new Date(iso);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.toISOString().slice(11, 16)} UTC`;
 }
 
 function runLabel(r: RunRecord): string {
@@ -187,7 +191,7 @@ export function commentTextFor(action: CommentAction, cause: Cause, runs: RunRec
     const rest = failed.length - listed.length;
     const list = listed.join(', ') + (rest > 0 ? `, and ${rest} more` : '');
     const what = failed.length === 1 ? 'failure' : 'failures';
-    lines.push(`${failed.length} more ${what} from this cause since ${utcClock(included[0].startedAt)}: ${list}`);
+    lines.push(`${failed.length} more ${what} from this cause since ${utcSince(included[0].startedAt)}: ${list}`);
   }
   return lines.join('\n');
 }
