@@ -118,6 +118,39 @@ describe('sc.unseed', () => {
     expect(kept).toMatchObject({ failureCount: 1, repoCount: 1, dayCount: 1, firstSeenAt: live[0].startedAt });
   });
 
+  // Seen live 2026-12-04: a card read "0 failures" after a Remove. "Send one more failure" stores its run and queues
+  // sc.processRun; the kit queue can hold that job for minutes. A Remove in between deleted the run, then the job
+  // (whose store reports the run as inserted, adoptingStore) wrote failures for a run that no longer existed and
+  // a cause counted from no builds. The next Remove kept that cause, because its orphan failures still named it.
+  it('a build processed after a Remove took its run leaves nothing behind: no orphan failures, no "0 failures" cause', async () => {
+    const h = seedHarness();
+    await h.seed('A');
+    expect((await sendOneMore({ getStore: async () => h.store, kv: h.kv })).ok).toBe(true);
+    const queued = h.jobs.jobs.at(-1)!;
+
+    await unseed(h);
+    await h.jobs.run(queued.id);
+    expect(await h.store.runs({})).toEqual([]);
+    expect(await h.store.failures({})).toEqual([]);
+
+    // The live sequence: load again (the tsc cause takes the orphan's signature), then Remove again.
+    await h.seed('A');
+    await unseed(h);
+    expect((await h.store.causes()).map((c) => c.failureCount)).toEqual([]);
+  });
+
+  it('a Remove sweeps failures whose build is gone, so an orphan left by an earlier version keeps no cause', async () => {
+    const h = seedHarness();
+    await h.seed('A');
+    const tsc = (await h.store.causes()).find((c) => /tsc/.test(c.title ?? ''))!;
+    const [one] = await h.store.failures({ signatureHash: tsc.signatureHashes[0] });
+    await h.store.insertFailures([{ ...one, id: `${one.id}-orphan`, runId: 'weekA:gone' }]);
+
+    await unseed(h);
+    expect(await h.store.failures({})).toEqual([]);
+    expect(await h.store.causes()).toEqual([]);
+  });
+
   it('"Send one more failure" is sample data: a Remove takes it, and it can be sent again after a reload', async () => {
     const h = seedHarness();
     const send = () => sendOneMore({ getStore: async () => h.store, kv: h.kv });

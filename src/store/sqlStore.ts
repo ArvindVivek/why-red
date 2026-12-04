@@ -390,6 +390,8 @@ export function sqlStore(deps: SqlStoreDeps = {}): SqlStore {
       const removed = alsoRunIds.length === 0
         ? await deleteRunsWhere('source = ?', [source])
         : await deleteRunsWhere(`source = ? OR id IN (${placeholders(alsoRunIds.length)})`, [source, ...alsoRunIds]);
+      // Failures whose run is gone (left by an older processRun that adopted a removed run) would keep a cause alive.
+      await d.exec('DELETE FROM sc_failure WHERE run_id NOT IN (SELECT id FROM sc_run)');
       const live = new Set((await d.select('SELECT DISTINCT signature_hash FROM sc_failure')).map((r) => str(r.signature_hash)));
       const gone = (await d.select('SELECT id, signature_hashes_json FROM sc_cause'))
         .filter((r) => !json<string[]>(r.signature_hashes_json).some((h) => live.has(h)))

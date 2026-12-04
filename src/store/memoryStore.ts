@@ -173,7 +173,8 @@ export function memoryStore(): MemoryStore {
         idemKeys.delete(r.idemKey);
         verdicts.delete(r.id);
       }
-      for (const f of [...failures.values()]) if (goneIds.has(f.runId)) failures.delete(f.id);
+      // Also failures whose run is gone (left by an older processRun that adopted a removed run), as sqlStore does.
+      for (const f of [...failures.values()]) if (goneIds.has(f.runId) || !runs.has(f.runId)) failures.delete(f.id);
       const liveHashes = new Set([...failures.values()].map((f) => f.signatureHash));
       for (const row of [...causes.values()]) {
         if (!row.cause.signatureHashes.some((h) => liveHashes.has(h))) causes.delete(row.cause.id);

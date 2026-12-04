@@ -210,6 +210,17 @@ export function storeContract(name: string, make: () => Promise<Store>): void {
       expect(await s.removeSource('weekA')).toBe(0);
     });
 
+    it('also sweeps failures whose run is gone, so they keep no cause', async () => {
+      const s = await make();
+      await s.insertRun(contractRun('l', { source: 'live' }));
+      await s.insertFailures([contractFailure('l#0', 'l', 'sigL'), contractFailure('x#0', 'gone', 'sigX')]);
+      await s.upsertCause(contractCause('cL', { signatureHashes: ['sigL'] }));
+      await s.upsertCause(contractCause('cX', { signatureHashes: ['sigX'] }));
+      await s.removeSource('weekA');
+      expect(ids(await s.failures({}))).toEqual(['l#0']);
+      expect(ids(await s.causes())).toEqual(['cL']);
+    });
+
     it('also removes the listed runs of another source, and keeps the rest', async () => {
       const s = await make();
       await s.insertRun(contractRun('a', { source: 'weekA' }));

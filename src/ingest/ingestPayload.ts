@@ -40,9 +40,16 @@ export function processRunIdemKey(runId: string): string {
 /**
  * The run row is already stored when processRun runs, and the engine's processRun inserts it itself (and stops on
  * a duplicate). This store reports that one row as newly inserted, so the engine processes the run it was given.
+ * It adopts the row only while it still exists: the queue can hold the job for minutes, and a "Remove sample data"
+ * in between deletes the run. Adopting it then wrote failures for a run that was gone, and those orphan failures
+ * kept a cause alive with "0 failures" through the next Remove (seen live 2026-12-04).
  */
 export function adoptingStore(store: Store, runId: string): Store {
-  const insertRun: Store['insertRun'] = async (r) => (r.id === runId ? { inserted: true } : store.insertRun(r));
+  const insertRun: Store['insertRun'] = async (r) => {
+    if (r.id !== runId) return store.insertRun(r);
+    const still = await store.runs({ repo: r.repo, branch: r.branch, since: r.startedAt });
+    return { inserted: still.some((x) => x.id === runId) };
+  };
   // A proxy, not a spread, so a store whose methods live on a prototype keeps them.
   return new Proxy(store, {
     get: (target, name, receiver) => (name === 'insertRun' ? insertRun : Reflect.get(target, name, receiver)),
