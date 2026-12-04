@@ -33,9 +33,10 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
   - Gate: vitest 729 + 1 skipped in 45 files, all checks clean.
   - Details in `docs/STATUS.md` ("Kit v0.2.9").
 - **2026-12-04, WP-F5 and reload resume** (ec27c49 to the tokens pin; kit v0.3.2; deployed dev 4.3.0, prod 2.2.0):
-  - The sidebar works live on SHOP-1: after one expand, the collapsed row shows "Build check · Not your change". The Rovo agent is deployed but not yet tried live.
-  - A Load or Remove running after a reload shows its progress at the top of the main view, and the Setup row reads "Loading…" or "Removing…".
+  - The sidebar works live on SHOP-1: after one expand, the collapsed row shows "Build check · Not your change".  - A Load or Remove running after a reload shows its progress at the top of the main view, and the Setup row reads "Loading…" or "Removing…".
   - The "0 failures" card is fixed (see gotchas).
+  - Then kit v0.3.3 (prod 2.3.0): a queued Load says "Starting: reading the first sample builds…" (`WAITING_LABEL`), and the top progress is one slim strip (title, step text, "Step N of M", then the bar). Both were seen live at step 3 of 12.
+  - Rovo: the "Why Red" agent is NOT reachable on one-atlas-jjei. The Agents picker on SHOP-1 says "No matching agent found", and Ask Rovo says it has no Why Red agent. On Notice's agent does show, and the install is "Up-to-date". A reinstall is untried because it wipes app data, so the lead decides.
   - Gate: vitest 786 passed + 1 skipped in 53 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
 - **Next:**
   - Try the Rovo action live on one-atlas-jjei.
