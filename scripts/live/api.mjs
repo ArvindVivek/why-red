@@ -11,7 +11,8 @@ try {
   const page = await ctx.newPage();
   // A page first, not a REST URL: only a page load runs single sign-on, which a newly provisioned site needs.
   await page.goto(`${site}/jira`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForURL((u) => u.href.startsWith(`${site}/jira`), { timeout: 60000 });
+  // Back on the site (it may land on /jira or /welcome/...), not on the sign-in host.
+  await page.waitForURL((u) => u.href.startsWith(`${site}/`), { timeout: 60000 });
   const res = await page.evaluate(async ({ method, path, body }) => {
     const r = await fetch(path, {
       method,
