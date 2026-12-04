@@ -42,11 +42,12 @@ const SCENES = [
   { name: 'ready', state: '' },
   { name: 'ready-narrow', state: '', width: NARROW },
   // The loading placeholder: on a return visit it draws the shape this browser remembers (src/layoutMemory.ts), on a
-  // first visit the sample week's shape. Each of these also checks that nothing moves when the data lands.
+  // first visit the sample week's shape on a new, not yet connected install. Each of these also checks that nothing
+  // moves when the data lands.
   { name: 'loading', state: '', loading: 'return' },
   { name: 'loading-narrow', state: '', loading: 'return', width: NARROW },
-  { name: 'loading-first', state: '', loading: 'first' },
-  { name: 'loading-first-narrow', state: '', loading: 'first', width: NARROW },
+  { name: 'loading-first', state: 'unconnected', loading: 'first' },
+  { name: 'loading-first-narrow', state: 'unconnected', loading: 'first', width: NARROW },
   { name: 'empty', state: 'empty' },
   { name: 'empty-narrow', state: 'empty', width: NARROW },
   { name: 'unconnected', state: 'unconnected' },

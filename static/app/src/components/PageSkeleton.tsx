@@ -1,11 +1,13 @@
 import type { CSSProperties } from 'react';
 import ArrowRight from '@atlaskit/icon/core/arrow-right';
 import HelpIcon from '@atlaskit/icon/core/question-circle';
+import InfoIcon from '@atlaskit/icon/core/status-information';
 import WarningIcon from '@atlaskit/icon/core/status-warning';
 import type { CauseKind } from '../../../../src/contracts';
 import { KIND_COPY } from '../../../../src/kindCopy';
 import type { CardParts, PageLayout, PageSeen } from '../layoutMemory';
 import { countsLine } from './CauseCard';
+import { CONNECT_STEPS, CONNECT_TITLE, CONNECT_WHAT, CONNECT_WITHOUT } from './ConnectCard';
 import { LIST_SUB, LIST_TITLE } from './CauseList';
 import { PER_TEST_LEAD, PER_TEST_TAIL, sourceNote } from './CountStrip';
 import { SIMULATED_NOTE } from './OutageBanner';
@@ -143,11 +145,33 @@ export function MainSkeleton({ layout = null, seen = null }: { layout?: PageLayo
   );
 }
 
+/** Whether the loading page expects the Connect card pinned above the log box (not connected yet). */
+export function expectsPinned(layout: PageLayout | null, seen: PageSeen | null): boolean {
+  return layout ? layout.railTop > 0 : seen ? seen.railTop > 0 : true;
+}
+
 /**
- * The slot above the log box, when this browser last saw a card pinned there (the Connect card). Nothing otherwise.
- * The rail is one width on every wide screen, so the height seen at another window width still fits.
+ * The slot above the log box, when this browser last saw a card pinned there (the Connect card). Nothing when it saw
+ * none. The rail is one width on every wide screen, so the height seen at another window width still fits.
+ * With nothing remembered (a first visit) it is the Connect card in words: a new install is never connected yet, and
+ * without the slot the log box jumped down by the card's height when the data landed (live, 2026-12-04).
  */
 export function PinnedSkeleton({ layout, seen = null }: { layout: PageLayout | null; seen?: PageSeen | null }) {
+  if (!layout && !seen) {
+    return (
+      <div className="sc-card" aria-hidden="true" data-testid="pinned-skeleton">
+        <div className="sc-row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+          <span style={{ display: 'inline-flex', flexShrink: 0, visibility: 'hidden' }}><InfoIcon label="" /></span>
+          <div className="sc-stack" style={{ gap: 8 }}>
+            <Bar cls="sc-section-title" style={{ margin: 0 }}>{CONNECT_TITLE}</Bar>
+            <Bar cls="sc-p">{CONNECT_STEPS}</Bar>
+            <Bar cls="sc-p">{CONNECT_WHAT}</Bar>
+            <Bar cls="sc-sub">{CONNECT_WITHOUT}</Bar>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const height = layout ? layout.railTop : seen ? seen.railTop : 0;
   if (height <= 0) return null;
   return <div className="sc-skel-block" style={{ height }} aria-hidden="true" data-testid="pinned-skeleton" />;
@@ -172,11 +196,13 @@ export function ProofSkeleton() {
 }
 
 /** The Setup card's shape: its title and five closed rows. */
-export function SetupSkeleton() {
+export function SetupSkeleton({ connected = true }: { connected?: boolean }) {
+  // Setup lists "Search in Rovo" (the second row) only once connected; before that the Connect card is pinned instead.
+  const rows = connected ? [112, 108, 148, 188, 92] : [112, 148, 188, 92];
   return (
     <div className="sc-card sc-setup" aria-hidden="true" data-testid="setup-skeleton">
       <div className="sc-section-title"><Bar width={44} /></div>
-      {[112, 108, 148, 188, 92].map((w) => (
+      {rows.map((w) => (
         <div key={w} className="sc-part"><div className="sc-part-skel"><Bar width={w} /></div></div>
       ))}
     </div>

@@ -11,7 +11,7 @@ import { ConnectCard } from './components/ConnectCard';
 import { CountStrip } from './components/CountStrip';
 import { GettingStarted } from './components/GettingStarted';
 import { OutageBanner } from './components/OutageBanner';
-import { MainSkeleton, PinnedSkeleton, ProofSkeleton, SetupSkeleton } from './components/PageSkeleton';
+import { expectsPinned, MainSkeleton, PinnedSkeleton, ProofSkeleton, SetupSkeleton } from './components/PageSkeleton';
 import { PasteBox } from './components/PasteBox';
 import { ProofStrip } from './components/ProofStrip';
 import { SampleData } from './components/SampleData';
@@ -116,7 +116,7 @@ export function App() {
           {o === null ? <PinnedSkeleton layout={last} seen={seen} /> : o.connection.connected ? null : <ConnectCard connection={o.connection} />}
           <PasteBox />
           {o === null ? <ProofSkeleton /> : <ProofStrip evals={o.evals} ai={o.ai} />}
-          {o === null ? <SetupSkeleton /> : setup.status === 'ready' ? (
+          {o === null ? <SetupSkeleton connected={!expectsPinned(last, seen)} /> : setup.status === 'ready' ? (
             <SetupPanel setup={setup.data} overview={o} onChanged={refresh} showCi={!isEmpty(o)} aiCapped={capped}
               sampleLocked={sampleRunning} onSampleRunning={setSampleRunning} />
           ) : (

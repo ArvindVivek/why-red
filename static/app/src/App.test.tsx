@@ -7,6 +7,7 @@ import type { SetupView } from '../../../src/resolverContracts';
 import { App } from './App';
 import { KIND_COPY } from '../../../src/kindCopy';
 import { LIST_SUB, LIST_TITLE } from './components/CauseList';
+import { CONNECT_STEPS, CONNECT_TITLE } from './components/ConnectCard';
 import { sourceNote } from './components/CountStrip';
 import { SIMULATED_NOTE } from './components/OutageBanner';
 import { MAX_CARDS, measureLayout, readLayout, readSeen, writeLayout } from './layoutMemory';
@@ -171,8 +172,16 @@ describe('App', () => {
     expect(cards.slice(0, 4).map((c) => c.children[2]?.textContent)).toEqual(
       (['recurring_flaky', 'environment_change', 'outside_outage', 'code_regression'] as const).map((k) => KIND_COPY[k].meaning),
     );
-    // Nothing says a card is pinned above the log box, so none is drawn.
-    expect(screen.queryByTestId('pinned-skeleton')).toBeNull();
+    // A new install is not connected yet: the Connect card's slot is drawn in its own words above the log box.
+    const pinned = screen.getByTestId('pinned-skeleton');
+    expect(pinned.className).toBe('sc-card');
+    expect(pinned.textContent).toContain(CONNECT_TITLE);
+    expect(pinned.textContent).toContain(CONNECT_STEPS);
+    expect(pinned.getAttribute('aria-hidden')).toBe('true');
+    const rail = screen.getByRole('complementary', { name: 'Tools' });
+    expect(Array.from(rail.children).map((c) => c.getAttribute('data-testid'))).toEqual(['pinned-skeleton', 'paste-box', 'proof-skeleton', 'setup-skeleton']);
+    // Not connected, so Setup has no "Search in Rovo" row: four rows, as the loaded panel will.
+    expect(screen.getByTestId('setup-skeleton').querySelectorAll('.sc-part')).toHaveLength(4);
   });
 
   it('at a window width it has not seen, draws what the last page held, in words', () => {
