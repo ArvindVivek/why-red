@@ -4,12 +4,23 @@ import ChevronDown from '@atlaskit/icon/core/chevron-down';
 import ChevronRight from '@atlaskit/icon/core/chevron-right';
 import { LimitsLine } from '@kit/ui';
 import type { Overview, SetupView } from '../../../../src/resolverContracts';
+import { SAMPLE_KEY_PREFIX } from '../../../../src/seed/rewriteKeys';
 import { invoke, reportError } from '../api';
 import { CiSnippets } from './CiSnippets';
 import { ConnectCard } from './ConnectCard';
 import { SampleData } from './SampleData';
 
 type RowId = 'ci' | 'rovo' | 'ai' | 'jira' | 'sample';
+
+/**
+ * The Jira row's summary. The sample week files its issues into its own SHOP project and never sets the site's
+ * project (seedJob.ts), so with sample data on the page and nothing set the row names both, or it would read as
+ * broken next to SHOP issues.
+ */
+export function jiraLine(saved: { projectKey: string; issueType: string }, hasSampleData: boolean): string {
+  if (saved.projectKey && saved.issueType) return `${saved.projectKey} · ${saved.issueType}`;
+  return hasSampleData ? `Sample issues go to ${SAMPLE_KEY_PREFIX}. Yours: not set yet` : 'Not set yet';
+}
 
 export interface SetupPanelProps {
   setup: SetupView;
@@ -85,7 +96,7 @@ export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped
     note?.row === row ? <p className={note.ok ? 'sc-note' : 'sc-note warn'} role="status">{note.text}</p> : null;
 
   const aiSummary = aiCapped ? "Today's limit is used up" : aiMode === 'ai' ? 'On' : 'Rules only';
-  const jiraSummary = saved.projectKey && saved.issueType ? `${saved.projectKey} · ${saved.issueType}` : 'Not set yet';
+  const jiraSummary = jiraLine(saved, overview.hasSampleData);
 
   return (
     <section className="sc-card sc-setup" aria-label="Setup" data-testid="setup-panel">
