@@ -9,14 +9,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.ui.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.ui.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "build": "npm --prefix static/app run build",
     "kit:check": "node scripts/sync-kit.mjs --check",
     "sync-kit": "node scripts/sync-kit.mjs --from \"/Users/arvind/Documents/Hackathons/Codegeist 2026/forge-agent-kit\"",
     "gate:local": "npm run typecheck && npm run lint && npm run test && npm run build && npm run kit:check",
-    "gate": "npm run gate:local && forge lint",
+    "gate": "npm run gate:local && \"/Users/arvind/Documents/Hackathons/Codegeist 2026/codegeist-2026/scripts/forge.sh\" . lint",
     "eval": "tsx src/eval/cli.ts",
     "seed:build": "tsx demo/build-seed.ts",
     "freeze": "tsx src/eval/freeze.ts"

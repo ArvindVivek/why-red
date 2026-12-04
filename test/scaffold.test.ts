@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { parse } from 'yaml';
 
 // The real kit loads @forge/llm, which throws outside Forge ("Forge runtime not found"), so the handler map is
 // checked against a stand-in kit with the three C10 handlers, and a runtime that records job types.
@@ -52,10 +54,19 @@ describe('prompts', () => {
 
 describe('handler map', () => {
   it('exports every handler the manifest names', () => {
-    for (const name of ['ingest', 'flushComments', 'retention', 'verdictResolver', 'verdictDynamic',
-      'appResolver', 'onConnectionChange', 'whyRed', 'kitJobConsumer', 'kitReaper', 'kitInstall']) {
+    const manifest = parse(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8')) as {
+      modules: { function: { handler: string }[] };
+    };
+    const named = manifest.modules.function.map((f) => f.handler.replace(/^index\./, ''));
+    expect(named).toContain('fiveMinute');
+    for (const name of [...named, 'flushComments', 'verdictResolver', 'verdictDynamic', 'onConnectionChange',
+      'whyRed', 'kitReaper']) {
       expect(typeof (handlers as Record<string, unknown>)[name]).toBe('function');
     }
+  });
+  it('declares at most one fiveMinute trigger (forge lint rejects two)', () => {
+    const text = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
+    expect(text.match(/interval: fiveMinute/g)).toHaveLength(1);
   });
   it('registers the built job types at load', () => {
     expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.evalOnSite']);

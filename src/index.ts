@@ -1,7 +1,7 @@
 // Forge handler exports (build-plan 4.1 handler map; lead-owned). Each handler moves to its owner's file as
 // that package lands; until then a stub answers with a plain "not ready" result and logs to the console.
 //   index.ingest              src/ingest/webtrigger.ts       (WP-F1)
-//   index.flushComments       src/jobs/flushComments.ts      (WP-F2)
+//   index.fiveMinute          src/jobs/fiveMinute.ts: kit reaper, then index.flushComments (src/jobs/flushComments.ts)
 //   index.retention           src/jobs/retention.ts          (WP-F1)
 //   index.verdictResolver     src/resolvers/verdictResolver.ts (WP-F5, waiting on SC2)
 //   index.verdictDynamic      src/resolvers/verdictDynamic.ts  (WP-F5, waiting on SC2)
@@ -17,6 +17,8 @@ import { sqlCounter } from './store/sqlStore';
 import { forgeSecretKvs, readSecret } from './ingest/secret';
 import { makeIngestHandler } from './ingest/webtrigger';
 import { makeFlushComments } from './jobs/flushComments';
+import { makeFiveMinute } from './jobs/fiveMinute';
+import { reaperTrigger } from './kit';
 import { makeRetention } from './jobs/retention';
 import { registerAllJobs } from './jobs/registry';
 import { setAppDeps } from './resolvers/appResolver';
@@ -37,6 +39,8 @@ export const ingest = makeIngestHandler({
   getStore, getSecret: async () => readSecret(forgeSecretKvs()), counter: sqlCounter(),
 });
 export const flushComments = makeFlushComments(getStore);
+// Forge allows one fiveMinute trigger per app, so the kit reaper and the comment flush share it.
+export const fiveMinute = makeFiveMinute(reaperTrigger, flushComments);
 export const retention = makeRetention(getStore);
 export const verdictResolver = notReady('verdictResolver');
 export const verdictDynamic = notReady('verdictDynamic');

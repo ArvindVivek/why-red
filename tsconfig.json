@@ -1,21 +1,17 @@
 {
+  // Read only by the Forge CLI (fixed path ./tsconfig.json):
+  // - `forge lint` parses every file under ./src against it and fails on any file it leaves out, so it covers
+  //   all of src, the kit UI and the UI Kit sidebar included;
+  // - `forge deploy` bundles with ts-loader, which emits nothing when noEmit is true ("TypeScript emitted no
+  //   output"), so emitting is back on here (allowImportingTsExtensions needs noEmit, and src never uses it).
+  // The typecheck uses tsconfig.node.json (backend) and tsconfig.ui.json (UI).
+  "extends": "./tsconfig.node.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2023"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "noFallthroughCasesInSwitch": true,
-    "types": ["node"]
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "noEmit": false,
+    "allowImportingTsExtensions": false
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "demo/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"],
-  "exclude": ["node_modules", "static", "spikes", "src/frontend", "src/kit/ui"]
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"]
 }
