@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setKitRuntime } from '../../src/kitAdapter';
 import { BRAND } from '../../src/brand';
 import { ingestPayload } from '../../src/ingest/ingestPayload';
+import { sendOneMore } from '../../src/seed/oneMore';
 import { SEED_GEN_KV, SEED_KEYS_KV, UNSEED_JOB, seedGeneration, unseedIdemKey } from '../../src/seed/unseed';
 import { livePayload } from '../ingest/payloads';
 import { seedHarness } from './seedHarness';
@@ -69,5 +70,27 @@ describe('sc.unseed', () => {
     await h.seed('A');
     expect((await h.store.runs({})).length).toBe(243);
     expect([...h.jira.kitState.issues.keys()].filter((k) => k.startsWith('sc-wi-'))).toHaveLength(10);
+  });
+
+  // Seen live 2026-12-04: "Send one more failure" is a live build, so its run kept the tsc cause through a removal,
+  // still pointing at SHOP-12. The sample project was deleted, the reload skipped the cause (it had a key), and Jira
+  // gave SHOP-12 to a different Bug, so the card linked the wrong issue and only 4 of 5 Bugs were filed.
+  it('forgets the sample issue of a cause a live build keeps, so the next load files it again', async () => {
+    const h = seedHarness();
+    await h.seed('A');
+    expect((await sendOneMore({ getStore: async () => h.store, kv: h.kv })).ok).toBe(true);
+    await h.jobs.run(h.jobs.jobs.at(-1)!.id); // the queued processRun, like the web trigger's
+    const tsc = (await h.store.causes()).find((c) => /tsc/.test(c.title ?? ''));
+    expect(tsc?.jiraKey).toMatch(/^SHOP-/);
+
+    await unseed(h);
+    const [kept] = await h.store.causes();
+    expect(kept.id).toBe(tsc!.id);
+    expect(kept.jiraKey).toBeNull();
+
+    await h.seed('A');
+    const refiled = (await h.store.causes()).find((c) => c.id === tsc!.id);
+    expect(refiled?.jiraKey).toMatch(/^SHOP-/);
+    expect((await h.store.causes()).filter((c) => c.jiraKey).length).toBe(5);
   });
 });

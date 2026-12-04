@@ -4,6 +4,7 @@
 import type { Store } from '../contracts';
 import { BRAND } from '../brand';
 import { kit } from '../kitAdapter';
+import { SAMPLE_KEY_PREFIX } from './rewriteKeys';
 import type { SettingsKvs } from '../settings';
 
 export const UNSEED_JOB = 'sc.unseed';
@@ -31,6 +32,11 @@ export async function unseedIdemKey(kv: SettingsKvs): Promise<string> {
 export async function runUnseed(store: Store, kv: SettingsKvs): Promise<{ removed: number; rows: number }> {
   const { removed } = await kit().removeAll(BRAND.seedTag);
   const rows = (await store.removeSource('weekA')) + (await store.removeSource('weekB'));
+  // A live build (such as "Send one more failure") keeps its cause, but that cause's sample issue is gone with the
+  // sample project, and Jira reuses the key for the next Bug filed there. Forget it so the next load files it again.
+  for (const c of await store.causes()) {
+    if (c.jiraKey?.startsWith(`${SAMPLE_KEY_PREFIX}-`)) await store.setJiraKey(c.id, null, 'failed');
+  }
   await kv.delete(SEED_KEYS_KV);
   await kv.set(SEED_GEN_KV, (await seedGeneration(kv)) + 1);
   return { removed, rows };
