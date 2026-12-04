@@ -12,6 +12,18 @@ export interface SqliteClient extends SqlClient {
   log: string[];
 }
 
+/** A duplicate key the way @forge/sql reports it (ForgeSQLAPIError: code, message and context). */
+export function forgeDuplicateError(query: string): Error {
+  return Object.assign(new Error('Unknown SQL execution error'), {
+    name: 'ForgeSQLError',
+    code: 'SQL_EXECUTION_ERROR',
+    context: {
+      debug: { message: "ERROR 1062 (23000): Duplicate entry '?' for key 'PRIMARY'", code: 'ER_DUP_ENTRY', errno: 1062, sql: query },
+      queryType: 'insert',
+    },
+  });
+}
+
 export function sqliteClient(): SqliteClient {
   const db = new DatabaseSync(':memory:');
   for (const m of APP_MIGRATIONS) db.exec(m.ddl);
@@ -35,8 +47,9 @@ export function sqliteClient(): SqliteClient {
             return { rows: { affectedRows: Number(result.changes) } };
           } catch (e) {
             const message = e instanceof Error ? e.message : String(e);
-            // The same shape Forge SQL gives a duplicate key, so sqlStore's isDuplicateKey sees it.
-            if (/UNIQUE constraint failed/.test(message)) throw Object.assign(new Error(`Duplicate entry: ${message}`), { code: 'ER_DUP_ENTRY' });
+            // The shape Forge SQL really throws for a duplicate key (seen live 2026-12-04): a generic code and message,
+            // with the database's code only in context.debug. A friendlier fake hid that isDuplicateKey missed it.
+            if (/UNIQUE constraint failed/.test(message)) throw forgeDuplicateError(query);
             throw e;
           }
         },

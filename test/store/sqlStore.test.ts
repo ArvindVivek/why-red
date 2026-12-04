@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { APP_MIGRATIONS } from '../../src/store/migrations';
 import { JIRA_CLAIM_STALE_MS, isDuplicateKey, sqlCounter, sqlStore } from '../../src/store/sqlStore';
 import { contractCause, contractFailure, contractRun, storeContract } from './storeContract';
-import { sqliteClient } from './sqliteClient';
+import { forgeDuplicateError, sqliteClient } from './sqliteClient';
 
 storeContract('sqlStore', () => Promise.resolve(sqlStore({ sql: sqliteClient() })));
 
@@ -80,6 +80,10 @@ describe('sqlStore extras', () => {
     expect(isDuplicateKey({ code: 'ER_DUP_ENTRY' })).toBe(true);
     expect(isDuplicateKey({ errno: 1062 })).toBe(true);
     expect(isDuplicateKey(new Error("Duplicate entry 'x' for key 'PRIMARY'"))).toBe(true);
+    expect(isDuplicateKey(forgeDuplicateError('INSERT INTO sc_run'))).toBe(true);
+    expect(isDuplicateKey(Object.assign(new Error('Unknown SQL execution error'), {
+      code: 'SQL_EXECUTION_ERROR', context: { debug: { code: 'ER_PARSE_ERROR', errno: 1064 } },
+    }))).toBe(false);
     expect(isDuplicateKey(new Error('syntax error'))).toBe(false);
     expect(isDuplicateKey(null)).toBe(false);
   });

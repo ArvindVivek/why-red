@@ -59,8 +59,12 @@ function isoOrNull(value: string | null | undefined): string | null {
 
 export function isDuplicateKey(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
-  const e = error as { code?: unknown; errno?: unknown; message?: unknown };
+  const e = error as { code?: unknown; errno?: unknown; message?: unknown; context?: { debug?: { code?: unknown; errno?: unknown } } };
   if (e.code === 'ER_DUP_ENTRY' || e.errno === 1062) return true;
+  // Forge SQL throws code SQL_EXECUTION_ERROR with message "Unknown SQL execution error"; the database's own code
+  // sits in context.debug (seen live 2026-12-04: { code: 'ER_DUP_ENTRY', errno: 1062 }).
+  const debug = e.context?.debug;
+  if (debug && (debug.code === 'ER_DUP_ENTRY' || debug.errno === 1062)) return true;
   return typeof e.message === 'string' && /duplicate entry|ER_DUP_ENTRY|\b1062\b/i.test(e.message);
 }
 
@@ -161,8 +165,20 @@ function forgeSql(): () => Promise<SqlClient> {
 
 function db(deps: SqlStoreDeps) {
   const getClient = deps.sql ? async () => deps.sql as SqlClient : forgeSql();
-  const run = async (query: string, params: SqlParam[]): Promise<unknown> =>
-    (await getClient()).prepare(query).bindParams(...params).execute().then((r) => r.rows);
+  const run = async (query: string, params: SqlParam[]): Promise<unknown> => {
+    try {
+      return (await (await getClient()).prepare(query).bindParams(...params).execute()).rows;
+    } catch (e) {
+      // The kit logs only a ForgeSQLError's code; the statement and the database's message say what went wrong.
+      // Expected duplicate keys stay quiet. Parameters are never logged.
+      if (!isDuplicateKey(e)) {
+        const ctx = (e as { context?: unknown }).context;
+        console.error(`[sc.sql] failed: ${query.slice(0, 120)} :: ${(e instanceof Error ? e.message : String(e)).slice(0, 400)}`
+          + ` :: ${JSON.stringify(ctx ?? null).slice(0, 600)}`);
+      }
+      throw e;
+    }
+  };
   return {
     async select(query: string, params: SqlParam[] = []): Promise<Row[]> {
       const rows = await run(query, params);
