@@ -35,6 +35,7 @@
     "react": "18.3.1"
   },
   "devDependencies": {
+    "@atlaskit/tokens": "20.15.0",
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
