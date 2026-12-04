@@ -261,7 +261,8 @@ permissions:
     - write:object:jira       # VERIFIED connector scopes
     - read:object:jira
     - delete:object:jira
-    - manage:jira-project     # only because the seeder creates the sample project through the kit
+    - manage:jira-configuration  # only because the seeder creates and deletes the sample project through the kit
+                                 # (manage:jira-project gets "401 scope does not match", seen live 2026-12-04)
     # Only if the 6.7 graph read ships (decided Dec 3, before the Dec 8 deploy; names NOT CHECKED):
     # - read:graph:issue:jira
     # - read:graph:pull-request:external

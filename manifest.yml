@@ -75,7 +75,9 @@ permissions:
     - write:object:jira
     - read:object:jira
     - delete:object:jira
-    - manage:jira-project
+    # The seeder creates and deletes the sample project through the kit. POST and DELETE /rest/api/3/project need
+    # manage:jira-configuration; manage:jira-project got "401 scope does not match" live on 2026-12-04.
+    - manage:jira-configuration
     # Only if the design 6.7 graph read ships (decided Dec 3; names NOT CHECKED):
     # - read:graph:issue:jira
     # - read:graph:pull-request:external

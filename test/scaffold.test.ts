@@ -74,6 +74,13 @@ describe('handler map', () => {
     };
     expect(manifest.permissions.content?.styles).toContain('unsafe-inline');
   });
+  it('asks for the scope Jira needs to create and delete the sample project (POST and DELETE /rest/api/3/project)', () => {
+    const manifest = parse(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8')) as {
+      permissions: { scopes: string[] };
+    };
+    // manage:jira-project is not enough: the live seed got "401 Unauthorized; scope does not match" (2026-12-04).
+    expect(manifest.permissions.scopes).toContain('manage:jira-configuration');
+  });
   it('registers the built job types at load', () => {
     expect(defined).toEqual(['sc.processRun', 'sc.seed', 'sc.unseed', 'sc.evalOnSite']);
   });
