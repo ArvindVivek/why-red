@@ -218,8 +218,24 @@ describe('extractFailures: one signature per real cause', () => {
     expect(a).toHaveLength(1);
     expect(b).toHaveLength(1);
     expect(a[0]).toMatchObject({ testName: null, patternClass: 'missing_tool',
-      errorLine: '<tmp>: line 1: tsc: command not found', frames: [] });
+      errorLine: 'tsc: command not found', frames: [] });
     expect(b[0].signatureHash).toBe(a[0].signatureHash);
+  });
+
+  it('gives one missing tool one signature whichever shell or script reported it', () => {
+    const lines = [
+      'sh: 1: tsc: command not found',
+      'sh: 1: tsc: not found',
+      '/bin/sh: line 3: tsc: command not found',
+      '/usr/bin/bash: line 1: tsc: command not found',
+      'scripts/build.sh: line 6: tsc: command not found',
+      'bash: tsc: command not found',
+      'npm run build\nsh: 1: tsc: command not found\nError: Process completed with exit code 127.',
+    ];
+    const out = lines.map((l) => fromLog(l));
+    for (const f of out) expect(f[0]).toMatchObject({ errorLine: 'tsc: command not found', patternClass: 'missing_tool' });
+    expect(new Set(out.map((f) => f[0].signatureHash)).size).toBe(1);
+    expect(fromLog('sh: 1: eslint: not found')[0].signatureHash).not.toBe(out[0][0].signatureHash);
   });
 
   it('gives npm network timeouts one signature, not one per debug-log timestamp', () => {

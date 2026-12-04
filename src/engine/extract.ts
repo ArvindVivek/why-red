@@ -4,7 +4,7 @@ import type { ExtractedFailure, IngestPayload, PatternClass } from '../contracts
 import { ERROR_LINE_MAX, EXCERPT_MAX_BYTES, LOG_TAIL_MAX_BYTES } from './constants';
 import { framesAfter } from './frames';
 import { parseJunit } from './junit';
-import { normalize, stripAnsi } from './normalize';
+import { normalize, stripAnsi, stripShellPrefix } from './normalize';
 import { PATTERNS, classifyIndex } from './patterns';
 import { redact } from './redact';
 import { signatureOf } from './signature';
@@ -245,7 +245,7 @@ function failureOf(block: Block): ExtractedFailure | null {
   const index = hit ? hit.index : fallbackLine(block);
   let raw = index >= 0 ? block.lines[index] : (block.header ?? '');
   if (block.focus && isFocused(block)) raw = raw.replace(block.focus, '');
-  const errorLine = cutLine(normalize(raw));
+  const errorLine = cutLine(stripShellPrefix(normalize(raw)));
   if (!errorLine) return null;
   const frames = index >= 0 ? framesAfter(block.lines, index) : [];
   const before = hit ? EXCERPT_BEFORE_MATCH : EXCERPT_BEFORE_FALLBACK;

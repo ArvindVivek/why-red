@@ -63,7 +63,7 @@ function dockerLog(t: string): string {
   ].join('\n');
 }
 
-const TSC_LINE = '<tmp>: line 1: tsc: command not found';
+const TSC_LINE = 'tsc: command not found';
 const TAX_LINE = "AssertionError: assert Decimal('1.04') == Decimal('1.05')";
 
 type Over = Partial<IngestPayload> & Pick<IngestPayload, 'repo' | 'runId' | 'status' | 'startedAt'>;

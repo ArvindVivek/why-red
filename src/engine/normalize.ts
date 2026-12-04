@@ -62,6 +62,25 @@ export function normalize(text: string): string {
   return out.trim();
 }
 
+// The shell's own prefix on an error it reports: "sh: 1: ", "/bin/sh: line 3: ", "scripts/build.sh: line 6: ",
+// "<tmp>: line 1: " (a runner's temp script, after normalize). Which shell ran the step, and from which line,
+// says nothing about the cause, so "tsc: command not found" signs alike whichever shell or script ran it.
+const SHELL = '(?:[^\\s:]*/)?(?:sh|bash|dash|zsh|ksh)';
+const SHELL_PREFIX = new RegExp(
+  `^(?:<time> )?(?:<tmp>|${SHELL}|[^\\s:]+\\.(?:sh|bash))(?:\\[\\d+\\])?: (?:line )?\\d+: (?=\\S)`,
+);
+// bash run by hand has no line number ("bash: tsc: command not found"); stripped only before a missing command.
+const BARE_SHELL_PREFIX = new RegExp(`^(?:<time> )?${SHELL}: (?=[^\\s:]+: (?:command )?not found$)`);
+// dash says "tsc: not found" where bash says "tsc: command not found"; one cause, one wording.
+const DASH_NOT_FOUND = /^([^\s:]+): not found$/;
+
+/** Drops the shell's prefix from a normalized error line, so one missing tool is one signature (design 4.1). */
+export function stripShellPrefix(line: string): string {
+  const rest = line.replace(SHELL_PREFIX, '').replace(BARE_SHELL_PREFIX, '');
+  if (rest === line) return line;
+  return rest.replace(DASH_NOT_FOUND, '$1: command not found');
+}
+
 /** Removes color and cursor codes only; extract matches patterns on these lines and keeps them for excerpts. */
 export function stripAnsi(text: string): string {
   let out = text;

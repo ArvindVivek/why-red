@@ -69,14 +69,14 @@
     },
     {
       "trueCause": "tsc-missing",
-      "predicted": "c-14745cb767768015",
+      "predicted": "c-6e15c8f0bda09f9f",
       "failures": 41,
       "purity": 1
     }
   ],
   "wrongNotYoursRuns": [],
   "ai": "rules",
-  "rulesHash": "72d4eacf2f53373b",
+  "rulesHash": "a64a45dc91d7d976",
   "frozen": false,
-  "ranAt": "2026-11-29T05:18:03.263Z"
+  "ranAt": "2026-12-04T09:48:28.528Z"
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalize, stripAnsi } from '../../src/engine/normalize';
+import { normalize, stripAnsi, stripShellPrefix } from '../../src/engine/normalize';
 import { framesAfter } from '../../src/engine/frames';
 import { signatureOf } from '../../src/engine/signature';
 import { classify, PATTERNS } from '../../src/engine/patterns';
@@ -147,5 +147,20 @@ describe('frames and signature', () => {
     expect(sig).toMatch(/^[0-9a-f]{16}$/);
     expect(signatureOf('SqliteError: database is locked', ['resetDb (test/fixtures/db.ts)'])).toBe(sig);
     expect(signatureOf('SqliteError: database is locked', [])).not.toBe(sig);
+  });
+});
+
+describe('stripShellPrefix', () => {
+  it('drops the shell or script prefix and its line number', () => {
+    expect(stripShellPrefix('sh: 1: tsc: command not found')).toBe('tsc: command not found');
+    expect(stripShellPrefix('<tmp>: line 1: tsc: command not found')).toBe('tsc: command not found');
+    expect(stripShellPrefix('deploy/run.bash: line 12: kubectl: not found')).toBe('kubectl: command not found');
+    expect(stripShellPrefix('bash[42]: line 3: set: -o: invalid option')).toBe('set: -o: invalid option');
+  });
+
+  it('leaves lines that are not a shell report alone', () => {
+    expect(stripShellPrefix('Error: tsc: not found in cache')).toBe('Error: tsc: not found in cache');
+    expect(stripShellPrefix('src/a.ts: error TS2304')).toBe('src/a.ts: error TS2304');
+    expect(stripShellPrefix('bash: line: syntax error')).toBe('bash: line: syntax error');
   });
 });
