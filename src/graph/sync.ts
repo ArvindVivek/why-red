@@ -8,7 +8,7 @@ import { kit } from '../kitAdapter';
 import type { Overview } from '../resolverContracts';
 import type { SettingsKvs } from '../settings';
 import { GRAPH_STATE_KEY, readConnection } from './connector';
-import { OBJECT_TYPE, causeIdOf, documentId, projectOf, toDocument } from './documents';
+import { DOCUMENT_FORMAT, OBJECT_TYPE, causeIdOf, documentId, projectOf, toDocument } from './documents';
 
 export const GRAPH_SYNC_JOB = 'sc.graphSync';
 /** setObjects takes 1 to 100 objects per request (design 6.1); deletes use the same batch size. */
@@ -37,6 +37,12 @@ export interface GraphState {
   errorIds: string[];
   lastSyncAt?: string;
   lastErrorAt?: string;
+  /** documents.ts DOCUMENT_FORMAT the sent Documents were written under; absent means before formats existed. */
+  format?: number;
+  /** Lifts every Document's sequence number, so a forced re-send overwrites at the same cause version. */
+  epoch?: number;
+  /** Projects found open when Documents were sent; the hourly sweep re-checks them (graphSweep). */
+  openProjects?: string[];
 }
 
 export interface GraphSyncDeps {
@@ -68,7 +74,22 @@ export async function readGraphState(kv: SettingsKvs): Promise<GraphState> {
     ids: ids(v?.ids), errorIds: ids(v?.errorIds),
     ...(typeof v?.lastSyncAt === 'string' ? { lastSyncAt: v.lastSyncAt } : {}),
     ...(typeof v?.lastErrorAt === 'string' ? { lastErrorAt: v.lastErrorAt } : {}),
+    ...(typeof v?.format === 'number' ? { format: v.format } : {}),
+    ...(typeof v?.epoch === 'number' && Number.isInteger(v.epoch) && v.epoch > 0 ? { epoch: v.epoch } : {}),
+    ...(Array.isArray(v?.openProjects) ? { openProjects: ids(v.openProjects) } : {}),
   };
+}
+
+/** The projects in `before` that `checker` no longer proves open. A checker that throws drops them all. */
+async function droppedProjects(before: string[], checker: ((keys: string[]) => Promise<Set<string>>) | undefined): Promise<string[]> {
+  if (before.length === 0) return [];
+  let still = new Set<string>();
+  try {
+    if (checker) still = await checker(before);
+  } catch (e) {
+    console.error(`graph sync: could not re-check open projects, so they count as closed: ${errorText(e)}`);
+  }
+  return before.filter((p) => !still.has(p));
 }
 
 function chunks<T>(items: T[], size: number): T[][] {
@@ -86,15 +107,23 @@ function isLive(c: Cause): boolean {
   return c.signatureHashes.length > 0;
 }
 
-/** Work items whose runs hit the cause, newest run first, no repeats. */
-async function workItemsOf(store: Store, causeId: string, runsById: Map<string, RunRecord>): Promise<{ errorLine: string; workItems: string[] }> {
+/**
+ * Work items whose runs hit the cause, newest run first, no repeats; the error line; and, for every failure that
+ * carries that line, the work item of its run (null when the run has none or is gone), so documents.ts can hide it.
+ */
+async function workItemsOf(store: Store, causeId: string, runsById: Map<string, RunRecord>): Promise<{
+  errorLine: string; workItems: string[]; errorLineWorkItems: (string | null)[];
+}> {
   const failures = await store.failures({ causeId });
   const runs = [...new Set(failures.map((f) => f.runId))]
     .map((id) => runsById.get(id))
     .filter((r): r is RunRecord => r !== undefined)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   const workItems = [...new Set(runs.map((r) => r.workItemKey).filter((k): k is string => Boolean(k)))];
-  return { errorLine: failures[0]?.errorLine ?? '', workItems };
+  const errorLine = failures[0]?.errorLine ?? '';
+  const errorLineWorkItems = failures.filter((f) => f.errorLine === errorLine)
+    .map((f) => runsById.get(f.runId)?.workItemKey || null);
+  return { errorLine, workItems, errorLineWorkItems };
 }
 
 function rejectedCauseIds(res: Awaited<ReturnType<GraphClient['setObjects']>>): Map<string, string> {
@@ -107,12 +136,28 @@ function rejectedCauseIds(res: Awaited<ReturnType<GraphClient['setObjects']>>): 
   return out;
 }
 
-export async function syncGraph(deps: GraphSyncDeps): Promise<GraphSyncResult> {
+export async function syncGraph(deps: GraphSyncDeps, opts: { recheckOpen?: boolean } = {}): Promise<GraphSyncResult> {
   const conn = await readConnection(deps.kv);
   if (!conn) return NOT_CONNECTED;
   const now = (deps.now ?? (() => new Date().toISOString()))();
   const store = await deps.getStore();
   const state = await readGraphState(deps.kv);
+  // Documents sent under older rules, or naming a project no longer proven open, may hold what they now must not:
+  // re-queue every cause (one SQL write) and lift the sequence number so the graph takes the overwrite.
+  let resend = state.format !== DOCUMENT_FORMAT;
+  if (opts.recheckOpen) {
+    const dropped = await droppedProjects(state.openProjects ?? [], deps.openProjects);
+    if (dropped.length > 0) {
+      resend = true;
+      state.openProjects = (state.openProjects ?? []).filter((p) => !dropped.includes(p));
+    }
+  }
+  if (resend) {
+    await store.resetGraphSync();
+    state.format = DOCUMENT_FORMAT;
+    state.epoch = (state.epoch ?? 0) + 1;
+  }
+  const epoch = state.epoch ?? 0;
   const [all, stale] = await Promise.all([store.causes(), store.causes({ staleGraph: true })]);
   const liveIds = new Set(all.filter(isLive).map((c) => c.id));
   const known = new Set(state.ids);
@@ -152,7 +197,7 @@ export async function syncGraph(deps: GraphSyncDeps): Promise<GraphSyncResult> {
         .filter((k): k is string => Boolean(k)).map(projectOf))].filter((p) => !asked.has(p));
       if (unasked.length > 0 && deps.openProjects) for (const p of await deps.openProjects(unasked)) open.add(p);
       for (const p of unasked) asked.add(p);
-      const objects = inputs.map((i) => toDocument({ ...i, jiraBase, appPageUrl, openProjects: open }));
+      const objects = inputs.map((i) => toDocument({ ...i, jiraBase, appPageUrl, openProjects: open, epoch }));
       result.sent += batch.length;
       let res: Awaited<ReturnType<GraphClient['setObjects']>>;
       try {
@@ -184,13 +229,20 @@ export async function syncGraph(deps: GraphSyncDeps): Promise<GraphSyncResult> {
         result.accepted += 1;
       }
     }
+    // Kept as a union: a project found closed in this run stays listed, so the hourly sweep sees it drop and
+    // re-sends the Documents that were written while it was open.
+    state.openProjects = [...new Set([...(state.openProjects ?? []), ...open])].sort();
   }
   if (result.accepted > 0 || result.deleted > 0) state.lastSyncAt = now;
   await deps.kv.set(GRAPH_STATE_KEY, { ...state, ids: [...known].sort(), errorIds: [...errorIds].sort() });
   return result;
 }
 
-export interface GraphSyncPayload { backfill?: boolean }
+export interface GraphSyncPayload {
+  backfill?: boolean;
+  /** Set by the sweep when a project the sent Documents named is no longer proven open. */
+  recheckOpen?: boolean;
+}
 
 export function registerGraphSync(deps: GraphSyncDeps): void {
   kit().defineJob<GraphSyncPayload, GraphSyncResult>(GRAPH_SYNC_JOB, [
@@ -198,7 +250,7 @@ export function registerGraphSync(deps: GraphSyncDeps): void {
       name: 'Adding causes to Rovo search',
       async run(ctx) {
         await ctx.progress('Adding cause summaries to Rovo search.');
-        const out = await syncGraph(deps);
+        const out = await syncGraph(deps, { recheckOpen: ctx.payload?.recheckOpen === true });
         // Design 6.4: a failed call is retried once by the kit; after that the cause shows "Search sync failed"
         // and the five-minute sweep retries it hourly.
         if (out.failedBatches > 0 && ctx.attempt === 1) throw new Error(`graph sync: ${out.failedBatches} batches failed`);
@@ -209,12 +261,13 @@ export function registerGraphSync(deps: GraphSyncDeps): void {
 }
 
 /** Starts a sync when connected; with no connection the causes wait and nothing is enqueued. Never throws. */
-export async function requestGraphSync(kv: SettingsKvs, opts: { backfill?: boolean; connectionId?: string } = {}): Promise<void> {
+export async function requestGraphSync(kv: SettingsKvs, opts: { backfill?: boolean; connectionId?: string; recheckOpen?: boolean } = {}): Promise<void> {
   try {
     const conn = await readConnection(kv);
     if (!conn) return;
     const key = opts.backfill ? `graph:backfill:${opts.connectionId ?? conn.connectionId}` : SYNC_IDEM_KEY;
-    await kit().enqueue<GraphSyncPayload>(GRAPH_SYNC_JOB, { backfill: opts.backfill === true }, key);
+    const payload: GraphSyncPayload = { backfill: opts.backfill === true, ...(opts.recheckOpen ? { recheckOpen: true } : {}) };
+    await kit().enqueue<GraphSyncPayload>(GRAPH_SYNC_JOB, payload, key);
   } catch (e) {
     console.error(`graph sync: could not start: ${errorText(e)}`);
   }
@@ -223,10 +276,22 @@ export async function requestGraphSync(kv: SettingsKvs, opts: { backfill?: boole
 /**
  * The five-minute safety net: starts a sync when a cause is queued and not failing, when a sent cause is gone,
  * or, at most hourly, when only failing causes are left. Returns whether it started one.
+ * Before any SQL read it also starts one when the Documents were written under older rules (DOCUMENT_FORMAT), and,
+ * given `checkOpen`, when a project the sent Documents named is no longer proven open (Jira reads, no SQL).
  */
-export async function graphSweep(store: Store, kv: SettingsKvs, nowMs: number = Date.now()): Promise<boolean> {
+export async function graphSweep(
+  store: Store, kv: SettingsKvs, nowMs: number = Date.now(), checkOpen?: (keys: string[]) => Promise<Set<string>>,
+): Promise<boolean> {
   if (!(await readConnection(kv))) return false;
   const state = await readGraphState(kv);
+  if (state.format !== DOCUMENT_FORMAT) {
+    await requestGraphSync(kv);
+    return true;
+  }
+  if (checkOpen && (await droppedProjects(state.openProjects ?? [], checkOpen)).length > 0) {
+    await requestGraphSync(kv, { recheckOpen: true });
+    return true;
+  }
   const [all, stale] = await Promise.all([store.causes(), store.causes({ staleGraph: true })]);
   const liveIds = new Set(all.filter(isLive).map((c) => c.id));
   const failing = new Set(state.errorIds);

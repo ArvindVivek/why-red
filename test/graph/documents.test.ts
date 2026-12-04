@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DOCUMENT_TEXT_MAX, LINKED_WORK_ITEMS_MAX, causeIdOf, documentId, documentText, linkedKeys, toDocument,
+  DOCUMENT_FORMAT, DOCUMENT_TEXT_MAX, EPOCH_STEP, LINKED_WORK_ITEMS_MAX, causeIdOf, documentId, documentText, linkedKeys, toDocument,
 } from '../../src/graph/documents';
 import { cause, type Doc } from './graphHarness';
 
 const base = { errorLine: 'Error: connect ECONNREFUSED 10.0.0.5:5432', workItems: ['SHOP-4', 'SHOP-2'],
   jiraBase: 'https://acme.atlassian.net/', appPageUrl: 'https://acme.atlassian.net/jira/apps/a/e',
-  openProjects: new Set(['SHOP']) as ReadonlySet<string> };
+  openProjects: new Set(['SHOP']) as ReadonlySet<string>, errorLineWorkItems: ['SHOP-4', 'SHOP-2'] as (string | null)[] };
 const SHOP = base.openProjects;
 
 describe('graph documents', () => {
@@ -81,7 +81,7 @@ describe('graph documents', () => {
   // Every site user can read a Document (ATLASSIAN_WORKSPACE, no copied Jira permissions), so a project that is not
   // proven open to everyone must not leak its issue keys or error lines through search.
   describe('projects not open to everyone', () => {
-    const closed = { ...base, workItems: ['HR-4', 'SHOP-2'], errorLine: 'Error: payroll export failed for HR-4' };
+    const closed = { ...base, workItems: ['HR-4', 'SHOP-2'], errorLine: 'Error: payroll export failed for HR-4', errorLineWorkItems: ['HR-4'] };
 
     it('leaves their keys out of the text, the links and the url, and the error line out of the text', () => {
       const c = cause({ id: 'c1', jiraKey: 'HR-9', title: 'Payroll export fails' });
@@ -100,7 +100,26 @@ describe('graph documents', () => {
       const d = toDocument({ ...none, cause: cause({ id: 'c1', jiraKey: 'SHOP-9' }) }) as unknown as Doc & { associations?: unknown };
       expect(d.associations).toBeUndefined();
       expect(d['atlassian:document'].content.text).not.toMatch(/SHOP-\d|ECONNREFUSED/);
-      expect(documentText({ ...base, workItems: [], cause: cause({ id: 'c2' }) })).not.toContain('Error:');
+      expect(documentText({ ...base, workItems: [], errorLineWorkItems: [], cause: cause({ id: 'c2' }) })).not.toContain('Error:');
     });
+
+    it('shows the error line only when every failure carrying it came from a work item in an open project', () => {
+      const text = (errorLineWorkItems: (string | null)[]): string => documentText({ ...base, errorLineWorkItems, cause: cause({ id: 'c' }) });
+      expect(text(['SHOP-4'])).toContain('ECONNREFUSED');
+      // A failure with no known project (its run has no work item, or is gone) hides it.
+      expect(text(['SHOP-4', null])).not.toContain('Error:');
+      expect(text([''])).not.toContain('Error:');
+      // A source run in a closed project hides it, even when every listed work item is open.
+      expect(text(['SHOP-4', 'HR-7'])).not.toContain('Error:');
+      // A cause filed in a closed project hides it too.
+      expect(documentText({ ...base, cause: cause({ id: 'c', jiraKey: 'HR-9' }) })).not.toContain('ECONNREFUSED');
+    });
+  });
+
+  it('lifts the sequence number by the epoch, so a forced re-send beats the version already in the graph', () => {
+    const c = cause({ id: 'c1', version: 7 });
+    expect(toDocument({ ...base, cause: c, epoch: 2 }).updateSequenceNumber).toBe(2 * EPOCH_STEP + 7);
+    expect(toDocument({ ...base, cause: c, epoch: 1 }).updateSequenceNumber).toBeGreaterThan(7);
+    expect(DOCUMENT_FORMAT).toBeGreaterThanOrEqual(2);
   });
 });

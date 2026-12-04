@@ -86,8 +86,13 @@ export function appPageUrl(jiraBase: string): string {
 export function graphSyncDeps(): GraphSyncDeps {
   return {
     getStore, kv: forgeSettingsKvs(), graph: async (): Promise<GraphClient> => graph as unknown as GraphClient,
-    jiraBase: jiraBaseUrl, appPageUrl, openProjects: async (keys) => openProjects(jiraGetAsApp, keys),
+    jiraBase: jiraBaseUrl, appPageUrl, openProjects: openProjectsAsApp,
   };
+}
+
+/** The projects among these proven open to everyone, asked as the app; also the hourly sweep's re-check. */
+export async function openProjectsAsApp(keys: string[]): Promise<Set<string>> {
+  return openProjects(jiraGetAsApp, keys);
 }
 
 /** A Jira GET as the app, for the project checks in src/graph/openProjects.ts (manage:jira-configuration). */

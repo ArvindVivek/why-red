@@ -26,7 +26,7 @@ import { privacyAdapter } from './privacy/adapter';
 import { makeRetention } from './jobs/retention';
 import { registerAllJobs } from './jobs/registry';
 import { setAppDeps } from './resolvers/appResolver';
-import { appDeps, connectorDeps, getStore } from './wiring';
+import { appDeps, connectorDeps, getStore, openProjectsAsApp } from './wiring';
 
 setAppDeps(appDeps());
 registerAllJobs();
@@ -41,7 +41,7 @@ const kv = forgeSettingsKvs();
 export const flushComments = makeFlushComments(getStore, { kv });
 const reaperWithMigrations = atMostEvery(kv, 'sc:reaper-migrations-at', HOUR_MS, () => reaperTrigger({}, {}));
 const reaper = async (): Promise<unknown> => (await reaperWithMigrations()) ?? { requeued: await reap() };
-const sweep = atMostEvery(kv, 'sc:graph-sweep-at', HOUR_MS, async () => graphSweep(await getStore(), kv));
+const sweep = atMostEvery(kv, 'sc:graph-sweep-at', HOUR_MS, async () => graphSweep(await getStore(), kv, Date.now(), openProjectsAsApp));
 // Forge allows one fiveMinute trigger per app, so the kit reaper, the comment flush and the graph sweep share it.
 export const fiveMinute = makeFiveMinute(reaper, flushComments, sweep);
 export const retention = makeRetention(getStore);

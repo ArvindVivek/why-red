@@ -44,7 +44,22 @@ export interface DocumentInput {
    * and the error line appear only when every project the cause touches is in this set. Unknown means left out.
    */
   openProjects: ReadonlySet<string>;
+  /**
+   * For each failure that carries the error line: the work item key of the run it came from, or null when that run
+   * has no work item or is gone. The line appears only when every entry is a key in an open project.
+   */
+  errorLineWorkItems: (string | null)[];
+  /** Raised when Documents already sent must be overwritten at the same cause version (sync.ts). Default 0. */
+  epoch?: number;
 }
+
+/**
+ * Bump whenever the rules for what a Document may hold change: the next sync then re-sends every cause, so Documents
+ * written under the older rules are overwritten (sync.ts). 2: error lines need an open source work item (2026-12-04).
+ */
+export const DOCUMENT_FORMAT = 2;
+/** Cause versions stay far below this, so epoch * EPOCH_STEP + version always beats an older epoch's number. */
+export const EPOCH_STEP = 1_000_000_000;
 
 /** "SHOP-12" -> "SHOP". */
 export function projectOf(issueKey: string): string {
@@ -58,12 +73,15 @@ function shareable(keys: string[], open: ReadonlySet<string>): string[] {
 }
 
 /**
- * The error line comes from builds of the cause's work items, so it may name what those projects hold. It is shown
- * only when the cause touches at least one project and every one of them is open; with no project it is unknown.
+ * The error line comes from builds, so it may name what their projects hold. It is shown only when every failure
+ * that carries it came from a run of a work item in an open project (a failure with no known project hides it), and
+ * every other project the cause touches is open too.
  */
 function errorLineShareable(input: DocumentInput): boolean {
-  const keys = [input.cause.jiraKey, ...input.workItems].filter((k): k is string => Boolean(k));
-  return keys.length > 0 && keys.every((k) => input.openProjects.has(projectOf(k)));
+  const open = (k: string): boolean => input.openProjects.has(projectOf(k));
+  const sources = input.errorLineWorkItems;
+  if (sources.length === 0 || !sources.every((k) => typeof k === 'string' && k !== '' && open(k))) return false;
+  return [input.cause.jiraKey, ...input.workItems].filter((k): k is string => Boolean(k)).every(open);
 }
 
 export function documentId(causeId: string): string {
@@ -144,7 +162,8 @@ export function toDocument(input: DocumentInput): types.DocumentObject {
   return {
     schemaVersion: '1.0',
     id: documentId(c.id),                     // stable; never regenerated, so a retry overwrites, never duplicates
-    updateSequenceNumber: c.version,          // sc_cause.version, bumped on every change (design 6, depth 2)
+    // sc_cause.version, bumped on every change (design 6, depth 2); the epoch lifts it when a re-send must overwrite.
+    updateSequenceNumber: (input.epoch ?? 0) * EPOCH_STEP + c.version,
     displayName: c.title,
     url: documentUrl(input),
     createdAt: c.firstSeenAt,

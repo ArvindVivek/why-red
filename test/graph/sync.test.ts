@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRAPH_STATE_KEY } from '../../src/graph/connector';
+import { DOCUMENT_FORMAT, EPOCH_STEP } from '../../src/graph/documents';
 import {
   BATCH_MAX, ERROR_RETRY_MS, GRAPH_SYNC_JOB, MAX_BATCHES_PER_RUN, graphStatus, graphSweep, readGraphState,
   registerGraphSync, requestGraphSync, syncGraph,
@@ -41,7 +42,10 @@ describe('syncGraph', () => {
     expect(h.graph.sets[0].connectionId).toBe('conn-1');
     expect(h.graph.sets[0].objects.map((o) => o.id)).toEqual(['why-red-c0000', 'why-red-c0001']);
     expect(await h.store.causes({ staleGraph: true })).toHaveLength(0);
-    expect(await readGraphState(h.kv)).toEqual({ ids: ['c0000', 'c0001'], errorIds: [], lastSyncAt: '2026-03-05T12:00:00.000Z' });
+    expect(await readGraphState(h.kv)).toEqual({
+      ids: ['c0000', 'c0001'], errorIds: [], lastSyncAt: '2026-03-05T12:00:00.000Z',
+      format: DOCUMENT_FORMAT, epoch: 1, openProjects: [],
+    });
     // Nothing queued: a second run sends nothing.
     expect((await syncGraph(h.deps)).sent).toBe(0);
   });
@@ -122,6 +126,59 @@ describe('syncGraph', () => {
     expect(text.length).toBeLessThanOrEqual(2000);
   });
 
+  it('leaves the error line out when a failure carrying it came from a run with no work item, or a gone run', async () => {
+    const h = harness();
+    await h.store.upsertCause(cause({ id: 'c1' }));
+    await h.store.insertRun(run('r-keyed', { workItemKey: 'SHOP-1' }));
+    await h.store.insertRun(run('r-bare'));
+    await h.store.insertFailures([failure('f1', 'r-keyed', 'sig-c1'), failure('f2', 'r-bare', 'sig-c1')]);
+    await h.store.upsertCause(cause({ id: 'c2' }));
+    await h.store.insertFailures([failure('f3', 'r-gone', 'sig-c2')]);
+    await syncGraph(h.deps);
+    const texts = h.graph.sets[0].objects.map((o) => o['atlassian:document'].content.text ?? '');
+    expect(texts[0]).toContain('Affected work items: SHOP-1');
+    for (const t of texts) expect(t).not.toContain('ECONNREFUSED');
+  });
+
+  // Documents written before a rule change must not keep what the new rules hide (DOCUMENT_FORMAT).
+  it('re-sends every cause, with a higher sequence number, when the Documents predate the current format', async () => {
+    const h = harness();
+    await addCauses(h.store, 2);
+    for (const id of ['c0000', 'c0001']) await h.store.markGraphSynced(id, 1);
+    await h.kv.set(GRAPH_STATE_KEY, { ids: ['c0000', 'c0001'], errorIds: [] }); // as 4.6.0 left it: no format
+    expect(await syncGraph(h.deps)).toMatchObject({ sent: 2, accepted: 2 });
+    expect(h.graph.sets[0].objects.map((o) => o.updateSequenceNumber)).toEqual([EPOCH_STEP + 1, EPOCH_STEP + 1]);
+    expect(await readGraphState(h.kv)).toMatchObject({ format: DOCUMENT_FORMAT, epoch: 1 });
+    expect((await syncGraph(h.deps)).sent).toBe(0);
+  });
+
+  it('on a re-check, re-sends every cause without the keys and error line of a project no longer open', async () => {
+    const h = harness();
+    await h.store.upsertCause(cause({ id: 'c1' }));
+    await h.store.insertRun(run('r1', { workItemKey: 'HR-2' }));
+    await h.store.insertFailures([failure('f1', 'r1', 'sig-c1')]);
+    await syncGraph(h.deps);
+    expect(h.graph.sets[0].objects[0]['atlassian:document'].content.text).toContain('HR-2');
+    expect((await readGraphState(h.kv)).openProjects).toEqual(['HR']);
+    h.deps.openProjects = async (keys) => new Set(keys.filter((k) => k !== 'HR'));
+    // Without the re-check nothing is queued, so nothing is sent.
+    expect((await syncGraph(h.deps)).sent).toBe(0);
+    expect(await syncGraph(h.deps, { recheckOpen: true })).toMatchObject({ sent: 1, accepted: 1 });
+    const doc = h.graph.sets[1].objects[0];
+    expect(doc['atlassian:document'].content.text).not.toMatch(/HR-2|ECONNREFUSED/);
+    expect(doc.updateSequenceNumber).toBe(2 * EPOCH_STEP + 1);
+    expect((await readGraphState(h.kv)).openProjects).toEqual([]);
+  });
+
+  it('on a re-check with every project still open, sends nothing', async () => {
+    const h = harness();
+    await h.store.upsertCause(cause({ id: 'c1' }));
+    await h.store.insertRun(run('r1', { workItemKey: 'SHOP-2' }));
+    await h.store.insertFailures([failure('f1', 'r1', 'sig-c1')]);
+    await syncGraph(h.deps);
+    expect((await syncGraph(h.deps, { recheckOpen: true })).sent).toBe(0);
+  });
+
   it('deletes the Documents of causes that are gone and forgets them', async () => {
     const h = harness();
     await addCauses(h.store, 1);
@@ -193,9 +250,10 @@ describe('sc.graphSync job and helpers', () => {
     const h = harness();
     registerGraphSync(h.deps);
     const now = Date.parse('2026-03-05T12:00:00.000Z');
+    await h.kv.set(GRAPH_STATE_KEY, { ids: [], errorIds: [], format: DOCUMENT_FORMAT });
     expect(await graphSweep(h.store, h.kv, now)).toBe(false);
     await addCauses(h.store, 1);
-    await h.kv.set(GRAPH_STATE_KEY, { ids: [], errorIds: ['c0000'], lastErrorAt: '2026-03-05T11:30:00.000Z' });
+    await h.kv.set(GRAPH_STATE_KEY, { ids: [], errorIds: ['c0000'], lastErrorAt: '2026-03-05T11:30:00.000Z', format: DOCUMENT_FORMAT });
     expect(await graphSweep(h.store, h.kv, now)).toBe(false);
     expect(await graphSweep(h.store, h.kv, Date.parse('2026-03-05T11:30:00.000Z') + ERROR_RETRY_MS)).toBe(true);
     expect(fj.jobs).toHaveLength(1);
@@ -205,11 +263,55 @@ describe('sc.graphSync job and helpers', () => {
     useFakeJobs();
     const h = harness();
     registerGraphSync(h.deps);
-    await h.kv.set(GRAPH_STATE_KEY, { ids: ['gone'], errorIds: [] });
+    await h.kv.set(GRAPH_STATE_KEY, { ids: ['gone'], errorIds: [], format: DOCUMENT_FORMAT });
     expect(await graphSweep(h.store, h.kv)).toBe(true);
     const off = harness({ connected: false });
     await addCauses(off.store, 1);
     expect(await graphSweep(off.store, off.kv)).toBe(false);
+  });
+
+  it('graphSweep starts a sync, with no SQL read, when the Documents predate the current format', async () => {
+    const fj = useFakeJobs();
+    const h = harness();
+    registerGraphSync(h.deps);
+    const reads = vi.spyOn(h.store, 'causes');
+    await h.kv.set(GRAPH_STATE_KEY, { ids: ['c0000'], errorIds: [] });
+    expect(await graphSweep(h.store, h.kv)).toBe(true);
+    expect(reads).not.toHaveBeenCalled();
+    expect(fj.jobs.map((j) => j.payload)).toEqual([{ backfill: false }]);
+  });
+
+  it('graphSweep re-checks the open projects and asks for a re-check sync, with no SQL read, when one closed', async () => {
+    const fj = useFakeJobs();
+    const h = harness();
+    registerGraphSync(h.deps);
+    const reads = vi.spyOn(h.store, 'causes');
+    await h.kv.set(GRAPH_STATE_KEY, { ids: [], errorIds: [], format: DOCUMENT_FORMAT, openProjects: ['HR', 'SHOP'] });
+    const asked: string[][] = [];
+    const allOpen = async (keys: string[]): Promise<Set<string>> => { asked.push(keys); return new Set(keys); };
+    expect(await graphSweep(h.store, h.kv, Date.now(), allOpen)).toBe(false);
+    expect(asked).toEqual([['HR', 'SHOP']]);
+    expect(fj.jobs).toHaveLength(0);
+    reads.mockClear();
+    expect(await graphSweep(h.store, h.kv, Date.now(), async () => new Set(['SHOP']))).toBe(true);
+    expect(await graphSweep(h.store, h.kv, Date.now(), async () => { throw new Error('jira down'); })).toBe(true);
+    expect(reads).not.toHaveBeenCalled();
+    expect(fj.jobs.map((j) => j.payload)).toEqual([{ backfill: false, recheckOpen: true }]);
+  });
+
+  it('the sync job passes the re-check on to syncGraph', async () => {
+    const fj = useFakeJobs();
+    const h = harness();
+    registerGraphSync(h.deps);
+    await h.store.upsertCause(cause({ id: 'c1' }));
+    await h.store.insertRun(run('r1', { workItemKey: 'HR-2' }));
+    await h.store.insertFailures([failure('f1', 'r1', 'sig-c1')]);
+    await syncGraph(h.deps);
+    h.deps.openProjects = async () => new Set();
+    await requestGraphSync(h.kv, { recheckOpen: true });
+    await fj.runAll();
+    expect(h.graph.sets).toHaveLength(2);
+    expect(h.graph.sets[1].objects[0]['atlassian:document'].content.text).not.toContain('HR-2');
   });
 
   it('graphStatus counts synced live causes and reports failing ones', async () => {
