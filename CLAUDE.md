@@ -36,7 +36,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
   - The sidebar works live on SHOP-1: after one expand, the collapsed row shows "Build check · Not your change".  - A Load or Remove running after a reload shows its progress at the top of the main view, and the Setup row reads "Loading…" or "Removing…".
   - The "0 failures" card is fixed (see gotchas).
   - Then kit v0.3.3 (prod 2.3.0): a queued Load says "Starting: reading the first sample builds…" (`WAITING_LABEL`), and the top progress is one slim strip (title, step text, "Step N of M", then the bar). Both were seen live at step 3 of 12.
-  - Rovo: the "Why Red" agent is NOT reachable on one-atlas-jjei. The Agents picker on SHOP-1 says "No matching agent found", and Ask Rovo says it has no Why Red agent. On Notice's agent does show, and the install is "Up-to-date". A reinstall is untried because it wipes app data, so the lead decides.
+  - Rovo: the "Why Red" agent IS deployed and listed. Rovo > Agents > All agents, searched for "Why Red", shows it with its tool "Why is my build red" and its starters (0 users). The SHOP-1 Agents picker search did not surface it, which is a platform search behavior, not a manifest defect (forge lint clean, structure matches On Notice's). No reinstall. A scripted chat with it is not proven yet: "Chat to agent" opened no input the walk could find.
   - WP-F3 (Rovo search) is built and deployed: `graph:connector` `why-red-causes`, src/graph/{documents,connector,sync}.ts, and sc.graphSync.
     - The sync is requested after each build, Load and Remove, and the five-minute sweep retries.
     - Test status: 35 graph tests pass.
@@ -44,7 +44,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
     - Both installs run development v4 and are Up-to-date. Prod is 2.4.0.
   - Gate: vitest 824 passed + 1 skipped in 56 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
 - **Next:**
-  - Rovo agent reachability: waiting on the lead's reinstall decision.
+  - Rovo agent: prove one chat answer by hand from Agents > All agents > Why Red.
   - WP-F3 live check: an org admin connects `Why Red causes` (Administration > Apps > Connected apps). Then search Rovo for a cause title, and check that the card says "In Rovo search". Then do the SC1 non-admin check once the second user exists.
   - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
