@@ -43,9 +43,17 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
     - Live status: the page shows "Connect to turn on search". The admin Connect and the Rovo Search check have not run yet.
     - Both installs run development v4 and are Up-to-date. Prod is 2.4.0.
   - Gate: vitest 824 passed + 1 skipped in 56 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
+- **2026-12-04, 4.6.0: SQL quota, search privacy, chip** (5c63112, 6a86c1f, c15063b; deployed dev 4.6.0, both installs Up-to-date, no reinstall):
+  - Forge SQL: 50,182 of the 100k free requests went in 4 days. Before, a Load cost 3,108 SQL, and every five-minute tick spent about 29 (comment flush), 3 (kit reaper) and 2 (graph sweep). That came to about 9,800 a day per site with nobody using it. After, a Load costs 2,674. An idle tick costs 1 SQL (`reap`); the flush runs only when `sc:comments-due` is set, and the migrations and sweep run hourly (`atMostEvery`). `test/seed/sqlCost.test.ts` pins these numbers.
+  - Search privacy: a Document names issue keys, links and the error line only for projects open to everyone (`src/graph/openProjects.ts`). Otherwise the jira line says "Filed (open Why Red to see the issue)". The Connect card's line "searchable by everyone on this site" still holds.
+  - The sidebar kind chip sits on its own line.
+  - WP-F3 live: connected in admin.atlassian.com > Connectors > Add connector > "Why Red causes [development]" (named "Why Red causes"). The connector shows 6 objects, the page says "In Rovo search" and Setup says "Search in Rovo: On". Rovo Search for "tsc command not found" finds the Document (the capture stays out of the repo: it shows other apps' chats).
+  - Gate: vitest 834 passed + 1 skipped in 58 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
+- **Demo note:** the demo opens the Rovo agent from Rovo > Agents > All agents > Why Red, not from the SHOP-1 Agents picker (that picker's search does not surface it; platform behavior).
 - **Next:**
   - Rovo agent: prove one chat answer by hand from Agents > All agents > Why Red.
-  - WP-F3 live check: an org admin connects `Why Red causes` (Administration > Apps > Connected apps). Then search Rovo for a cause title, and check that the card says "In Rovo search". Then do the SC1 non-admin check once the second user exists.
+  - Connect card copy (`static/app/src/components/ConnectCard.tsx` `CONNECT_STEPS`) still names the old path "Apps → Site → Connected apps"; the live path is Administration → Connectors → Add connector. Fix in the next planned deploy.
+  - The SC1 non-admin search check once the second user exists.
   - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
@@ -240,4 +248,8 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **Kit modules Why Red never calls stay out** through `kit.config.json` `exclude`. Never add scopes for them, and never pass `--no-verify`.
 - **A queued processRun can outlive its run.** The kit queue can hold "Send one more failure"'s job for minutes. A Remove in between deleted the run, then `adoptingStore` reported it as inserted, and the job wrote orphan failures that kept a "0 failures" cause through the next Remove. `adoptingStore` now adopts only a run that still exists, and `removeSource` sweeps failures whose run is gone.
 - **The deploy type-checks the kit UI against the root `node_modules`.** Once the UI Kit sidebar exists, `forge deploy`'s ts-loader checks all of `src`. `@forge/bridge` hoisted `@atlaskit/tokens` 1.61.0, which has no radius tokens, so the root pins 20.15.0 (the version `static/app` uses).
+- **Forge SQL is metered per statement** (100k free requests a month per app). A scheduled trigger that reads SQL every five minutes costs about 290 runs a day per site, times every statement. Gate scheduled work on a KVS mark or an `atMostEvery` KVS timestamp, and pin the cost in `test/seed/sqlCost.test.ts` (`test/store/sqliteClient.ts` logs each statement). A kit request is open with Main: the kit reaper should skip `runMigrations` once migrated.
+- **Graph Documents are visible to every site user** (the connector does not copy Jira permissions; the admin Connect page warns about this). Issue keys and error lines from projects that are not open to everyone stay out (`src/graph/openProjects.ts`).
+- **The Connect path moved:** admin.atlassian.com > Connectors > Add connector. In a scripted walk, dismiss the "Not now" quiz modal, pick the org with `text="Select"`, and click Connect with `nth: -1` (an SCIM "Connect" button matches first). Forge logs show nothing for a successful `onConnectionChange`; the admin Connectors list shows the object count.
+- **`walk.mjs` `frameText` can read the loading placeholder,** which holds the words "Connect to turn on search". Judge the app page from the screenshot, not from the frame text.
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.
