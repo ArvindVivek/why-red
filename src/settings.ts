@@ -19,6 +19,8 @@ export const DEFAULT_SETTINGS: AppSettings = { projectKey: null, issueTypeName: 
 export interface SettingsKvs {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown): Promise<void>;
+  /** Forge KVS answers BAD_REQUEST to a null value, so a key is cleared with delete, never set to null. */
+  delete(key: string): Promise<void>;
 }
 
 export function forgeSettingsKvs(): SettingsKvs {
@@ -28,6 +30,9 @@ export function forgeSettingsKvs(): SettingsKvs {
     },
     async set(key, value) {
       await (await import('@forge/kvs')).kvs.set(key, value);
+    },
+    async delete(key) {
+      await (await import('@forge/kvs')).kvs.delete(key);
     },
   };
 }

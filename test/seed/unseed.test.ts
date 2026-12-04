@@ -43,7 +43,7 @@ describe('sc.unseed', () => {
     expect(h.removals).toEqual([BRAND.seedTag]);
     expect(out.removed).toBeGreaterThanOrEqual(15);
     expect(h.jira.kitState.issues.size).toBe(0);
-    expect(h.kv.data.get(SEED_KEYS_KV)).toBeNull();
+    expect(h.kv.data.has(SEED_KEYS_KV)).toBe(false);
   });
 
   it('a double click on Remove enqueues one unseed; the next removal after a reload is a new job', async () => {

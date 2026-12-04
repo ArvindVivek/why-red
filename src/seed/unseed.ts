@@ -31,7 +31,7 @@ export async function unseedIdemKey(kv: SettingsKvs): Promise<string> {
 export async function runUnseed(store: Store, kv: SettingsKvs): Promise<{ removed: number; rows: number }> {
   const { removed } = await kit().removeAll(BRAND.seedTag);
   const rows = (await store.removeSource('weekA')) + (await store.removeSource('weekB'));
-  await kv.set(SEED_KEYS_KV, null);
+  await kv.delete(SEED_KEYS_KV);
   await kv.set(SEED_GEN_KV, (await seedGeneration(kv)) + 1);
   return { removed, rows };
 }

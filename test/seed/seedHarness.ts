@@ -19,7 +19,12 @@ export function memoryKv():SettingsKvs & { data: Map<string, unknown> } {
   return {
     data,
     async get(key) { return data.get(key); },
-    async set(key, value) { data.set(key, JSON.parse(JSON.stringify(value)) as unknown); },
+    async set(key, value) {
+      // Like Forge KVS, which answers BAD_REQUEST: a null or missing value is an error, not a way to clear a key.
+      if (value === null || value === undefined) throw new Error(`kvs.set(${key}): BAD_REQUEST, value is ${String(value)}`);
+      data.set(key, JSON.parse(JSON.stringify(value)) as unknown);
+    },
+    async delete(key) { data.delete(key); },
   };
 }
 
