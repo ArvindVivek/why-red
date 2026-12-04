@@ -4,8 +4,10 @@
 //             | {"fill": selector, "value": text} | {"press": key} | {"wait": ms} | {"text": chars}
 //             | {"frame": iframeSelector} with click/fill, | {"frameText": chars} (the frame's text after the step)
 //             | "popup": true with click: the click opens a new tab, and later steps run in that tab
-//             | {"scroll": px} wheels the page under the mouse at the center (Jira scrolls an inner pane)
+//             | {"scroll": px} wheels the page under the mouse at the center (Jira scrolls an inner pane);
+//               "at": [x, y] wheels elsewhere (e.g. [1200, 600] for a work item's details column)
 //             | "shot": false skips that step's screenshot
+//             | "optional": true with click: a missing target is skipped, not a failure (the cookie banner)
 // Usage: node scripts/live/walk.mjs <steps.json> <shotPrefix> [headless=1]   (env WALK_CONSOLE=<regex>, see below;
 //        WALK_SCHEME=dark renders in dark mode). Shots are 2x (devicePixelRatio 2).
 // Never point it at Delete or Uninstall controls on anything this app did not create.
@@ -42,6 +44,9 @@ try {
       await tab.setViewportSize({ width: 1400, height: 1000 });
       await tab.waitForLoadState('domcontentloaded');
       page = tab;
+    } else if (s.click && s.optional) {
+      // "optional": true skips a click whose target may be absent (the cookie banner shows only on some runs).
+      await root.locator(s.click).nth(s.nth ?? 0).click({ timeout: s.timeout ?? 5000 }).catch(() => console.log(`#${i} optional click skipped`));
     } else if (s.click) await root.locator(s.click).nth(s.nth ?? 0).click({ timeout: s.timeout ?? 20000 });
     if (s.fill) await root.locator(s.fill).nth(s.nth ?? 0).fill(s.value, { timeout: 20000 });
     if (s.frameText) {
@@ -49,7 +54,7 @@ try {
       console.log('    [frame]', t.replace(/\s*\n+\s*/g, ' | ').slice(0, s.frameText));
     }
     if (s.press) await page.keyboard.press(s.press);
-    if (s.scroll) { await page.mouse.move(700, 600); await page.mouse.wheel(0, s.scroll); }
+    if (s.scroll) { await page.mouse.move(...(s.at ?? [700, 600])); await page.mouse.wheel(0, s.scroll); }
     await page.waitForTimeout(s.wait ?? 3000);
     if (s.shot !== false) await page.screenshot({ path: `${prefix}-${i}.png` });
     const text = await page.locator('body').innerText();
