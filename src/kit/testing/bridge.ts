@@ -78,7 +78,9 @@ export class FakeBridge {
 
   private handlers = defaultHandlers();
   private invokeOverride: FakeInvoke | null = null;
-  private requestJiraHandler: FakeRequestJiraHandler = defaultRequestJira;
+  // Not named requestJira...: forge lint treats any call whose name contains requestJira as a REST call
+  // and throws "Unknown product" for other names, which turns off its scope checks (v0.2.8).
+  private jiraAnswer: FakeRequestJiraHandler = defaultRequestJira;
 
   /** v0.1.1. Sends every `invoke` to `fn` (null: back to the handlers). `reset()` clears it. */
   setInvoke(fn: FakeInvoke | null): this {
@@ -88,7 +90,7 @@ export class FakeBridge {
 
   /** v0.1.1. Sets what `requestJira` answers. `reset()` brings back the 404 default. */
   onRequestJira(handler: FakeRequestJiraHandler): this {
-    this.requestJiraHandler = handler;
+    this.jiraAnswer = handler;
     return this;
   }
 
@@ -116,7 +118,7 @@ export class FakeBridge {
     this.routerCalls = [];
     this.jiraRequests = [];
     this.invokeOverride = null;
-    this.requestJiraHandler = defaultRequestJira;
+    this.jiraAnswer = defaultRequestJira;
   }
 
   // Arrow properties, so `bridgeModule()` can hand them out without losing `this`.
@@ -154,7 +156,7 @@ export class FakeBridge {
   /** v0.1.1. `requestJira(path, init?)`: records the call and answers from `onRequestJira`. */
   requestJira = async (path: string, init?: unknown): Promise<Response> => {
     this.jiraRequests.push(init === undefined ? { path } : { path, init });
-    return this.requestJiraHandler(path, init);
+    return this.jiraAnswer(path, init);
   };
 }
 

@@ -5,6 +5,7 @@
 import { asUser, route } from '@forge/api';
 import type Resolver from '@forge/resolver';
 import { setAiEnabled } from './ai-switch';
+import { wrapResult } from './envelope';
 import { readLimits } from './caps';
 import { JOB_FAILED_MESSAGE } from './config';
 import { getInstallId } from './internal/install';
@@ -111,6 +112,16 @@ export async function isSiteAdmin(): Promise<boolean> {
   }
 }
 
+/**
+ * v0.2.4. `resolver.define(key, fn)`, with the result sent in the kit envelope, so `null` and
+ * `undefined` reach the browser as themselves: Forge delivers a bare `null` to `invoke` as `{}`.
+ * Call it from the UI with `invokeResolver` (kit UI), which unwraps it. A throw still rejects the
+ * `invoke` as before.
+ */
+export function defineResolver<R>(resolver: Resolver, key: string, fn: (req: KitResolverRequest) => R | Promise<R>): void {
+  resolver.define(key, async (req: KitResolverRequest) => wrapResult(await fn(req)));
+}
+
 export function registerKitResolvers(resolver: Resolver, options: KitResolverOptions = {}): void {
   const isAdmin = options.isAdmin ?? (() => isSiteAdmin());
 
@@ -122,7 +133,10 @@ export function registerKitResolvers(resolver: Resolver, options: KitResolverOpt
     // Anyone may poll progress; only the starter (or whom canViewJob allows) sees the saved state
     // and the step messages, which can carry app data (security review, 2026-11-28).
     if (!(await mayViewJob(req, info, options.canViewJob))) {
-      return { status: job.status, step: job.step, total: job.total, message: JOB_STATUS_ONLY_MESSAGES[job.status] };
+      // The counts are progress like step and total (two numbers), so everyone gets them too.
+      const only: JobStatus = { status: job.status, step: job.step, total: job.total, message: JOB_STATUS_ONLY_MESSAGES[job.status] };
+      if (job.progress) only.progress = job.progress;
+      return only;
     }
     // A job's saved state goes to the UI only once the job is done, so polls stay small.
     if (job.state === undefined) return job;

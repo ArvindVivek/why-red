@@ -7,9 +7,8 @@ import { newId } from '../internal/hash';
 import { errorFields, logWarn } from '../internal/log';
 import { isDuplicateKeyError } from '../internal/sql';
 import type { IssueFields, RequestFields } from '../types';
-import * as confluence from './confluence';
-import * as jira from './jira';
-import * as jsm from './jsm';
+import { need } from './modules';
+import { modules } from './products';
 import { seedStore, type SeedProduct, type SeedRow, type SeedType } from './store';
 
 interface EnsureSpec {
@@ -87,28 +86,30 @@ export async function ensureProject(
   if (typeof leadAccountId !== 'string' || leadAccountId === '' || leadAccountId === 'undefined') {
     throw new Error('seed: ensureProject needs the lead account id (req.context.accountId from the resolver)');
   }
+  const projects = need(modules, 'jiraProject', 'ensureProject');
   const keys = new Map<string, string>();
   const id = await ensure({
     key,
     product: type === 'service_desk' ? 'jsm' : 'jira',
     type: 'project',
     exists: async (objectId) => {
-      const found = await jira.projectKeyOf(objectId, key);
+      const found = await projects.projectKeyOf(objectId, key);
       if (found !== null) keys.set(objectId, found);
       return found !== null;
     },
     // The project lead is the person who clicked (contract C13).
     create: async () => {
-      const created = await jira.createProject(key, name, type, leadAccountId);
+      const created = await projects.createProject(key, name, type, leadAccountId);
       keys.set(created.id, created.key);
       return created.id;
     },
-    remove: jira.deleteProject,
+    remove: projects.deleteProject,
   });
-  return { id, key: keys.get(id) ?? (await jira.projectKeyOf(id, key)) ?? key };
+  return { id, key: keys.get(id) ?? (await projects.projectKeyOf(id, key)) ?? key };
 }
 
 export async function ensureIssue(externalKey: string, fields: IssueFields): Promise<{ id: string; key: string }> {
+  const jira = need(modules, 'jira', 'ensureIssue');
   const keys = new Map<string, string>();
   const id = await ensure({
     key: externalKey,
@@ -131,7 +132,8 @@ export async function ensureIssue(externalKey: string, fields: IssueFields): Pro
   return { id, key: issueKey };
 }
 
-export function ensureSpace(key: string, name: string): Promise<string> {
+export async function ensureSpace(key: string, name: string): Promise<string> {
+  const confluence = need(modules, 'confluence', 'ensureSpace');
   return ensure({
     key,
     product: 'confluence',
@@ -142,7 +144,8 @@ export function ensureSpace(key: string, name: string): Promise<string> {
   });
 }
 
-export function ensurePage(externalKey: string, spaceKey: string, title: string, bodyStorage: string): Promise<string> {
+export async function ensurePage(externalKey: string, spaceKey: string, title: string, bodyStorage: string): Promise<string> {
+  const confluence = need(modules, 'confluence', 'ensurePage');
   return ensure({
     key: externalKey,
     product: 'confluence',
@@ -153,7 +156,9 @@ export function ensurePage(externalKey: string, spaceKey: string, title: string,
   });
 }
 
-export function ensureRequest(externalKey: string, serviceDeskId: string, fields: RequestFields): Promise<string> {
+export async function ensureRequest(externalKey: string, serviceDeskId: string, fields: RequestFields): Promise<string> {
+  const jsm = need(modules, 'jsm', 'ensureRequest');
+  const jira = need(modules, 'jira', 'ensureRequest');
   return ensure({
     key: externalKey,
     product: 'jsm',
@@ -165,15 +170,16 @@ export function ensureRequest(externalKey: string, serviceDeskId: string, fields
   });
 }
 
-export function getServiceDeskId(projectKey: string): Promise<string> {
-  return jsm.getServiceDeskId(projectKey);
+export async function getServiceDeskId(projectKey: string): Promise<string> {
+  return need(modules, 'jsm', 'getServiceDeskId').getServiceDeskId(projectKey);
 }
 
 /**
  * A service desk to seed requests into: create (or reuse) the project `key` with the external JSM
  * template, and if that fails, fall back to the existing desk of `fallbackProjectKey` (a site whose
  * JSM refuses the template, or an app without project scopes). `created` says which one it is;
- * only a created project is removed by removeAll.
+ * only a created project is removed by removeAll. An app that leaves out "seed/jira-project" (no
+ * project scopes) goes straight to the fallback desk, with no failed create and no warning.
  */
 export async function ensureServiceDesk(
   key: string,
@@ -181,6 +187,11 @@ export async function ensureServiceDesk(
   leadAccountId: string,
   fallbackProjectKey?: string,
 ): Promise<{ deskId: string; projectKey: string; created: boolean }> {
+  const jsm = need(modules, 'jsm', 'ensureServiceDesk');
+  const hasFallback = fallbackProjectKey !== undefined && fallbackProjectKey !== '';
+  if (!modules.jiraProject && hasFallback) {
+    return { deskId: await jsm.getServiceDeskId(fallbackProjectKey), projectKey: fallbackProjectKey, created: false };
+  }
   try {
     const project = await ensureProject(key, name, 'service_desk', leadAccountId);
     return { deskId: await jsm.getServiceDeskId(project.key), projectKey: project.key, created: true };
@@ -200,6 +211,7 @@ export async function ensureComment(
   const tag = currentSeedTag();
   const visibility = opts?.visibility ?? 'public';
   const caller = opts?.as === 'user' ? 'user' : 'app';
+  const jira = need(modules, 'jira', 'ensureComment');
 
   const parent = await seedStore.find(tag, parentExternalKey);
   if (!parent || (parent.type !== 'issue' && parent.type !== 'request')) {
@@ -210,6 +222,7 @@ export async function ensureComment(
     throw new Error('seed: a comment on a plain Jira issue cannot be internal');
   }
   const parentId = parent.object_id;
+  const jsm = onRequest ? need(modules, 'jsm', 'ensureComment on a request') : undefined;
 
   return ensure({
     key: externalKey,
@@ -218,7 +231,7 @@ export async function ensureComment(
     parentKey: parentExternalKey,
     exists: (id) => jira.commentExists(parentId, id),
     create: () =>
-      onRequest
+      jsm
         ? jsm.createRequestComment(parentId, body, visibility === 'public', caller)
         : jira.createIssueComment(parentId, body, caller),
     remove: (id) => jira.deleteComment(parentId, id),
@@ -241,22 +254,23 @@ export async function ensureComment(
 // Comments first, then the things they sit on, then containers (contract C13).
 const REMOVE_ORDER: SeedType[] = ['comment', 'request', 'issue', 'page', 'space', 'project'];
 
+// A row whose module the app left out throws here; removeAll logs it and keeps the row.
 async function removeObject(row: SeedRow, rows: SeedRow[]): Promise<boolean> {
   switch (row.type) {
     case 'comment': {
       const parent = rows.find((r) => r.external_key === row.parent_key);
       if (!parent) throw new Error('seed: comment row has no recorded parent');
-      return jira.deleteComment(parent.object_id, row.object_id);
+      return need(modules, 'jira', 'removeAll').deleteComment(parent.object_id, row.object_id);
     }
     case 'request':
     case 'issue':
-      return jira.deleteIssue(row.object_id);
+      return need(modules, 'jira', 'removeAll').deleteIssue(row.object_id);
     case 'page':
-      return confluence.deletePage(row.object_id);
+      return need(modules, 'confluence', 'removeAll').deletePage(row.object_id);
     case 'space':
-      return confluence.deleteSpace(row.object_id);
+      return need(modules, 'confluence', 'removeAll').deleteSpace(row.object_id);
     case 'project':
-      return jira.deleteProject(row.object_id);
+      return need(modules, 'jiraProject', 'removeAll').deleteProject(row.object_id);
   }
 }
 

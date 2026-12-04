@@ -5,6 +5,7 @@ export type {
   CommentOptions,
   EvalResult,
   IssueFields,
+  JobProgressCounts,
   JobStatus,
   JobStep,
   JobStepContext,
@@ -19,7 +20,7 @@ export type {
   RequestFields,
   Scorer,
 } from './types';
-export { KitUserError } from './internal/errors';
+export { KitHttpError, KitUserError } from './internal/errors';
 export { runInRovoAction, withSeedTag } from './internal/context';
 
 // ---- app config (C17) and the site AI switch (C18) ----
@@ -62,7 +63,7 @@ export {
 } from './seed';
 
 // ---- resolvers (C14) ----
-export { registerKitResolvers, isSiteAdmin, KIT_GET_JOB, KIT_LIMITS, KIT_SET_AI_ENABLED } from './resolvers';
+export { registerKitResolvers, defineResolver, isSiteAdmin, KIT_GET_JOB, KIT_LIMITS, KIT_SET_AI_ENABLED } from './resolvers';
 export type { JobStateFilter, KitResolverOptions, KitResolverRequest } from './resolvers';
 
 // ---- the site (v0.1.1) ----

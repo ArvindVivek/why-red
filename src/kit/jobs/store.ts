@@ -3,7 +3,7 @@
 // Times cross the interface as epoch ms; this module turns them into DATETIME(3) values.
 import { sql } from '../internal/runtime';
 import { affectedRows, fromSqlDate, toSqlDate } from '../internal/sql';
-import type { JobStatus } from '../types';
+import type { JobProgressCounts, JobStatus } from '../types';
 
 export type JobRow = {
   id: string;
@@ -21,6 +21,8 @@ export type JobRow = {
   createdAt: number;
   updatedAt: number;
   owner: string | null;        // account id of the person who started it; null for triggers and consumers
+  progressDone?: number | null;  // v0.2.5: ctx.progress counts; null (or absent) until a step reports some
+  progressTotal?: number | null;
 };
 
 export interface JobStore {
@@ -45,8 +47,8 @@ export interface JobStore {
    * Returns the number of rows changed.
    */
   claim(id: string, step: number, at: number, staleBefore: number): Promise<number>;
-  /** progress(): new message and a fresh heartbeat on a running job. */
-  touch(id: string, message: string, at: number): Promise<void>;
+  /** progress(): new message (and counts, when given) and a fresh heartbeat on a running job. */
+  touch(id: string, message: string, at: number, counts?: JobProgressCounts): Promise<void>;
   /**
    * Save a finished step: state, step + 1, attempt 0, and status queued (more steps) or done.
    * Guarded on the step and status = running; returns the number of rows changed.
@@ -66,6 +68,9 @@ export interface JobStore {
 
 const COLUMNS =
   'id, type, idem_key, status, step, total, attempt, reaped, message, payload_json, state_json, heartbeat_at, created_at, updated_at, owner_account_id';
+// What every full-row SELECT reads: the insert leaves the v0.2.5 progress columns NULL. selectRows
+// falls back to COLUMNS while an upgraded site still lacks them.
+const READ_COLUMNS = `${COLUMNS}, progress_done, progress_total`;
 
 type DbRow = {
   id: string;
@@ -83,6 +88,8 @@ type DbRow = {
   created_at: unknown;
   updated_at: unknown;
   owner_account_id?: string | null;
+  progress_done?: number | string | null;
+  progress_total?: number | string | null;
 };
 
 function toRow(r: DbRow): JobRow {
@@ -102,6 +109,8 @@ function toRow(r: DbRow): JobRow {
     createdAt: fromSqlDate(r.created_at),
     updatedAt: fromSqlDate(r.updated_at),
     owner: r.owner_account_id ?? null,
+    progressDone: r.progress_done === null || r.progress_done === undefined ? null : Number(r.progress_done),
+    progressTotal: r.progress_total === null || r.progress_total === undefined ? null : Number(r.progress_total),
   };
 }
 
@@ -112,6 +121,21 @@ async function run(query: string, ...params: unknown[]): Promise<unknown> {
 async function select(query: string, ...params: unknown[]): Promise<DbRow[]> {
   const result = (await run(query, ...params)) as { rows?: unknown };
   return Array.isArray(result.rows) ? (result.rows as DbRow[]) : [];
+}
+
+/**
+ * v0.2.6. A full-row SELECT (`{cols}` stands for the column list) that still works before the
+ * v0.2.5 progress columns exist. Forge sends avi:forge:upgraded:app only for a major version, so
+ * on a minor or patch upgrade the ALTERs wait for the reaper's fallback migrations (up to five
+ * minutes, seen live). Until then the full read fails; the retry without the progress columns
+ * reads the row with no counts. Any other failure fails the retry too, so it still throws.
+ */
+async function selectRows(template: string, ...params: unknown[]): Promise<DbRow[]> {
+  try {
+    return await select(template.replace('{cols}', READ_COLUMNS), ...params);
+  } catch {
+    return select(template.replace('{cols}', COLUMNS), ...params);
+  }
 }
 
 export const jobStore: JobStore = {
@@ -146,7 +170,7 @@ export const jobStore: JobStore = {
   },
 
   async get(id) {
-    const rows = await select(`SELECT ${COLUMNS} FROM kit_job WHERE id = ?`, id);
+    const rows = await selectRows('SELECT {cols} FROM kit_job WHERE id = ?', id);
     return rows[0] ? toRow(rows[0]) : null;
   },
 
@@ -159,7 +183,19 @@ export const jobStore: JobStore = {
     return affectedRows(result);
   },
 
-  async touch(id, message, at) {
+  async touch(id, message, at, counts) {
+    if (counts) {
+      try {
+        await run(
+          "UPDATE kit_job SET message = ?, progress_done = ?, progress_total = ?, heartbeat_at = ?, updated_at = ? WHERE id = ? AND status = 'running'",
+          message, counts.done, counts.total, toSqlDate(at), toSqlDate(at), id,
+        );
+        return;
+      } catch {
+        // v0.2.6: the progress columns may not exist yet after an upgrade (see selectRows). The
+        // message and heartbeat still go through below; the counts start once the reaper migrates.
+      }
+    }
     await run(
       "UPDATE kit_job SET message = ?, heartbeat_at = ?, updated_at = ? WHERE id = ? AND status = 'running'",
       message, toSqlDate(at), toSqlDate(at), id,
@@ -193,8 +229,8 @@ export const jobStore: JobStore = {
     // LIMIT is a kit constant, not user input. It is inlined because Forge SQL refuses a bound
     // LIMIT parameter (ER_WRONG_ARGUMENTS 1210, seen live); src/sql-text.test.ts guards this.
     const n = Math.max(1, Math.trunc(limit));
-    const rows = await select(
-      `SELECT ${COLUMNS} FROM kit_job ` +
+    const rows = await selectRows(
+      'SELECT {cols} FROM kit_job ' +
         "WHERE (status = 'running' AND heartbeat_at < ?) OR (status = 'queued' AND updated_at < ?) " +
         "OR (status = 'queued' AND step = 0 AND attempt = 0 AND updated_at < ?) " +
         `ORDER BY updated_at LIMIT ${n}`,

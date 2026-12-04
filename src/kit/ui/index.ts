@@ -13,5 +13,7 @@ export type { LimitsLineProps } from './LimitsLine';
 export { JobProgress } from './JobProgress';
 export type { JobProgressProps } from './JobProgress';
 // v0.1.1: what kit.getJob answers and JobProgress hands to onDone, and the CommonJS default helper.
-export type { JobStatus } from '../types';
+export type { JobProgressCounts, JobStatus } from '../types';
 export { unwrapDefault } from './theme';
+// v0.2.4: invoke an app resolver defined with defineResolver; null and undefined come back as themselves.
+export { invokeResolver } from './invoke';

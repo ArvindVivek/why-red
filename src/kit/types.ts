@@ -46,7 +46,10 @@ export interface JobStepContext<P, S> {
   state: S | undefined;               // undefined only before the first step finishes
   step: number;                       // 0-based index of this step
   attempt: number;                    // 1 on the first try of this step
-  progress(message: string): Promise<void>;   // updates the message getJob() returns; plain English
+  // Updates the message getJob() returns; plain English. counts (v0.2.5) is the job's own count,
+  // e.g. { done: 27, total: 40 }; JobProgress fills its bar from it instead of step/total. Omitted,
+  // the last counts stay.
+  progress(message: string, counts?: JobProgressCounts): Promise<void>;
 }
 
 // Scores a whole eval set at once, so set-level metrics such as precision and recall work.
@@ -75,7 +78,13 @@ export interface RequestFields {
 // The exact return shape of Part 1's getJob(), named so the resolver and UI can share it.
 // v0.1.0 adds `state`: the state the last finished step returned (absent before the first step
 // finishes). The kit.getJob resolver sends it only once the job is done, to keep polls small.
-export interface JobStatus { status: 'queued' | 'running' | 'done' | 'failed'; step: number; total: number; message: string; state?: unknown }
+export interface JobStatus {
+  status: 'queued' | 'running' | 'done' | 'failed'; step: number; total: number; message: string; state?: unknown;
+  progress?: JobProgressCounts;       // v0.2.5: the last counts a step passed to ctx.progress
+}
+
+// v0.2.5: a job's own count of its work, for jobs whose step list does not measure it.
+export interface JobProgressCounts { done: number; total: number }
 
 // C11: one migration. `name` is stable forever; a schema change is a new name.
 export interface Migration { name: string; ddl: string }

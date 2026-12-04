@@ -1,9 +1,14 @@
 // All kit DDL, plus the app's registered migrations, run through Forge SQL's migrationRunner
-// (design section 5, contract C11). migrationRunner must run from a trigger or a consumer, never
-// lazily on first use. Every statement uses IF NOT EXISTS and no foreign keys (Forge SQL has none).
-// Kit migration names are stable forever; a schema change is a new name such as kit_v2_job.
+// (design section 5, contract C11). The install trigger's kit.migrate job and the reaper run them;
+// since v0.2.7 so does the first kit job call after a deploy that brought new ones, once per
+// migration set (runPendingMigrations). Every CREATE uses IF NOT EXISTS and no foreign keys (Forge
+// SQL has none). Kit migration names are stable forever; a schema change is a new name.
 import { migrationRunner } from '@forge/sql';
-import { logSafe } from '../internal/log';
+import { now } from '../internal/clock';
+import { sha256Hex } from '../internal/hash';
+import { getInstallId } from '../internal/install';
+import { errorFields, logSafe, logWarn } from '../internal/log';
+import { kvs } from '../internal/runtime';
 import type { Migration } from '../types';
 
 const KIT_JOB: Migration = {
@@ -24,6 +29,22 @@ const KIT_JOB_OWNER: Migration = {
   name: 'kit_v3_job_owner',
   ddl: 'ALTER TABLE kit_job ADD COLUMN owner_account_id VARCHAR(128) NULL',
 };
+
+// v0.2.5: the job's own count from ctx.progress(message, { done, total }), so JobProgress can fill
+// its bar from it. One column per migration: the runner applies each name once, and one ADD COLUMN
+// per statement is the plainest DDL for Forge SQL.
+const KIT_JOB_PROGRESS_DONE: Migration = {
+  name: 'kit_v4_job_progress_done',
+  ddl: 'ALTER TABLE kit_job ADD COLUMN progress_done INT NULL',
+};
+const KIT_JOB_PROGRESS_TOTAL: Migration = {
+  name: 'kit_v4_job_progress_total',
+  ddl: 'ALTER TABLE kit_job ADD COLUMN progress_total INT NULL',
+};
+
+// Every kit_job column, in order. ensureJobTable applies these before the install trigger's first
+// enqueue, and every kit_job SELECT reads all of them.
+const KIT_JOB_DDL: Migration[] = [KIT_JOB, KIT_JOB_OWNER, KIT_JOB_PROGRESS_DONE, KIT_JOB_PROGRESS_TOTAL];
 
 export const KIT_MIGRATIONS: Migration[] = [
   KIT_JOB,
@@ -62,6 +83,8 @@ export const KIT_MIGRATIONS: Migration[] = [
     ddl: 'ALTER TABLE kit_eval_result ADD COLUMN meta_json TEXT NULL',
   },
   KIT_JOB_OWNER,
+  KIT_JOB_PROGRESS_DONE,
+  KIT_JOB_PROGRESS_TOTAL,
 ];
 
 // The app's list, set once at module load. It is code, never tenant data, so module memory is safe.
@@ -81,15 +104,83 @@ export async function runMigrations(appMigrations: Migration[]): Promise<void> {
   for (const m of [...KIT_MIGRATIONS, ...appMigrations]) migrationRunner.enqueue(m.name, m.ddl);
   const applied = await migrationRunner.run();
   if (applied.length > 0) logSafe('sql', 'migrations applied', { count: applied.length, names: applied.join(',') });
+  try {
+    await kvs.set(MIGRATED_KEY, migrationSetKey(appMigrations));
+  } catch (e) {
+    // Only costs one more check on the next kit call; the DDL itself is done.
+    logWarn('sql', 'could not record the applied migrations', errorFields(e, { trusted: true }));
+  }
+}
+
+// v0.2.7. KVS (per installation) holds the migration set last applied in full, so a kit call can
+// tell in one read whether this deploy brought new migrations.
+export const MIGRATED_KEY = 'kit:migrated';
+// The first caller to write this key for a migration set runs it; everyone else goes on.
+const MIGRATE_CLAIM_PREFIX = 'kit:migrate-claim:';
+// One hour: far longer than any migration run, so a set is claimed once per deploy. If the
+// claimed run fails, the reaper's fallback still applies it within five minutes.
+const MIGRATE_CLAIM_TTL = { value: 1, unit: 'HOURS' } as const;
+
+/** A short hash of every migration name, kit's then the app's, in order. */
+export function migrationSetKey(appMigrations: Migration[]): string {
+  return sha256Hex([...KIT_MIGRATIONS, ...appMigrations].map((m) => m.name).join('\n')).slice(0, 16);
+}
+
+// Installations this container has seen fully migrated, keyed by installation id, with the set
+// key. Ids and hashes only (no tenant data), so module state shared between tenants is safe; a
+// deploy starts new containers, so the cache never outlives the code it describes.
+const migratedHere = new Map<string, string>();
+
+function installIdOrNull(): string | null {
+  try {
+    return getInstallId();
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Create only kit_job and its owner column, so the install trigger can enqueue the kit.migrate
- * job on a fresh install or an upgrade (enqueue writes every kit_job column). The rest of the DDL
- * runs inside that job.
+ * v0.2.7. Forge sends avi:forge:upgraded:app only for a major version, so after a normal deploy
+ * the install trigger never runs and new migrations would wait for the reaper (up to five
+ * minutes). The kit's job calls (enqueue, getJob, kit.getJob) call this first: when the applied
+ * set differs from this code's set, the one caller that claims the set runs the migrations inline
+ * and the rest go on at once (the job store reads without columns still missing, v0.2.6). Never
+ * throws: on any failure the reaper's fallback still runs. Normal cost: one KVS read per
+ * container and installation, then nothing.
+ */
+export async function runPendingMigrations(): Promise<void> {
+  try {
+    const want = migrationSetKey(registeredMigrations());
+    const installId = installIdOrNull();
+    if (installId !== null && migratedHere.get(installId) === want) return;
+    if ((await kvs.get<string>(MIGRATED_KEY)) === want) {
+      if (installId !== null) migratedHere.set(installId, want);
+      return;
+    }
+    try {
+      await kvs.set(`${MIGRATE_CLAIM_PREFIX}${want}`, now(), { keyPolicy: 'FAIL_IF_EXISTS', ttl: MIGRATE_CLAIM_TTL });
+    } catch {
+      return; // Someone else claimed this set and is running it, or already has.
+    }
+    logSafe('sql', 'running new migrations on the first call after a deploy', { set: want });
+    await runMigrations(registeredMigrations());
+    if (installId !== null) migratedHere.set(installId, want);
+  } catch (e) {
+    logWarn('sql', 'first-call migrations failed; the reaper will retry', errorFields(e, { trusted: true }));
+  }
+}
+
+/** Tests only: forget which installations this container has seen migrated. */
+export function resetMigratedCache(): void {
+  migratedHere.clear();
+}
+
+/**
+ * Create only kit_job and its added columns, so the install trigger can enqueue the kit.migrate job
+ * on a fresh install or an upgrade (enqueue writes, and the job runner reads, every kit_job
+ * column). The rest of the DDL runs inside that job.
  */
 export async function ensureJobTable(): Promise<void> {
-  migrationRunner.enqueue(KIT_JOB.name, KIT_JOB.ddl);
-  migrationRunner.enqueue(KIT_JOB_OWNER.name, KIT_JOB_OWNER.ddl);
+  for (const m of KIT_JOB_DDL) migrationRunner.enqueue(m.name, m.ddl);
   await migrationRunner.run();
 }

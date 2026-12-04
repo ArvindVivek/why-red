@@ -75,7 +75,7 @@ export function scrubMessage(text: string): string {
   return scrubbed.length > ERROR_MESSAGE_MAX ? `${scrubbed.slice(0, ERROR_MESSAGE_MAX - 1)}…` : scrubbed;
 }
 
-export type ErrorLogFields = { error: string; code?: string; at?: string; detail?: string };
+export type ErrorLogFields = { error: string; code?: string; status?: number; at?: string; detail?: string };
 
 export type ErrorFieldOptions = {
   /**
@@ -132,6 +132,9 @@ export function errorFields(e: unknown, opts: ErrorFieldOptions = {}): ErrorLogF
   const own = e && typeof e === 'object' ? (e as { name?: unknown; code?: unknown }) : undefined;
   const out: ErrorLogFields = { error: errorName(e) };
   if (own && typeof own.code === 'string' && TOKEN.test(own.code)) out.code = own.code;
+  // v0.2.8: an HTTP status (KitHttpError) is a bare number, so it can carry no data.
+  const status = own ? (own as { status?: unknown }).status : undefined;
+  if (typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599) out.status = status;
   if (!opts.trusted || !(e instanceof Error) || !isPlatformError(e)) return out;
   if (e.message) out.error = `${out.error}: ${scrubMessage(e.message)}`;
   const at = frames(e.stack);

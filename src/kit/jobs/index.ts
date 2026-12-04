@@ -11,6 +11,7 @@ import {
   JOB_QUEUE,
   JOB_RETRY_DELAYS_S,
   JOB_UNKNOWN_TYPE_MESSAGE,
+  MIGRATE_JOB_TYPE,
   PUSH_BACKOFF_MS,
   PUSH_TRIES,
   QUEUED_STALE_S,
@@ -26,11 +27,26 @@ import { newId, sha256Hex } from '../internal/hash';
 import { errorFields, logSafe, logWarn } from '../internal/log';
 import { currentAccountId } from '../internal/runtime';
 import { isDuplicateKeyError } from '../internal/sql';
-import type { JobStatus, JobStep, JobStepContext } from '../types';
+import type { JobProgressCounts, JobStatus, JobStep, JobStepContext } from '../types';
+import { runPendingMigrations } from '../sql/migrations';
 import { jobStore, type JobRow } from './store';
 
 // kit_job.message is VARCHAR(500).
 const MESSAGE_MAX_CHARS = 500;
+// kit_job.progress_done and progress_total are signed INT columns.
+const PROGRESS_MAX = 2_147_483_647;
+
+/**
+ * ctx.progress counts as whole numbers with 1 <= total and 0 <= done <= total, or undefined when
+ * they are missing or not numbers (the step's message still updates; the bar keeps step/total).
+ */
+export function cleanCounts(counts: { done?: unknown; total?: unknown } | undefined | null): JobProgressCounts | undefined {
+  if (!counts || typeof counts.done !== 'number' || typeof counts.total !== 'number') return undefined;
+  if (!Number.isFinite(counts.done) || !Number.isFinite(counts.total)) return undefined;
+  const total = Math.min(PROGRESS_MAX, Math.floor(counts.total));
+  if (total < 1) return undefined;
+  return { done: Math.min(total, Math.max(0, Math.floor(counts.done))), total };
+}
 // kit_job.idem_key is VARCHAR(191), the longest key a utf8mb4 unique index allows; longer keys are hashed.
 const IDEM_KEY_MAX_CHARS = 191;
 // What getJob shows while kit_job cannot be read yet, for example before the first migration ran
@@ -89,6 +105,9 @@ function ownerFor(options: EnqueueOptions | undefined): string | null {
 export async function enqueue<P>(type: string, payload: P, idemKey: string, options?: EnqueueOptions): Promise<{ jobId: string }> {
   const steps = registry.get(type);
   if (!steps) throw new Error(`forge-agent-kit: job type "${type}" is not defined; call defineJob at module load`);
+  // v0.2.7: a deploy's new migrations run on the first job call (the install trigger's own
+  // kit.migrate job runs them itself).
+  if (type !== MIGRATE_JOB_TYPE) await runPendingMigrations();
   const payloadJson = JSON.stringify(payload ?? null);
   if (Buffer.byteLength(payloadJson, 'utf8') > JOB_PAYLOAD_MAX_BYTES) {
     throw new Error(`forge-agent-kit: the payload for job type "${type}" is over ${JOB_PAYLOAD_MAX_BYTES} bytes`);
@@ -145,10 +164,14 @@ export interface JobInfo {
 
 /** getJob plus the job's type and owner (internal: the kit.getJob resolver uses it). */
 export async function readJob(jobId: string): Promise<{ status: JobStatus; info: JobInfo | null }> {
+  await runPendingMigrations(); // v0.2.7, see enqueue; never throws
   try {
     const row = jobId ? await jobStore.get(jobId) : null;
     if (!row) return { status: { status: 'failed', step: 0, total: 0, message: JOB_NOT_FOUND_MESSAGE }, info: null };
     const status: JobStatus = { status: row.status, step: row.step, total: row.total, message: row.message };
+    // The job's own count (v0.2.5); absent until a step passes counts to ctx.progress.
+    const counts = cleanCounts({ done: row.progressDone, total: row.progressTotal });
+    if (counts) status.progress = counts;
     // The state the last finished step returned; absent until a step has saved one.
     if (row.stateJson !== null) status.state = JSON.parse(row.stateJson) as unknown;
     await resendIfUnstarted(row);
@@ -209,8 +232,8 @@ export async function runJobEvent(jobId: string, step: number): Promise<unknown>
       state: row.stateJson === null ? undefined : (JSON.parse(row.stateJson) as unknown),
       step,
       attempt: row.attempt,
-      progress: async (message: string) => {
-        await jobStore.touch(jobId, String(message).slice(0, MESSAGE_MAX_CHARS), now());
+      progress: async (message: string, counts?: JobProgressCounts) => {
+        await jobStore.touch(jobId, String(message).slice(0, MESSAGE_MAX_CHARS), now(), cleanCounts(counts));
       },
     };
     const state = await runInJob({ jobId, type: row.type, step, attempt: row.attempt }, () => def.run(ctx));

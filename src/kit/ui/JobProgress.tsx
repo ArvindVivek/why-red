@@ -18,6 +18,12 @@ export interface JobProgressProps {
    * reached for long enough, it is called with a 'failed' job carrying the plain "lost touch" message.
    */
   onDone: (job: JobStatus) => void;
+  /**
+   * v0.2.4. Leave out the "Step N of M" line, for a job whose own messages count its progress
+   * ("Drafting answers: 27 of 40") or whose step list is padded to a fixed length. The bar moves by
+   * the job's own counts when a step passes them to ctx.progress (v0.2.5), else by step.
+   */
+  hideSteps?: boolean;
 }
 
 // How long the bar takes to glide to a new value. Long enough to read as motion, short enough
@@ -40,13 +46,34 @@ function isJobStatus(v: unknown): v is JobStatus {
 const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 
 /**
- * Where the bar should be for a status. A running step counts as half done, so the bar moves as
- * soon as a step starts and finishes the step when the next one begins.
+ * Where the bar should be for a status. `step` counts the finished steps (the 0-based index of the
+ * step running or next up). A running step counts as half done, so the bar moves as soon as a step
+ * starts; between steps (queued) the bar sits at the finished steps. When the job reports its own
+ * counts (v0.2.5, ctx.progress), the bar shows done of total instead.
  */
 export function targetFraction(s: JobStatus): number {
   if (s.status === 'done') return 1;
-  if (s.total <= 0 || s.step <= 0) return 0;
-  return Math.min(1, (Math.min(s.step, s.total) - 0.5) / s.total);
+  const p = s.progress;
+  if (p && typeof p.done === 'number' && typeof p.total === 'number' && p.total >= 1) {
+    return Math.min(1, Math.max(0, p.done / p.total));
+  }
+  if (s.total <= 0) return 0;
+  const finished = Math.min(Math.max(0, s.step), s.total);
+  return Math.min(1, (finished + (s.status === 'running' ? 0.5 : 0)) / s.total);
+}
+
+/**
+ * v0.2.7. The line under the message: the number of the step running (or next up), which is the
+ * finished steps plus one, capped at total; "Done" once finished. v0.2.6 and earlier printed the
+ * finished count, so the line read "Step 1 of 6" while step 2 ran. Null before the first step
+ * starts, when the job reports no steps, and after a failure (the message says what happened).
+ */
+export function stepLine(s: JobStatus): string | null {
+  if (s.total < 1) return null;
+  if (s.status === 'done') return 'Done';
+  if (s.status === 'failed') return null;
+  if (s.status === 'queued' && s.step <= 0) return null;
+  return `Step ${Math.min(Math.max(0, s.step) + 1, s.total)} of ${s.total}`;
 }
 
 /** Glides `shown` toward `target`; with reduced motion it follows at once. */
@@ -79,7 +106,7 @@ export function JobProgress(props: JobProgressProps) {
   return <JobProgressInner key={props.jobId} {...props} />;
 }
 
-function JobProgressInner({ jobId, onDone }: JobProgressProps) {
+function JobProgressInner({ jobId, onDone, hideSteps = false }: JobProgressProps) {
   const [status, setStatus] = useState<JobStatus | null>(null);
   // The bar only moves forward, even if a late poll reports an earlier step.
   const [fraction, setFraction] = useState(0);
@@ -134,10 +161,8 @@ function JobProgressInner({ jobId, onDone }: JobProgressProps) {
         {failed ? <span aria-hidden="true" style={{ display: 'inline-flex' }}><ErrorIcon label="" color={colors.iconDanger} /></span> : null}
         <div role="status" aria-live="polite" style={{ font: fonts.headingSmall, color: colors.text }}>{message}</div>
       </div>
-      {status && status.step >= 1 && status.total >= 1 && !lost ? (
-        <div style={{ font: fonts.small, color: colors.textSubtle }}>
-          {`Step ${Math.min(status.step, status.total)} of ${status.total}`}
-        </div>
+      {!hideSteps && status && !lost && stepLine(status) !== null ? (
+        <div style={{ font: fonts.small, color: colors.textSubtle }}>{stepLine(status)}</div>
       ) : null}
       {failed ? null : (
         <ProgressBar
