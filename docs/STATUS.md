@@ -1,12 +1,13 @@
-# Status (2026-12-04, after the live bring-up and kit v0.2.2)
+# Status (2026-12-04, after design pass 3 and kit v0.2.3)
 
 ## Gate
 `npm run gate` exits 0 (2026-12-04):
 - **typecheck:** 0 errors (`tsconfig.json` and `tsconfig.ui.json`).
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
-- **test:** vitest 721 passed and 1 skipped in 45 files (719 after kit v0.2.2; the live screens pass added two). The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
+- **test:** vitest 728 passed and 1 skipped in 45 files (721 after the live screens pass; design pass 3 and the two live bug fixes added seven). The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
-- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.2.2`, commit a0ffece).
+- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.2.3`, commit 4089a68).
+- **mock screens:** 40/40 pass 4.5:1; no loading capture moves.
 - **forge lint:** No issues found. It also warns: "Could not perform some linting actions for PermissionLinter due to unhandled error 'Unknown product'". That warning is a CLI message; it is not one of our issues.
 
 ## Live bring-up (2026-12-04)
@@ -43,7 +44,7 @@
 - The Week A rules eval is unchanged.
 - `--ai claude` was not re-run. The key lives only as the encrypted Forge variable `ANTHROPIC_API_KEY`, and this session may not read it. The owner can run the eval locally with the key in their shell; the 2026-11-28 Claude result above still stands.
 
-**Week A eval** (rules_hash `72d4eacf2f53373b`, 135 red builds):
+**Week A eval** (rules_hash `a64a45dc91d7d976` since the shell-prefix fix, 135 red builds; the rules column is rerun on it, the Claude column is from `72d4eacf2f53373b` and its file still carries that hash, so a Claude rerun is an owner action):
 
 | Measure | Rules only | Claude (live, once) |
 |---|---|---|
@@ -60,6 +61,28 @@
 
 Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. The Claude run (rerun on kit v0.1.0) used the real kit `getLlm()` in plain Node through the kit node runtime, with `--max-usd 0.10`; it logged no "cap record failed".
 
+## Design pass 3 (2026-12-04, deployed after 3.7.0)
+Lead review of live 03 and 07. Each fix, with its commit:
+1. **Check a log said "New cause" for `sh: 1: tsc: command not found`** (the demo paste). The stored signature came from `scripts/build.sh: line 6: tsc: …`. The engine now strips shell prefixes (`sh: 1:`, `/bin/sh: line N:`, `<path>: line N:`) before signing (8b90ad1), so the paste matches SHOP-12. rules_hash `a64a45dc91d7d976`; Week A rules stays 6/6, precision and recall 1.000.
+2. **Two "Why Red" titles:** kit v0.2.3 vendored (ed4f54d); `AppShell hideTitle` leaves only Jira's title.
+3. **"Waiting for Connect" on every card:** the per-card search line shows only once connected ("In search").
+4. **Fingerprint hex in the Check a log result:** moved into a collapsed "Details" row.
+5. **Funnel "1 banner":** now "5 Jira issues + 1 banner" with a help tip (an outside-service cause gets a banner, not an issue).
+6. **Jargon:** "Sample week (rules tuned on it)" and "New week (rules never saw it)"; the tooltips keep the detail.
+7. **Setup said "Jira project: Not set yet" while SHOP existed.** Root cause: the seed files into its own SHOP project and never sets the site's project setting, which the row read. The row now says "Sample issues go to SHOP. Yours: not set yet" (f6eb819).
+8. **Comment "since 10:51":** now "since Nov 18, 10:51 UTC" (bed485b).
+
+**Two live bugs found while reseeding, root-caused from the logs and fixed with tests:**
+- **Remove sample data never finished.** Forge KVS rejects a null value; unseed called `kvs.set(key, null)`. It calls `kvs.delete` now (2833cee).
+- **The seed failed at step 1 on a reload (and at step 8 earlier).** Forge SQL throws `SQL_EXECUTION_ERROR` "Unknown SQL execution error" and keeps `ER_DUP_ENTRY`/1062 only in `context.debug`, so `isDuplicateKey` (`src/store/sqlStore.ts`) missed it and duplicate-tolerant writes threw. It reads `context.debug` now, and the sqlite fake throws Forge's shape (four tests failed without the fix) (e24c874). The step-1 case is proven from the logged context; the step-8 case was logged without context and is inferred to be the same path.
+
+**Checked live on one-atlas-jjei after a clean remove and reload:** 135 red builds, 6 causes, 5 Jira issues + 1 banner, SHOP-11 to SHOP-15 (SHOP-12 is the tsc cause); the paste matches SHOP-12; comments carry the date and UTC; no WARN or ERROR logged during the load. Screens 03, 07, 09, 10 and 12 are recaptured (a13527e).
+
+**Left:**
+- "Load sample week" stays clickable while an unseed job is still retrying; clicking it then races the removal.
+- The frozen `src/resolverContracts.ts:7` comment still says "Searchable in Rovo · version {n}" (lead-owned).
+- The live page showed no top-of-page outage banner in the final state; only the "Banner only" Docker card.
+
 ## Live screens (2026-12-04, version 3.4.0)
 Captured on one-atlas-jjei at devicePixelRatio 2 (2800x2000), light theme, in `docs/screens/live/` (01 to 12): the loading placeholder, the loaded page and two scrolls, the Sample data controls, two "Check a log" results, the SHOP-12 Bug and its comment, and the Rovo search hit. Gate after the fixes: vitest 721 passed + 1 skipped in 45 files, typecheck and lint clean, build ok, kit check clean; the mock screens run flagged nothing and no loading capture moved.
 
@@ -68,7 +91,7 @@ Captured on one-atlas-jjei at devicePixelRatio 2 (2800x2000), light theme, in `d
 - An unsorted cause card said its meaning twice.
 - On a first visit the log box jumped down by the Connect card's height when the data landed. The placeholder now holds a Connect-shaped card, and Setup's placeholder drops the search row when not connected.
 
-**Left (judged, not fixed):**
+**Left (judged, not fixed then; design pass 3 above fixed the first five and the jargon, except the `sc-cause-c-…` label):**
 - Two "Why Red" headings: Jira's page title and the kit `AppShell` title (a kit request).
 - "Waiting for Connect" on every card is noisy until graph sync (WP-F3) ships.
 - Setup says "Jira project and issue type: Not set yet" while SHOP issues exist (the sample uses its own project).

@@ -25,6 +25,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
   - 3.4.0 (live screens pass): merged causes leave the page (8 cards became 6), an unsorted card says its meaning once, and the first-visit placeholder holds the Connect card's place. Live captures are in `docs/screens/live/`; what is left is in `docs/STATUS.md` ("Live screens").
   - Gate: vitest 721 + 1 skipped in 45 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
   - Details are in `docs/STATUS.md` ("Live bring-up") and `spikes/RESULTS.md`.
+- **2026-12-04, design pass 3** (8b90ad1 to a13527e, deployed after 3.7.0): shell prefixes stripped before signing (the demo paste `sh: 1: tsc: command not found` matches SHOP-12; rules_hash `a64a45dc91d7d976`, Week A rules 6/6, P/R 1.000), kit `v0.2.3` with `hideTitle`, quieter cards, the hex under Details, "5 Jira issues + 1 banner", plainer proof labels, Setup's SHOP row, dated comments. Two live bugs fixed: unseed's `kvs.set(null)` and Forge SQL's hidden duplicate key. Gate: vitest 728 + 1 skipped in 45 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues, mock screens 40/40. Details in `docs/STATUS.md` ("Design pass 3").
 - **Next:**
   - WP-F5 (sidebar, option A).
   - WP-F3 (SC1 admin half passed); the SC1 non-admin check once the second user exists.
@@ -214,4 +215,8 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **A new Custom UI deploy takes about a minute to reach the CDN.** Load the page once before judging a fix.
 - **Jira ignores the browser's `prefers-color-scheme`;** it follows the account's theme setting. A live dark capture needs the owner's theme changed, so dark mode is checked with the mock captures in `docs/screens/`.
 - **`static/app/scripts/screens.mjs` needs `NODE_PATH="/Users/arvind/Documents/Kitchen Labs/kitchenlabs/node_modules"`** to find playwright, which this repo does not install.
+- **Forge KVS rejects a null value.** Clearing a key with `kvs.set(key, null)` throws, which kept "Remove sample data" retrying forever. Use `kvs.delete`.
+- **Forge SQL hides the duplicate key.** It throws `code: 'SQL_EXECUTION_ERROR'`, message "Unknown SQL execution error", with `ER_DUP_ENTRY`/1062 only in `context.debug`. `isDuplicateKey` (`src/store/sqlStore.ts`) reads it there, and `test/store/sqliteClient.ts` throws that exact shape so a fake cannot hide the miss again. `db()` logs every other failed statement with its context.
+- **TiDB's UPDATE counts changed rows, not matched rows.** An upsert whose UPDATE changes nothing reports 0 and falls through to the INSERT, so `upsert()` depends on the duplicate-key fallback above.
+- **Never click Remove or Load while a seed or unseed job is still retrying.** A retry re-runs its whole step (unseed re-runs `removeAll`); a Remove during a seed retry left 135 builds whose issue creates all got 400 because SHOP was gone. Wait for the logs to go quiet first.
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.
