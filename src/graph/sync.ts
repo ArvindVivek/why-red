@@ -8,7 +8,7 @@ import { kit } from '../kitAdapter';
 import type { Overview } from '../resolverContracts';
 import type { SettingsKvs } from '../settings';
 import { GRAPH_STATE_KEY, readConnection } from './connector';
-import { OBJECT_TYPE, causeIdOf, documentId, toDocument } from './documents';
+import { OBJECT_TYPE, causeIdOf, documentId, projectOf, toDocument } from './documents';
 
 export const GRAPH_SYNC_JOB = 'sc.graphSync';
 /** setObjects takes 1 to 100 objects per request (design 6.1); deletes use the same batch size. */
@@ -45,6 +45,8 @@ export interface GraphSyncDeps {
   graph(): Promise<GraphClient>;
   jiraBase(): Promise<string>;
   appPageUrl(jiraBase: string): string;
+  /** The subset of these project keys open to everyone (src/graph/openProjects.ts). Absent: none is, so no keys. */
+  openProjects?(projectKeys: string[]): Promise<Set<string>>;
   now?: () => string;
 }
 
@@ -141,11 +143,16 @@ export async function syncGraph(deps: GraphSyncDeps): Promise<GraphSyncResult> {
     const jiraBase = await deps.jiraBase();
     const appPageUrl = deps.appPageUrl(jiraBase);
     const runsById = new Map((await store.runs({})).map((r) => [r.id, r]));
+    // Projects proven open to everyone, asked once per project per run; with no checker, none is (documents.ts).
+    const open = new Set<string>();
+    const asked = new Set<string>();
     for (const batch of batches.slice(0, MAX_BATCHES_PER_RUN)) {
-      const objects: types.DocumentObject[] = [];
-      for (const cause of batch) {
-        objects.push(toDocument({ cause, ...(await workItemsOf(store, cause.id, runsById)), jiraBase, appPageUrl }));
-      }
+      const inputs = await Promise.all(batch.map(async (cause) => ({ cause, ...(await workItemsOf(store, cause.id, runsById)) })));
+      const unasked = [...new Set(inputs.flatMap((i) => [i.cause.jiraKey, ...i.workItems])
+        .filter((k): k is string => Boolean(k)).map(projectOf))].filter((p) => !asked.has(p));
+      if (unasked.length > 0 && deps.openProjects) for (const p of await deps.openProjects(unasked)) open.add(p);
+      for (const p of unasked) asked.add(p);
+      const objects = inputs.map((i) => toDocument({ ...i, jiraBase, appPageUrl, openProjects: open }));
       result.sent += batch.length;
       let res: Awaited<ReturnType<GraphClient['setObjects']>>;
       try {

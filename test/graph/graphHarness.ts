@@ -79,6 +79,8 @@ export function harness(opts: { connected?: boolean; graph?: ReturnType<typeof f
     getStore: async () => store, kv, graph: async () => graph.client,
     jiraBase: async () => 'https://acme.atlassian.net',
     appPageUrl: (base) => `${base}/jira/apps/app-1/env-1`,
+    // Every project is open here unless a test says otherwise; documents.test.ts pins the closed case.
+    openProjects: async (keys) => new Set(keys),
     now: () => '2026-03-05T12:00:00.000Z',
   };
   return { store, kv, graph, deps };

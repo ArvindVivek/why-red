@@ -24,6 +24,7 @@ const CATEGORY: DocumentCategory = 'DOCUMENT';
 /**
  * SC1 admin half passed with ATLASSIAN_WORKSPACE (found in Rovo Search, click opened the work item). The
  * non-admin check is still pending; if a second user cannot find the Document, switch to 'EVERYONE'.
+ * Every site user can therefore read a Document, so it names issues only from open projects (openProjects).
  */
 const PRINCIPAL = 'ATLASSIAN_WORKSPACE';
 
@@ -37,6 +38,32 @@ export interface DocumentInput {
   jiraBase: string;
   /** The Why Red app page, the link for a cause with no Jira issue. */
   appPageUrl: string;
+  /**
+   * Keys of the Jira projects known to be open to everyone on the site (src/graph/openProjects.ts). Every user on
+   * the site can find a Document (PRINCIPAL below, and the connector does not copy Jira permissions), so issue keys
+   * and the error line appear only when every project the cause touches is in this set. Unknown means left out.
+   */
+  openProjects: ReadonlySet<string>;
+}
+
+/** "SHOP-12" -> "SHOP". */
+export function projectOf(issueKey: string): string {
+  const i = issueKey.lastIndexOf('-');
+  return i > 0 ? issueKey.slice(0, i) : issueKey;
+}
+
+/** The keys a Document may carry: only those in a project open to everyone. */
+function shareable(keys: string[], open: ReadonlySet<string>): string[] {
+  return keys.filter((k) => open.has(projectOf(k)));
+}
+
+/**
+ * The error line comes from builds of the cause's work items, so it may name what those projects hold. It is shown
+ * only when the cause touches at least one project and every one of them is open; with no project it is unknown.
+ */
+function errorLineShareable(input: DocumentInput): boolean {
+  const keys = [input.cause.jiraKey, ...input.workItems].filter((k): k is string => Boolean(k));
+  return keys.length > 0 && keys.every((k) => input.openProjects.has(projectOf(k)));
 }
 
 export function documentId(causeId: string): string {
@@ -62,8 +89,8 @@ function statusLine(c: Cause): string {
   return 'Active';
 }
 
-function jiraLine(c: Cause): string {
-  if (c.jiraKey) return c.jiraKey;
+function jiraLine(c: Cause, open: ReadonlySet<string>): string {
+  if (c.jiraKey) return open.has(projectOf(c.jiraKey)) ? c.jiraKey : 'Filed (open Why Red to see the issue)';
   return c.kind === 'outside_outage' ? 'No issue (outside outage, shown as a banner)' : 'No issue yet';
 }
 
@@ -71,17 +98,24 @@ function clip(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** Linked keys: the cause's own issue first, then work items, no repeats, at most 500. */
-export function linkedKeys(c: Cause, workItems: string[]): string[] {
+/** The design 4.5 next step; an issue in a project not open to everyone becomes "the Jira issue". */
+function nextStep(c: Cause, open: ReadonlySet<string>): string {
+  const text = nextStepFor({ verdict: 'not_yours' }, c, { sha7: '', errorLine: '', passedSameSha: false });
+  return c.jiraKey && !open.has(projectOf(c.jiraKey)) ? text.split(c.jiraKey).join('the Jira issue') : text;
+}
+
+/** Linked keys: the cause's own issue first, then work items, no repeats, at most 500, only from open projects. */
+export function linkedKeys(c: Cause, workItems: string[], open: ReadonlySet<string>): string[] {
   const keys = [c.jiraKey, ...workItems.slice(0, LINKED_WORK_ITEMS_MAX)].filter((k): k is string => Boolean(k));
-  return [...new Set(keys)].slice(0, ASSOCIATIONS_MAX);
+  return shareable([...new Set(keys)], open).slice(0, ASSOCIATIONS_MAX);
 }
 
 /** Design 6.3 text: no log excerpts and no names of people; the search words are in the title or error line. */
 export function documentText(input: DocumentInput): string {
   const c = input.cause;
   const copy = KIND_COPY[c.kind];
-  const listed = [...new Set(input.workItems)].slice(0, LISTED_WORK_ITEMS_MAX);
+  const listed = shareable([...new Set(input.workItems)], input.openProjects).slice(0, LISTED_WORK_ITEMS_MAX);
+  const errorLine = errorLineShareable(input) ? input.errorLine : '';
   const lines = [
     `${BRAND.displayName}: ${c.title}`,
     `Status: ${statusLine(c)}`,
@@ -89,22 +123,24 @@ export function documentText(input: DocumentInput): string {
     c.kindEvidence ? `Why: ${c.kindEvidence}` : null,
     `Seen: ${plural(c.failureCount, 'failure', 'failures')} in ${plural(c.repoCount, 'repo', 'repos')} `
       + `on ${plural(c.dayCount, 'day', 'days')}, first ${day(c.firstSeenAt)}`,
-    `Jira: ${jiraLine(c)}`,
-    input.errorLine ? `Error: ${clip(input.errorLine.replace(/\s+/g, ' ').trim(), ERROR_LINE_MAX)}` : null,
+    `Jira: ${jiraLine(c, input.openProjects)}`,
+    errorLine ? `Error: ${clip(errorLine.replace(/\s+/g, ' ').trim(), ERROR_LINE_MAX)}` : null,
     listed.length > 0 ? `Affected work items: ${listed.join(', ')}` : null,
-    `What to do: ${nextStepFor({ verdict: 'not_yours' }, c, { sha7: '', errorLine: '', passedSameSha: false })}`,
+    `What to do: ${nextStep(c, input.openProjects)}`,
   ];
   return clip(lines.filter((l): l is string => l !== null).join('\n'), DOCUMENT_TEXT_MAX);
 }
 
-export function documentUrl(input: Pick<DocumentInput, 'cause' | 'jiraBase' | 'appPageUrl'>): string {
+/** The issue's page when its project is open to everyone, else the app page (whose links are filtered per viewer). */
+export function documentUrl(input: Pick<DocumentInput, 'cause' | 'jiraBase' | 'appPageUrl' | 'openProjects'>): string {
   const base = input.jiraBase.replace(/\/+$/, '');
-  return input.cause.jiraKey ? `${base}/browse/${input.cause.jiraKey}` : input.appPageUrl;
+  const key = input.cause.jiraKey;
+  return key && input.openProjects.has(projectOf(key)) ? `${base}/browse/${key}` : input.appPageUrl;
 }
 
 export function toDocument(input: DocumentInput): types.DocumentObject {
   const c = input.cause;
-  const keys = linkedKeys(c, input.workItems);
+  const keys = linkedKeys(c, input.workItems, input.openProjects);
   return {
     schemaVersion: '1.0',
     id: documentId(c.id),                     // stable; never regenerated, so a retry overwrites, never duplicates
