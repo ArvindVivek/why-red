@@ -3,9 +3,12 @@
 // go. Live rows stay. Deleting the sample's graph Documents belongs to WP-F3 (design 6.4), which waits on spike SC1.
 import type { Store } from '../contracts';
 import { BRAND } from '../brand';
+import { failingRunsOfCause, utcDayOf } from '../engine/kinds';
+import { idemKeyOf } from '../engine/replay';
 import { kit } from '../kitAdapter';
 import { SAMPLE_KEY_PREFIX } from './rewriteKeys';
 import type { SettingsKvs } from '../settings';
+import { oneMorePayload } from './weeks';
 
 export const UNSEED_JOB = 'sc.unseed';
 /**
@@ -31,10 +34,26 @@ export async function unseedIdemKey(kv: SettingsKvs): Promise<string> {
 
 export async function runUnseed(store: Store, kv: SettingsKvs): Promise<{ removed: number; rows: number }> {
   const { removed } = await kit().removeAll(BRAND.seedTag);
-  const rows = (await store.removeSource('weekA')) + (await store.removeSource('weekB'));
-  // A live build (such as "Send one more failure") keeps its cause, but that cause's sample issue is gone with the
-  // sample project, and Jira reuses the key for the next Bug filed there. Forget it so the next load files it again.
+  // Before 2026-12-04 "Send one more failure" stored its build as 'live'. That row kept its idem key, so the same
+  // build sent as sample data was a duplicate ("already sent") forever. Remove it with the sample.
+  const legacyOneMore = `live:${idemKeyOf(oneMorePayload())}`;
+  const rows = (await store.removeSource('weekA', [legacyOneMore])) + (await store.removeSource('weekB'));
+  const runs = await store.runs({});
   for (const c of await store.causes()) {
+    // A cause a live build keeps still carries the counts of the sample builds just removed ("42 failures · 3 repos"
+    // over 1 build). Count again from the builds that remain.
+    const failures = (await Promise.all(c.signatureHashes.map((h) => store.failures({ signatureHash: h })))).flat();
+    const failing = failingRunsOfCause(runs, failures);
+    const counts = {
+      failureCount: failing.length,
+      repoCount: new Set(failing.map((r) => r.repo)).size,
+      dayCount: new Set(failing.map((r) => utcDayOf(r.startedAt))).size,
+    };
+    if (counts.failureCount !== c.failureCount || counts.repoCount !== c.repoCount || counts.dayCount !== c.dayCount) {
+      await store.upsertCause({ ...c, ...counts, firstSeenAt: failing[0]?.startedAt ?? c.firstSeenAt });
+    }
+    // Its sample issue is gone with the sample project, and Jira reuses the key for the next Bug filed there.
+    // Forget it so the next load files it again.
     if (c.jiraKey?.startsWith(`${SAMPLE_KEY_PREFIX}-`)) await store.setJiraKey(c.id, null, 'failed');
   }
   await kv.delete(SEED_KEYS_KV);

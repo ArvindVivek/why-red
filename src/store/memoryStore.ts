@@ -164,8 +164,9 @@ export function memoryStore(): MemoryStore {
       for (const row of causes.values()) row.graphSyncedVersion = 0;
     },
 
-    async removeSource(source: RunSource) {
-      const gone = [...runs.values()].filter((r) => r.source === source);
+    async removeSource(source: RunSource, alsoRunIds: string[] = []) {
+      const also = new Set(alsoRunIds);
+      const gone = [...runs.values()].filter((r) => r.source === source || also.has(r.id));
       const goneIds = new Set(gone.map((r) => r.id));
       for (const r of gone) {
         runs.delete(r.id);

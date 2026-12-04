@@ -386,8 +386,10 @@ export function sqlStore(deps: SqlStoreDeps = {}): SqlStore {
       await d.exec('UPDATE sc_cause SET graph_synced_version = 0');
     },
 
-    async removeSource(source) {
-      const removed = await deleteRunsWhere('source = ?', [source]);
+    async removeSource(source, alsoRunIds = []) {
+      const removed = alsoRunIds.length === 0
+        ? await deleteRunsWhere('source = ?', [source])
+        : await deleteRunsWhere(`source = ? OR id IN (${placeholders(alsoRunIds.length)})`, [source, ...alsoRunIds]);
       const live = new Set((await d.select('SELECT DISTINCT signature_hash FROM sc_failure')).map((r) => str(r.signature_hash)));
       const gone = (await d.select('SELECT id, signature_hashes_json FROM sc_cause'))
         .filter((r) => !json<string[]>(r.signature_hashes_json).some((h) => live.has(h)))

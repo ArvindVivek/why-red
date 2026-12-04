@@ -648,7 +648,7 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 - **Buttons:**
   - "Load sample week" (Week A).
   - "Load hold-out week" (Week B, which replaces A's data so the page shows B's numbers).
-  - "Send one more failure" posts the next scheduled `tsc` failure as live. It adds a comment, not an issue (acceptance check 6).
+  - "Send one more failure" posts the next scheduled `tsc` failure, stored as Week A sample data so "Remove sample data" removes it too. It adds a comment, not an issue (acceptance check 6).
   - "Remove sample data".
   - Loading is idempotent: a second load is a no-op.
 

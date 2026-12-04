@@ -210,6 +210,16 @@ export function storeContract(name: string, make: () => Promise<Store>): void {
       expect(await s.removeSource('weekA')).toBe(0);
     });
 
+    it('also removes the listed runs of another source, and keeps the rest', async () => {
+      const s = await make();
+      await s.insertRun(contractRun('a', { source: 'weekA' }));
+      await s.insertRun(contractRun('old', { source: 'live' }));
+      await s.insertRun(contractRun('l', { source: 'live' }));
+      expect(await s.removeSource('weekA', ['old', 'missing'])).toBe(2);
+      expect(ids(await s.runs({}))).toEqual(['l']);
+      expect(await s.insertRun(contractRun('old', { source: 'weekA' }))).toEqual({ inserted: true });
+    });
+
     it('lets a removed run be ingested again', async () => {
       const s = await make();
       await s.insertRun(contractRun('a', { source: 'weekA' }));

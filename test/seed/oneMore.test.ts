@@ -26,7 +26,7 @@ describe('Send one more failure', () => {
     expect(await h.store.runs({})).toHaveLength(0);
   });
 
-  it('posts the tsc failure as live with the real key, then adds one comment and no new issue', async () => {
+  it('posts the tsc failure as sample data with the real key, then adds one comment and no new issue', async () => {
     const h = seedHarness();
     await h.seed('A');
     const issuesBefore = new Map(h.jira.kitState.issues);
@@ -46,7 +46,8 @@ describe('Send one more failure', () => {
 
     const run = (await h.store.runs({})).find((r) => r.runId === oneMorePayload().runId)!;
     const keys = (h.kv.data.get(SEED_KEYS_KV) as { keys: Record<string, string> }).keys;
-    expect(run).toMatchObject({ source: 'live', workItemKey: keys['SHOP-160'], receivedAt: new Date(NOW).toISOString() });
+    // Sample data, so "Remove sample data" takes it too; a sample run keeps its event time.
+    expect(run).toMatchObject({ source: 'weekA', workItemKey: keys['SHOP-160'], receivedAt: oneMorePayload().startedAt });
 
     const flushed = await flushDueComments(h.store, new Date(NOW).toISOString());
     expect(flushed.posted).toBe(1);

@@ -1,4 +1,8 @@
 // FROZEN app contract (design.md section 11). Only the lead changes this file, and re-briefs every affected agent.
+// 2026-12-04 (lead-approved, no type change): "Send one more failure" stores its build with source 'weekA', not
+// 'live', so removeSource('weekA') ("Remove sample data") removes it. 'live' means builds posted by a real CI only.
+// Same day (lead-approved, optional and backward-compatible): removeSource(source, alsoRunIds?) also removes the
+// listed runs of any source. Unseed passes the one-more build that earlier versions stored as 'live'.
 export type Ci = 'github' | 'bitbucket' | 'seed' | 'other';
 export type RunSource = 'weekA' | 'weekB' | 'live';
 export interface IngestPayload {
@@ -63,7 +67,7 @@ export interface Store {                                   // memoryStore.ts (te
   logComment(causeId: string, throughEventAt: string, runCount: number): Promise<void>;
   markGraphSynced(causeId: string, version: number): Promise<void>;
   resetGraphSync(): Promise<void>;
-  removeSource(source: RunSource): Promise<number>;
+  removeSource(source: RunSource, alsoRunIds?: string[]): Promise<number>; // alsoRunIds: runs of any source to remove with it
   setPrOpenedAt(repo: string, prNumber: number, openedAt: string): Promise<number>; // fills NULL pr_opened_at only; returns rows changed (6.7)
 }
 // Pure engine API (src/engine/index.ts)
