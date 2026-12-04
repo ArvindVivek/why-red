@@ -12,6 +12,7 @@ import { EVAL_ON_SITE_JOB, evalIdemKey, evalSetId, onSiteEval } from './jobs/eva
 import { kit } from './kitAdapter';
 import type { AppDeps, OverviewCtx, SetupInput } from './resolvers/appResolver';
 import { sendOneMore } from './seed/oneMore';
+import { startSampleJob, type SampleJobDeps } from './seed/sampleJob';
 import { SEED_JOB, type SeedPayload } from './seed/seedJob';
 import { seedGeneration, UNSEED_JOB, unseedIdemKey } from './seed/unseed';
 import { loadWeek, type Week } from './seed/weeks';
@@ -96,7 +97,16 @@ async function startSeed(week: Week, owner: string | null): Promise<{ jobId: str
   // The sample project's lead; a job step has no user, so it travels in the payload.
   if (!owner) throw new Error('seed: no account id in the resolver context');
   const payload: SeedPayload = { week, lead: owner };
-  return kit().enqueue(SEED_JOB, payload, await seedIdemKey(week), { owner });
+  return startSampleJob(sampleJobDeps(), async () => kit().enqueue(SEED_JOB, payload, await seedIdemKey(week), { owner }));
+}
+
+function sampleJobDeps(): SampleJobDeps {
+  return { kv: forgeSettingsKvs(), status: async (id) => (await kit().getJob(id)).status };
+}
+
+async function removeSample(owner: string | null): Promise<{ jobId: string }> {
+  return startSampleJob(sampleJobDeps(), async () =>
+    kit().enqueue(UNSEED_JOB, {}, await unseedIdemKey(forgeSettingsKvs()), { owner }));
 }
 
 /** The kit's canRerun allows one score per week per site per UTC day (its v0.1.0 default), as design 3.3 asks. */
@@ -117,7 +127,7 @@ export function appDeps(): Partial<AppDeps> {
     rotateSecret: async () => rotateSecret(forgeSecretKvs()),
     saveSettings: async (s) => saveSettings({ projectKey: s.projectKey || null, issueTypeName: s.issueTypeName || 'Bug', aiMode: s.aiMode }),
     startSeed,
-    removeSample: async (owner) => kit().enqueue(UNSEED_JOB, {}, await unseedIdemKey(forgeSettingsKvs()), { owner }),
+    removeSample,
     sendOneMore: async () => sendOneMore({ getStore, kv: forgeSettingsKvs() }),
     rescore,
   };
