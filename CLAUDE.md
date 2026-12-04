@@ -32,8 +32,13 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
   - Live reload: 136 → 6 → 5 + 1, SHOP-11 to SHOP-15.
   - Gate: vitest 729 + 1 skipped in 45 files, all checks clean.
   - Details in `docs/STATUS.md` ("Kit v0.2.9").
+- **2026-12-04, WP-F5 and reload resume** (ec27c49 to the tokens pin; kit v0.3.2; deployed dev 4.3.0, prod 2.2.0):
+  - The sidebar works live on SHOP-1: after one expand, the collapsed row shows "Build check · Not your change". The Rovo agent is deployed but not yet tried live.
+  - A Load or Remove running after a reload shows its progress at the top of the main view, and the Setup row reads "Loading…" or "Removing…".
+  - The "0 failures" card is fixed (see gotchas).
+  - Gate: vitest 786 passed + 1 skipped in 53 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
 - **Next:**
-  - WP-F5 (sidebar, option A).
+  - Try the Rovo action live on one-atlas-jjei.
   - WP-F3 (SC1 admin half passed); the SC1 non-admin check once the second user exists.
   - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
@@ -227,4 +232,6 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **Never click Remove or Load while a seed or unseed job is still retrying.** A retry re-runs its whole step (unseed re-runs `removeAll`); a Remove during a seed retry left 135 builds whose issue creates all got 400 because SHOP was gone. Wait for the logs to go quiet first.
 - **Jira reuses issue keys after a project is deleted, and live builds keep their causes through "Remove sample data".** A kept cause still pointed at SHOP-12, the reload skipped it, and SHOP-12 went to a different Bug. `runUnseed` clears kept causes' `SHOP-` keys (`src/seed/unseed.ts`).
 - **Kit modules Why Red never calls stay out** through `kit.config.json` `exclude`. Never add scopes for them, and never pass `--no-verify`.
+- **A queued processRun can outlive its run.** The kit queue can hold "Send one more failure"'s job for minutes. A Remove in between deleted the run, then `adoptingStore` reported it as inserted, and the job wrote orphan failures that kept a "0 failures" cause through the next Remove. `adoptingStore` now adopts only a run that still exists, and `removeSource` sweeps failures whose run is gone.
+- **The deploy type-checks the kit UI against the root `node_modules`.** Once the UI Kit sidebar exists, `forge deploy`'s ts-loader checks all of `src`. `@forge/bridge` hoisted `@atlaskit/tokens` 1.61.0, which has no radius tokens, so the root pins 20.15.0 (the version `static/app` uses).
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.
