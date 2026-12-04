@@ -1,6 +1,6 @@
 # Distribution answers
 
-Draft, December 4, 2026. These are the answers for the app's Distribution page in the Atlassian developer console (Why Red, app id `ed386fb7-b798-4cbd-924a-a26af1f93145`). **Nothing is saved there yet.**
+December 4, 2026. These are the answers for the app's Distribution page in the Atlassian developer console (Why Red, app id `ed386fb7-b798-4cbd-924a-a26af1f93145`). **Saved on December 4, 2026, with distribution set to "Sharing with anyone".** The install link is kept outside this public repo.
 
 The links below work only once the repo is public. That waits on two things:
 - a secret audit of the full git history;
