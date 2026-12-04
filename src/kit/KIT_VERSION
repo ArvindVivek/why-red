@@ -1,7 +1,7 @@
 {
-  "tag": "v0.3.2",
-  "commit": "878fab4fa5c4f989691fbda5f1e1f2f2d3071ac4",
-  "date": "2026-12-04T12:13:48-08:00",
+  "tag": "v0.3.3",
+  "commit": "c82def3910b67549ea5f596a5a57a05c44b3a798",
+  "date": "2026-12-04T12:35:09-08:00",
   "exclude": [
     "seed/confluence",
     "seed/jsm"
@@ -59,7 +59,7 @@
     "src/kit/ui/AppShell.tsx": "4d1256c4b46c86711bc543b36078e87dbf3f0d2b568a0596a52b4fac044cfb99",
     "src/kit/ui/EmptyState.tsx": "922ea25203269da13565670f7a94fe4e4c3c3cd8f19ddb2c12569cddaeaad15b",
     "src/kit/ui/ErrorState.tsx": "47246430101039302c76cc1d3cb9a22d7fd55ce42a45f6d6aea910b0d7b589de",
-    "src/kit/ui/JobProgress.tsx": "801351497c64bd3d6669409d8ba9c048ebbe37eec45735a23679b850f5daa378",
+    "src/kit/ui/JobProgress.tsx": "1cf0ddb103de565ffdf68af252ab11b60bcabca6743e767e3504f15f6175bf54",
     "src/kit/ui/LimitsLine.tsx": "aed98622478546c960b35cd15a067a0566ebed3107bc30c4bff319746053e990",
     "src/kit/ui/LoadingState.tsx": "5cf23f115787c80203c94646320819f27bbadbd792f2ffd59079821ac4f88e0a",
     "src/kit/ui/SampleLimitReached.tsx": "216c0ae9882acf4b81f258f4ee87d84990dc41a8e2b5031b80aca3c773b355b2",

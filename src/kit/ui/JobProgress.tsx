@@ -24,7 +24,16 @@ export interface JobProgressProps {
    * the job's own counts when a step passes them to ctx.progress (v0.2.5), else by step.
    */
   hideSteps?: boolean;
+  /**
+   * v0.3.3. The words shown while the job waits for its first step: before the first poll answers,
+   * and while it is queued at step 0 (a queue push can take 25 s after a deploy). Defaults to
+   * WAITING_LABEL. The bar moves without a value until the first step starts.
+   */
+  waitingLabel?: string;
 }
+
+/** v0.3.3. What a job waiting for its first step says, unless the app passes `waitingLabel`. */
+export const WAITING_LABEL = 'Waiting to start…';
 
 // How long the bar takes to glide to a new value. Long enough to read as motion, short enough
 // that it never trails a step by more than a poll.
@@ -76,6 +85,14 @@ export function stepLine(s: JobStatus): string | null {
   return `Step ${Math.min(Math.max(0, s.step) + 1, s.total)} of ${s.total}`;
 }
 
+/**
+ * v0.3.3. True while the job has not started its first step: no answer yet, or queued at step 0.
+ * A job queued between later steps is not waiting; its bar holds the finished steps.
+ */
+export function isWaiting(s: JobStatus | null): boolean {
+  return s === null || (s.status === 'queued' && s.step <= 0);
+}
+
 /** Glides `shown` toward `target`; with reduced motion it follows at once. */
 function useEasedValue(target: number, reduced: boolean): number {
   const [shown, setShown] = useState(0);
@@ -106,7 +123,7 @@ export function JobProgress(props: JobProgressProps) {
   return <JobProgressInner key={props.jobId} {...props} />;
 }
 
-function JobProgressInner({ jobId, onDone, hideSteps = false }: JobProgressProps) {
+function JobProgressInner({ jobId, onDone, hideSteps = false, waitingLabel }: JobProgressProps) {
   const [status, setStatus] = useState<JobStatus | null>(null);
   // The bar only moves forward, even if a late poll reports an earlier step.
   const [fraction, setFraction] = useState(0);
@@ -150,9 +167,15 @@ function JobProgressInner({ jobId, onDone, hideSteps = false }: JobProgressProps
   const done = status?.status === 'done';
   const shown = useEasedValue(fraction, reduced);
 
-  // The job's own words. Before the first answer there is nothing to say yet, so the line stays
-  // empty (its height is reserved) while the bar shows indeterminate motion.
-  const message = lost ? UNREACHABLE_MESSAGE : (status?.message ?? '');
+  // v0.3.3: until the first step starts, a waiting label and a bar in motion, so the box is never
+  // blank. Then the job's own words.
+  const waiting = !lost && isWaiting(status);
+  const label = waitingLabel !== undefined && waitingLabel.trim() !== '' ? waitingLabel : WAITING_LABEL;
+  const message = lost ? UNREACHABLE_MESSAGE : waiting ? label : (status?.message ?? '');
+  const line = !hideSteps && status && !lost ? stepLine(status) : null;
+  // While waiting, keep the "Step N of M" row's height so nothing moves when step 1 arrives. A job
+  // known to have no steps never shows that row, so nothing is held for it.
+  const holdLine = !hideSteps && waiting && (status === null || status.total >= 1);
 
   return (
     <div style={{ ...panel, display: 'flex', flexDirection: 'column', gap: space.s150 }} data-testid="kit-job-progress">
@@ -161,14 +184,16 @@ function JobProgressInner({ jobId, onDone, hideSteps = false }: JobProgressProps
         {failed ? <span aria-hidden="true" style={{ display: 'inline-flex' }}><ErrorIcon label="" color={colors.iconDanger} /></span> : null}
         <div role="status" aria-live="polite" style={{ font: fonts.headingSmall, color: colors.text }}>{message}</div>
       </div>
-      {!hideSteps && status && !lost && stepLine(status) !== null ? (
-        <div style={{ font: fonts.small, color: colors.textSubtle }}>{stepLine(status)}</div>
+      {line !== null ? (
+        <div style={{ font: fonts.small, color: colors.textSubtle }}>{line}</div>
+      ) : holdLine ? (
+        <div aria-hidden="true" data-testid="kit-job-step-placeholder" style={{ font: fonts.small, color: colors.textSubtle }}>{' '}</div>
       ) : null}
       {failed ? null : (
         <ProgressBar
           ariaLabel="Progress"
           value={shown}
-          isIndeterminate={!status}
+          isIndeterminate={waiting}
           appearance={done ? 'success' : 'default'}
         />
       )}
