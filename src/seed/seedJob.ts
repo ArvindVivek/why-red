@@ -55,6 +55,7 @@ function weekOrThrow(load: (week: Week) => SampleWeek | null, week: Week): Sampl
   return data;
 }
 
+// TODO(kit 0.1.2): drop once the kit's ensureProject stops calling asUser inside a job.
 /**
  * Runs in the resolver, before the job starts. The kit's ensureProject reads the person who clicked (the project lead)
  * with asUser, which a queue consumer cannot do: live on 2026-12-04 every seed failed at step 1 with "401 -
@@ -64,6 +65,7 @@ export function ensureSampleProject(): Promise<unknown> {
   return inSeedScope(true, () => kit().ensureProject(SAMPLE_KEY_PREFIX, SAMPLE_PROJECT_NAME, 'software'));
 }
 
+// TODO(kit 0.1.2): once isDuplicateKeyError reads context.debug, recheck whether the seed2 key is still needed.
 /** Where the last seed start is remembered, so a load whose job failed can start again. */
 export const SEED_LAST_KV = 'sc:seed:last';
 interface LastSeed { base: string; tries: number; jobId: string }
