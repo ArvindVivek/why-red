@@ -35,10 +35,15 @@ export interface SampleDataProps {
   locked?: boolean;
   /** Tells the page when this set starts and stops a load, so it can lock the other set. */
   onRunningChange?: (running: boolean) => void;
+  /**
+   * Picks up the caller's running Load or Remove on mount, so a reload shows its progress and keeps the buttons
+   * locked. Only one set on the page resumes, or the job would show twice.
+   */
+  resume?: boolean;
 }
 
 /** Design 1.2 Setup (e): Load sample week, Load hold-out week, Send one more failure, Remove sample data. */
-export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail', onGoToCi, locked = false, onRunningChange }: SampleDataProps) {
+export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail', onGoToCi, locked = false, onRunningChange, resume = false }: SampleDataProps) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [starting, setStarting] = useState(false);
@@ -57,6 +62,16 @@ export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail',
   }, [running]);
   // Loading the week replaces the empty state (and this set with it), so let go of the lock on the way out.
   useEffect(() => () => { if (told.current) tell.current?.(false); }, []);
+
+  useEffect(() => {
+    if (!resume) return undefined;
+    let live = true;
+    invoke<{ jobId?: string | null }>('activeSampleJob').then((r) => {
+      const found = r?.jobId;
+      if (live && typeof found === 'string' && found !== '') setJobId((cur) => cur ?? found);
+    }, (e: unknown) => reportError('activeSampleJob', e));
+    return () => { live = false; };
+  }, [resume]);
 
   const start = async (fn: string, payload?: Record<string, unknown>): Promise<void> => {
     setNote(null);

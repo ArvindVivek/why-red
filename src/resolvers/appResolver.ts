@@ -19,6 +19,9 @@ export const ADMIN_ONLY_MESSAGE = 'Only a Jira admin can do this.';
 /** Jobs only an admin can start. Any admin may watch them (kit.getJob), not just the one who started it. */
 export const ADMIN_JOB_TYPES: readonly string[] = [SEED_JOB, UNSEED_JOB, EVAL_ON_SITE_JOB];
 
+/** The jobs the Sample data buttons start; the lock lets only one run at a time (src/seed/sampleJob.ts). */
+export const SAMPLE_JOB_TYPES: readonly string[] = [SEED_JOB, UNSEED_JOB];
+
 /** The caller's Atlassian account id, recorded as the job's owner so kit.getJob shows its state to them. */
 function callerId(req: Request<unknown>): string | null {
   const id = (req.context as { accountId?: unknown } | undefined)?.accountId;
@@ -267,6 +270,18 @@ export function createAppResolver(deps: () => Partial<AppDeps> = () => installed
   resolver.define('removeSample', async (req: Request<unknown>) => {
     await adminOnly(req);
     return dep(deps(), 'removeSample')(callerId(req));
+  });
+  // Kit C21: the page lost its job id on a reload; this finds the caller's own running Load or Remove again.
+  // The owner is only ever the caller's context id, never a value from the page. Forge turns a null result into {},
+  // so "none" travels as { jobId: null }.
+  resolver.define('activeSampleJob', async (req: Request<unknown>) => {
+    const owner = callerId(req);
+    if (!owner) return { jobId: null };
+    for (const type of SAMPLE_JOB_TYPES) {
+      const found = await kit().findActiveJob(type, owner);
+      if (found) return { jobId: found.jobId };
+    }
+    return { jobId: null };
   });
   resolver.define('sendOneMore', async (req: Request<unknown>) => {
     await adminOnly(req);

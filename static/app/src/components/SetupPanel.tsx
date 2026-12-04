@@ -33,6 +33,8 @@ export interface SetupPanelProps {
   /** See SampleData: the page's two sets of sample buttons share one lock. */
   sampleLocked?: boolean;
   onSampleRunning?: (running: boolean) => void;
+  /** This panel's Sample data set picks up a running Load or Remove after a reload (the empty page's set does otherwise). */
+  resumeSample?: boolean;
 }
 
 interface PartProps { title: string; summary: string; open: boolean; onToggle: () => void; children: ReactNode }
@@ -63,7 +65,7 @@ function Part({ title, summary, open, onToggle, children }: PartProps) {
  * jobs an admin does once, so each is a closed row under the proof and the causes keep the page. On a site with no
  * builds the CI step is the one thing to do, so the page shows it in the main column and this panel leaves it out.
  */
-export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped = false, sampleLocked = false, onSampleRunning }: SetupPanelProps) {
+export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped = false, sampleLocked = false, onSampleRunning, resumeSample = false }: SetupPanelProps) {
   const [aiMode, setAiMode] = useState(setup.aiMode);
   const [projectKey, setProjectKey] = useState(setup.projectKey ?? '');
   const [issueType, setIssueType] = useState(setup.issueTypeName ?? '');
@@ -142,7 +144,11 @@ export function SetupPanel({ setup, overview, onChanged, showCi = true, aiCapped
       </Part>
       <Part title="Sample data" summary={overview.hasSampleData ? 'Loaded' : 'Not loaded'} open={open.sample} onToggle={toggle('sample')}>
         <SampleData hasSampleData={overview.hasSampleData} isAdmin={setup.isAdmin} onChanged={onChanged}
-          locked={sampleLocked} onRunningChange={onSampleRunning} />
+          locked={sampleLocked} resume={resumeSample} onRunningChange={(running) => {
+            // A Load or Remove picked up after a reload opens the row, so its progress shows instead of a closed row.
+            if (running) setOpen((o) => (o.sample ? o : { ...o, sample: true }));
+            onSampleRunning?.(running);
+          }} />
       </Part>
     </section>
   );

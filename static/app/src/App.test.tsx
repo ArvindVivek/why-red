@@ -437,6 +437,27 @@ describe('SetupPanel', () => {
     expect(screen.getByRole('alertdialog').textContent).toContain('Remove all sample data');
   });
 
+  it('picks a running Remove back up after a reload: the row opens, shows its progress and locks the buttons', async () => {
+    setMockJobMs(60_000);
+    await mockInvoke('removeSample', {});
+    const running = vi.fn();
+    render(<SetupPanel setup={{ ...base, isAdmin: true }} overview={overview} onChanged={() => undefined} resumeSample onSampleRunning={running} />);
+    expect(await screen.findByText(/Removing sample data/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sample data' }).getAttribute('aria-expanded')).toBe('true');
+    expect((screen.getByRole('button', { name: 'Load sample week' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(running).toHaveBeenLastCalledWith(true);
+  });
+
+  it('a set that does not resume leaves a running job to the other set', async () => {
+    setMockJobMs(60_000);
+    await mockInvoke('removeSample', {});
+    render(<SetupPanel setup={{ ...base, isAdmin: true }} overview={overview} onChanged={() => undefined} />);
+    openRow('Sample data');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/Removing sample data/)).toBeNull();
+    expect((screen.getByRole('button', { name: 'Load sample week' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('disables the four sample-data actions for a non-admin and says why', () => {
     render(<SetupPanel setup={base} overview={overview} onChanged={() => undefined} />);
     openRow('Sample data');

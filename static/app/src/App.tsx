@@ -92,7 +92,7 @@ export function App() {
                     body="Add one step to your CI, or load the sample week."
                     action={(
                       <SampleData hasSampleData={false} isAdmin={isAdmin} onChanged={refresh} layout="empty"
-                        onGoToCi={() => setCiRequest((n) => n + 1)} locked={sampleRunning} onRunningChange={setSampleRunning} />
+                        onGoToCi={() => setCiRequest((n) => n + 1)} locked={sampleRunning} onRunningChange={setSampleRunning} resume />
                     )}
                   />
                 </div>
@@ -123,7 +123,7 @@ export function App() {
           {o === null ? <ProofSkeleton /> : <ProofStrip evals={o.evals} ai={o.ai} />}
           {o === null ? <SetupSkeleton connected={expectConnected} /> : setup.status === 'ready' ? (
             <SetupPanel setup={setup.data} overview={o} onChanged={refresh} showCi={!isEmpty(o)} aiCapped={capped}
-              sampleLocked={sampleRunning} onSampleRunning={setSampleRunning} />
+              sampleLocked={sampleRunning} onSampleRunning={setSampleRunning} resumeSample={!isEmpty(o)} />
           ) : (
             <div className="sc-card"><ErrorState align="left" title="Could not load setup. Try again." onRetry={() => reloadSetup()} /></div>
           )}

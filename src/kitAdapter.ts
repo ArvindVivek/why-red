@@ -10,6 +10,7 @@ export interface KitRuntime {
   defineJob: typeof Kit.defineJob;
   enqueue: typeof Kit.enqueue;
   getJob: typeof Kit.getJob;
+  findActiveJob: typeof Kit.findActiveJob;
   runEval: typeof Kit.runEval;
   lastEval: typeof Kit.lastEval;
   canRerun: typeof Kit.canRerun;
