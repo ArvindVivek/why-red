@@ -16,7 +16,7 @@
 | Demo video | `<YOUTUBE_URL>` (placeholder; under 4:30) |
 | Sample data | **Apps → Why Red → Load sample week**: real failure logs from eight sample repos, replayed as one week, plus 10 sample work items in project SHOP. **Remove sample data** deletes only what it created |
 | Hold-out proof | **Load hold-out week** shows the score on a second set of real failure logs, with causes the rules had never seen. We chose the hold-out causes; the rules were frozen before any of its logs existed. **Paste a failed log** tries your own |
-| Turn on search | An org admin goes to Atlassian Administration → Apps → Site → Connected apps → Why Red → Connections → Connect, once. The full steps are in the [judge guide](docs/judge-guide.md) (written Dec 10) |
+| Turn on search | An org admin goes to Atlassian Administration → Apps → Site → Connected apps → Why Red → Connections → Connect, once. The [judge guide](docs/judge-guide.md) walks through the app step by step |
 | Data sent to Anthropic | Only when AI is on, and only for borderline groups and cause titles. What is sent: the **redacted** cleaned error line, top 3 stack frames and at most two log excerpts of 2 KB or less. No Jira content, no names or emails. "Rules only" mode sends nothing |
 | One simulated cause | The Docker Hub 429 is produced by a local stub and labeled "Simulated for the demo". Every other log is real tool output |
 
