@@ -13,7 +13,7 @@
     "wrongNotYours": 0,
     "notYoursCoverage": 0.868421052631579,
     "aiCalls": 18,
-    "aiCostUsd": 0.0007434000000000001
+    "aiCostUsd": 0.0007271000000000001
   },
   "expected": {
     "causes": 6,
@@ -69,14 +69,14 @@
     },
     {
       "trueCause": "tsc-missing",
-      "predicted": "c-14745cb767768015",
+      "predicted": "c-6e15c8f0bda09f9f",
       "failures": 41,
       "purity": 1
     }
   ],
   "wrongNotYoursRuns": [],
   "ai": "claude",
-  "rulesHash": "72d4eacf2f53373b",
+  "rulesHash": "a64a45dc91d7d976",
   "frozen": false,
-  "ranAt": "2026-11-29T05:18:23.603Z"
+  "ranAt": "2026-12-04T16:04:44.036Z"
 }
