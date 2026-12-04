@@ -289,9 +289,19 @@ export const PAGE_CSS = `${SHELL_CSS}
 .sc-empty-progress { width: min(440px, 76vw); text-align: left; }
 /* The slot takes no box (and so no flex gap) until a Load or Remove puts its progress there. */
 .sc-job-slot { display: contents; }
-.sc-job-bar { display: flex; flex-direction: column; gap: ${space.s100}; border-left: 3px solid var(${ACCENT_VAR}); }
-.sc-job-title { font: ${fonts.headingSmall}; margin: 0; color: ${colors.text}; }
-.sc-job-bar > .sc-sub { margin: 0; }
+/* The running Load or Remove: one slim strip. The kit's progress panel is unboxed (display: contents, so its three
+   rows join this grid): the title, the job's words and "Step N of M" share one line, and the bar runs underneath.
+   Its inline styles need !important. */
+.sc-job-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline;
+  column-gap: ${space.s150}; row-gap: ${space.s075}; padding: ${space.s100} ${space.s150};
+  background: ${colors.surfaceSunken}; border-left: 3px solid var(${ACCENT_VAR}); border-radius: 4px; }
+.sc-job-title { font: ${fonts.headingXxsmall}; margin: 0; color: ${colors.text}; white-space: nowrap; }
+.sc-job-bar > [data-testid="kit-job-progress"] { display: contents !important; }
+.sc-job-bar [data-testid="kit-job-progress"] > div:first-child { min-height: 0 !important; min-width: 0; }
+.sc-job-bar [data-testid="kit-job-progress"] [role="status"] { font: ${fonts.body} !important; color: ${colors.textSubtle} !important;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-job-bar [data-testid="kit-job-progress"] > div:nth-child(2) { white-space: nowrap; }
+.sc-job-bar [data-testid="kit-job-progress"] > [role="progressbar"] { grid-column: 1 / -1; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* A placeholder bar: last in the sheet, so it can stand on any text class and keep that class's line height. */

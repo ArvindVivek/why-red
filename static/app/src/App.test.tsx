@@ -463,6 +463,10 @@ describe('SetupPanel', () => {
       await waitFor(() => expect(slot.querySelector('[data-testid="sample-job-bar"]')).not.toBeNull());
       const bar = slot.querySelector('[data-testid="sample-job-bar"]') as HTMLElement;
       expect(bar.querySelector('h2')?.textContent).toBe('Removing sample data');
+      // One slim strip: the title and the kit's progress, no card and no second line of copy.
+      expect(bar.classList.contains('sc-card')).toBe(false);
+      expect(bar.querySelectorAll('[data-testid="kit-job-progress"]')).toHaveLength(1);
+      expect(bar.querySelector('p')).toBeNull();
       const row = screen.getByRole('button', { name: 'Sample data' });
       // The row hears of the job in an effect after the bar's render.
       await waitFor(() => expect(row.textContent).toContain('Removing…'));

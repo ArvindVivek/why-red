@@ -53,6 +53,12 @@ export interface SampleDataProps {
 export type SampleJobKind = 'load' | 'remove';
 
 /** The heading over the top-of-page progress. */
+/** What the progress says while the job is queued (kit v0.3.3 waitingLabel): it names the first step. */
+export const WAITING_LABEL: Record<SampleJobKind, string> = {
+  load: 'Starting: reading the first sample builds…',
+  remove: 'Starting: removing the sample builds and issues…',
+};
+
 export const JOB_TITLE: Record<SampleJobKind, string> = {
   load: 'Loading sample data',
   remove: 'Removing sample data',
@@ -130,7 +136,7 @@ export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail',
   const week = (w: Week) => () => { void start('startSeed', { week: w }); };
 
   const progress = job ? (
-    <JobProgress jobId={job.id} onDone={(done) => {
+    <JobProgress jobId={job.id} waitingLabel={WAITING_LABEL[job.kind]} onDone={(done) => {
       setJob(null);
       if (done.status === 'failed') setNote({ ok: false, text: 'That did not finish. Try again.' });
       onChanged();
@@ -155,11 +161,11 @@ export function SampleData({ hasSampleData, isAdmin, onChanged, layout = 'rail',
     );
   }
 
-  // With a slot, the one progress box moves to the top of the main column under a heading; the row keeps a pointer.
+  // With a slot, the progress moves to the top of the main column as one slim strip: one line (title, the job's own
+  // words, "Step N of M") over the kit's bar. The row keeps a pointer.
   const atTop = job && progressSlot ? createPortal(
-    <section className="sc-card sc-job-bar" aria-label={JOB_TITLE[job.kind]} data-testid="sample-job-bar">
+    <section className="sc-job-bar" aria-label={JOB_TITLE[job.kind]} data-testid="sample-job-bar">
       <h2 className="sc-job-title">{JOB_TITLE[job.kind]}</h2>
-      <p className="sc-sub">{job.kind === 'load' ? 'The numbers below fill in as it goes.' : 'The sample builds and the Jira issues made from them come off this page.'}</p>
       {progress}
     </section>,
     progressSlot,
