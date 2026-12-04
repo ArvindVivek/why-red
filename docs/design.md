@@ -51,13 +51,13 @@ Layout: a single page with one main column and one rail. On narrow screens the r
 
 **Main column:** (order changed in the 2026-11-28 polish pass: the count strip comes first, then the banner, so the funnel is the first thing anyone sees; the numbered items below keep their old numbers.)
 1. **Outage banner** (only while an outside-outage cause was active in the last 24 hours of event time). For example: "Outside service down: npm registry timeouts in 4 repos since 09:10. Rerun later. No Jira issue yet; we file one if it happens on 3 separate days." When the cause is simulated, add the note "Simulated for the demo."
-2. **Count strip:** "This week: 214 red builds → 6 causes → 5 Jira issues, 1 banner. A tool that files one issue per test would file 41." The "?" next to "per test" explains: "Counts each distinct failing test, plus each failing job with no test name." Numbers tick up when data loads.
+2. **Count strip:** "This week: 214 red builds → 6 causes → 5 Jira issues + 1 banner (the "?" by banner: an outside-service cause gets a page banner, not an issue). A tool that files one issue per test would file 41." The "?" next to "per test" explains: "Counts each distinct failing test, plus each failing job with no test name." Numbers tick up when data loads.
 3. **The collapse.** This plays the first time a sample week finishes loading, and can be replayed. A grid of small red tiles, one per red build, flies into the cause cards using the FLIP technique while the counters tick. It lasts 2.5 s. With `prefers-reduced-motion`, it cross-fades instead.
 4. **Cause list,** ranked by failures × repos. Each card shows:
    - The title, the kind chip and the evidence behind the kind (for example "`tsc: command not found` after the runner image changed from ubuntu-24.04 to ubuntu-26.04").
    - Counts: "38 failures · 5 repos · 2 days".
    - The Jira outcome ("SHOP-201", "Banner only", or "Card only: not sorted yet").
-   - A search dot: "Searchable in Rovo" or "Waiting for Connect".
+   - A search line, shown only once Connect is on: "In Rovo search" or "Adding to Rovo search". Before that the Connect card says it once for the page.
    - An expandable "How these were grouped" that lists signatures with `joined by: same error | fail together | AI` and the AI's reason.
 
 **Rail:**
@@ -67,8 +67,8 @@ Layout: a single page with one main column and one rail. On narrow screens the r
    - The AI title, if AI is on.
    It writes nothing to Jira.
 2. **Proof strip:**
-   - "Tuning week (A): Found 6 of 6 real causes, 0 wrong groupings."
-   - "Hold-out week (B), never tuned on: Found n of 5 real causes, n wrong groupings."
+   - "Sample week (rules tuned on it): Found 6 of 6 real causes, 0 wrong groupings."
+   - "New week (rules never saw it): Found n of 5 real causes, n wrong groupings."
    - "Wrong 'Not your change': 0."
    - "AI: 21 calls, $0.003."
    - Under the lines, in small text: "We chose the hold-out causes; the rules were frozen before any of its logs existed." (section 8).
@@ -383,7 +383,7 @@ When a `code_regression` cause later has a passing default-branch run of the sam
 | `unsure` | A cause card only |
 
 - **Two outcomes only: create, or comment.** No "please confirm" issues.
-- **Comments are batched,** at most one per cause per 30 minutes of event time (`COMMENT_WINDOW_MIN = 30`), listing the new runs. For example: "3 more failures from this cause since 10:30: run 4430 (shop-api, SHOP-150), …"
+- **Comments are batched,** at most one per cause per 30 minutes of event time (`COMMENT_WINDOW_MIN = 30`), listing the new runs. For example: "3 more failures from this cause since Dec 4, 10:30 UTC: run 4430 (shop-api, SHOP-150), …"
 - **The Bug's description** (ADF) holds:
   - The plain kind and its meaning.
   - The kind evidence.
@@ -597,8 +597,8 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
 2. The Connect step, with a screenshot in the judge guide (timed in SC1).
 3. **Rovo Search** "tsc" → the Document "Global tsc missing on the Ubuntu 26.04 runner" → it opens the Jira Bug SHOP-201.
 4. **Rovo Chat** "What is breaking our builds this week?" → an answer citing the cause Documents, with no Why Red agent involved.
-5. The Settings line "Search status: 6 causes, 6 in Teamwork Graph, last sync 10:42", with each card's "Searchable in Rovo · version {n}" dot.
-6. Disconnect, then Reconnect: the card returns to "Waiting for Connect", and the backfill restores all Documents. This is the full lifecycle, not a one-shot write.
+5. The Settings line "Search status: 6 causes, 6 in Teamwork Graph, last sync 10:42", with each card's "In Rovo search" line.
+6. Disconnect, then Reconnect: the Connect card returns and the cards drop their search line, and the backfill restores all Documents. This is the full lifecycle, not a one-shot write.
 7. Rovo Chat "Which causes touch SHOP-142?" cites the tsc Document (the work item link).
 8. After S4, the regression's Document says "Fixed on main at commit c4d5e6f" (the versioned update).
 9. "Remove sample data" takes the Settings line to "0 causes in Teamwork Graph" (removal).
@@ -673,8 +673,8 @@ function toDocument(c: Cause, baseUrl: string, workItems: string[]): DocumentObj
   | Causes found | 6/6 | reported |
 
 - **Proof strip copy** (section 1.2, rail item 2), exactly:
-  - "Tuning week (A): Found {n} of 6 real causes, {w} wrong groupings."
-  - "Hold-out week (B), never tuned on: Found {n} of 5 real causes, {w} wrong groupings."
+  - "Sample week (rules tuned on it): Found {n} of 6 real causes, {w} wrong groupings."
+  - "New week (rules never saw it): Found {n} of 5 real causes, {w} wrong groupings."
   - A week with no score reads "Not scored yet." `{n}` is `causesFound`. `{w}` counts the groups that mix failures from more than one real cause: the distinct `perCause[].predicted` whose purity is under 1, and at least 1 whenever precision is under 1 (`wrongGroupings` in `static/app/src/components/ProofStrip.tsx`). One reads "1 wrong grouping."
   - Precision and recall are one step away, never on the lines: the help button shows "Precision {P}: of the failures we grouped together, how many truly share a cause." and "Recall {R}: of the failures that truly share a cause, how many we grouped together.", and "How we measured" shows them per week.
   - "Wrong 'Not your change': {n}."

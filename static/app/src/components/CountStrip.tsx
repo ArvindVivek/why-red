@@ -5,6 +5,8 @@ import type { Overview } from '../../../../src/resolverContracts';
 import { useCountUp } from '../theme';
 
 const PER_TEST_HELP = 'Counts each distinct failing test, plus each failing job with no test name.';
+/** Why some causes get a banner instead of an issue (the banner rule, design 4). */
+export const BANNER_HELP = 'When an outside service is down (a package registry, a rate limit), this page shows a banner instead of filing a Jira issue. It files one only if the outage comes back on three separate days.';
 
 /** The comparison line under the funnel, in its two halves. The loading placeholder sets the same words. */
 export const PER_TEST_LEAD = 'A tool that files one issue per test';
@@ -43,7 +45,7 @@ export interface CountStripProps {
 }
 
 /**
- * The funnel, and the page's hero: "This week: 135 red builds → 6 causes → 5 Jira issues, 1 banner. A tool that files
+ * The funnel, and the page's hero: "This week: 135 red builds → 6 causes → 5 Jira issues + 1 banner. A tool that files
  * one issue per test would file 39." The causes count carries the accent: it is the step this app adds.
  */
 export function CountStrip({ counts, source = 'live', hasSampleData = false }: CountStripProps) {
@@ -60,8 +62,17 @@ export function CountStrip({ counts, source = 'live', hasSampleData = false }: C
         <span className="sc-stage"><Num value={counts.causes} accent /> <span className="sc-strip-lbl">{plural(counts.causes, 'cause', 'causes')}</span></span>
         <Arrow />
         <span className="sc-stage sc-stage-out">
-          <span className="sc-stage"><Num value={counts.issues} /> <span className="sc-strip-lbl">Jira {plural(counts.issues, 'issue', 'issues')}<Quiet>,</Quiet></span></span>
-          <span className="sc-stage"><Num value={counts.banners} /> <span className="sc-strip-lbl">{plural(counts.banners, 'banner', 'banners')}</span></span>
+          <span className="sc-stage"><Num value={counts.issues} /> <span className="sc-strip-lbl">Jira {plural(counts.issues, 'issue', 'issues')}</span></span>
+          <span className="sc-plus" aria-hidden="true">+</span><Quiet> plus </Quiet>
+          <span className="sc-stage">
+            <Num value={counts.banners} />{' '}
+            <span className="sc-strip-lbl sc-lbl-help">
+              {plural(counts.banners, 'banner', 'banners')}
+              <Tooltip content={BANNER_HELP}>
+                <button type="button" className="sc-help" aria-label="What is a banner?"><HelpIcon label="" /></button>
+              </Tooltip>
+            </span>
+          </span>
         </span>
       </div>
       <p className="sc-hero-foot">

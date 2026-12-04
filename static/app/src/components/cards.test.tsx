@@ -66,7 +66,8 @@ describe('CountStrip', () => {
     expect(text).toContain('This week:');
     expect(text).toContain('135 red builds');
     expect(text).toContain('6 causes');
-    expect(text).toContain('5 Jira issues,1 banner');
+    expect(text).toContain('5 Jira issues+ plus 1 banner');
+    expect(screen.getByRole('button', { name: 'What is a banner?' })).toBeTruthy();
     expect(text).toContain('A tool that files one issue per test');
     expect(text).toContain('would file 39.');
     expect(screen.getByRole('button', { name: 'What counts as a test?' })).toBeTruthy();
@@ -78,7 +79,7 @@ describe('CountStrip', () => {
     expect(text).toContain('1 red build');
     expect(text).not.toContain('1 red builds');
     expect(text).toContain('1 cause');
-    expect(text).toContain('1 Jira issue,');
+    expect(text).toContain('1 Jira issue+ plus 1 banner');
   });
 
   it("says where sample numbers come from, in design 7's words, and nothing for a site's own builds", () => {
@@ -123,19 +124,19 @@ describe('CauseCard', () => {
     expect(within(li).getByRole('link', { name: 'SHOP-201' })).toBeTruthy();
     // The key is labeled, so the top right of each card reads as the funnel's last step.
     expect(within(li).getByRole('link', { name: 'SHOP-201' }).parentElement?.textContent).toBe('Jira issueSHOP-201');
-    expect(li.textContent).toContain('Searchable in Rovo · version 4');
+    expect(li.textContent).toContain('In Rovo search');
     expect(li.textContent).toContain('after the runner image changed from ubuntu-24.04 to ubuntu-26.04');
   });
 
-  it('says Banner only, Card only and Waiting for Connect for those states', () => {
+  it('says Banner only and Card only, and shows the search state only once connected', () => {
     const base = card('cause-tsc');
     const { rerender } = render(<ul><CauseCard card={{ ...base, jira: { banner: true } }} connected={false} /></ul>);
     expect(screen.getByText('Banner only')).toBeTruthy();
     rerender(<ul><CauseCard card={{ ...base, jira: { cardOnly: true }, search: 'waiting', searchVersion: 0 }} connected={false} /></ul>);
     expect(screen.getByText('Card only: not sorted yet')).toBeTruthy();
-    expect(screen.getByText('Waiting for Connect')).toBeTruthy();
+    expect(document.querySelector('.sc-meta-search')).toBeNull();
     rerender(<ul><CauseCard card={{ ...base, search: 'waiting', searchVersion: 0 }} connected /></ul>);
-    expect(screen.getByText('Syncing to Rovo')).toBeTruthy();
+    expect(screen.getByText('Adding to Rovo search')).toBeTruthy();
   });
 
   it('lists how the signatures joined, only after the toggle opens', () => {
@@ -203,8 +204,8 @@ describe('ConnectCard', () => {
 describe('ProofStrip', () => {
   it('prints the four lines from design 8, character for character', () => {
     expect(proofLines(overview.evals, overview.ai)).toEqual([
-      'Tuning week (A): Found 6 of 6 real causes, 0 wrong groupings.',
-      'Hold-out week (B), never tuned on: Not scored yet.',
+      'Sample week (rules tuned on it): Found 6 of 6 real causes, 0 wrong groupings.',
+      'New week (rules never saw it): Not scored yet.',
       "Wrong 'Not your change': 0.",
       'AI: 18 calls, $0.001.',
     ]);
@@ -214,7 +215,7 @@ describe('ProofStrip', () => {
     const weekA = overview.evals.weekA;
     if (!weekA) throw new Error('mock has week A');
     const lines = proofLines({ weekA, weekB: { ...weekA, precision: 0.9, recall: 0.8, causesFound: 4, causesTotal: 5, wrongNotYours: 1 } }, overview.ai);
-    expect(lines[1]).toBe('Hold-out week (B), never tuned on: Found 4 of 5 real causes, 1 wrong grouping.');
+    expect(lines[1]).toBe('New week (rules never saw it): Found 4 of 5 real causes, 1 wrong grouping.');
     expect(lines[2]).toBe("Wrong 'Not your change': 1.");
   });
 
@@ -239,7 +240,7 @@ describe('ProofStrip', () => {
     expect(screen.queryByText('Real cause')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'How we measured' }));
     expect(screen.getByText('Real cause')).toBeTruthy();
-    expect(screen.getByText('72d4eacf2f53373b')).toBeTruthy();
+    expect(screen.getByText('a64a45dc91d7d976')).toBeTruthy();
     expect(screen.getByText(DISCLOSURE)).toBeTruthy();
   });
 
@@ -250,7 +251,7 @@ describe('ProofStrip', () => {
     expect(screen.getByTestId('hold-out-wait').textContent).toBe('It is scored once, after the rules are frozen.');
     const weekA = overview.evals.weekA;
     if (!weekA) throw new Error('mock has week A');
-    expect(holdOutWait({ weekA: { ...weekA, frozen: true }, weekB: null })).toBe('Load the hold-out week under Setup to score it on this site.');
+    expect(holdOutWait({ weekA: { ...weekA, frozen: true }, weekB: null })).toBe('Score it on this site with "Load hold-out week" under Setup.');
     expect(holdOutWait({ weekA, weekB: weekA })).toBeNull();
     cleanup();
     render(<ProofStrip evals={{ weekA, weekB: weekA }} ai={overview.ai} />);
@@ -285,8 +286,8 @@ describe('ProofStrip', () => {
       '1.00 is a perfect score.',
     ]);
     const both = scoreHelp({ weekA, weekB: { ...weekA, precision: 0.9, recall: 0.8 } });
-    expect(both[0]).toBe('Precision 1.00 (tuning week), 0.90 (hold-out week): of the failures we grouped together, how many truly share a cause.');
-    expect(both[1]).toBe('Recall 1.00 (tuning week), 0.80 (hold-out week): of the failures that truly share a cause, how many we grouped together.');
+    expect(both[0]).toBe('Precision 1.00 (sample week), 0.90 (new week): of the failures we grouped together, how many truly share a cause.');
+    expect(both[1]).toBe('Recall 1.00 (sample week), 0.80 (new week): of the failures that truly share a cause, how many we grouped together.');
     expect(exactScore({ ...weekA, precision: 0.9, recall: 0.8 })).toBe('Precision 0.90, recall 0.80.');
     // Nothing scored: the meanings alone, with no made-up numbers.
     expect(scoreHelp({ weekA: null, weekB: null })).toEqual([
@@ -297,8 +298,8 @@ describe('ProofStrip', () => {
 
   it('says not scored yet instead of showing zeros when nothing was scored', () => {
     expect(proofLines({ weekA: null, weekB: null }, { mode: 'rules', calls: 0, costUsd: 0 })).toEqual([
-      'Tuning week (A): Not scored yet.',
-      'Hold-out week (B), never tuned on: Not scored yet.',
+      'Sample week (rules tuned on it): Not scored yet.',
+      'New week (rules never saw it): Not scored yet.',
       "Wrong 'Not your change': not scored yet.",
       'AI: 0 calls, $0.000.',
     ]);

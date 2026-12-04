@@ -37,10 +37,11 @@ export function countsLine(c: Pick<CauseCardData, 'failureCount' | 'repoCount' |
 
 const DOT = { synced: colors.iconSuccess, waiting: colors.iconSubtle, error: colors.iconWarning } as const;
 
-function searchText(card: CauseCardData, connected: boolean): string {
-  if (card.search === 'synced') return `Searchable in Rovo · version ${card.searchVersion}`;
+/** The card's search state, shown only once connected: before that the Connect card says it once for every card. */
+function searchText(card: CauseCardData): string {
+  if (card.search === 'synced') return 'In Rovo search';
   if (card.search === 'error') return 'Search sync failed. We try again on the next change.';
-  return connected ? 'Syncing to Rovo' : 'Waiting for Connect';
+  return 'Adding to Rovo search';
 }
 
 export interface CauseCardProps {
@@ -88,10 +89,12 @@ export function CauseCard({ card, connected, showMeaning = false }: CauseCardPro
       <div className="sc-cause-foot">
         <div className="sc-meta">
           <span>{countsLine(card)}</span>
-          <span className="sc-meta-search">
-            <span className="sc-dot" aria-hidden="true" style={{ background: DOT[card.search] }} />
-            {searchText(card, connected)}
-          </span>
+          {connected ? (
+            <span className="sc-meta-search">
+              <span className="sc-dot" aria-hidden="true" style={{ background: DOT[card.search] }} />
+              {searchText(card)}
+            </span>
+          ) : null}
         </div>
         <button type="button" className="sc-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
           <span aria-hidden="true" style={{ display: 'inline-flex' }}>{open ? <ChevronDown label="" /> : <ChevronRight label="" />}</span>

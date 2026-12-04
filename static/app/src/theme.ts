@@ -193,7 +193,10 @@ export const PAGE_CSS = `${SHELL_CSS}
 .sc-funnel { display: grid; grid-template-columns: minmax(104px, max-content) 1fr minmax(104px, max-content) 1fr auto;
   align-items: start; column-gap: ${space.s100}; }
 .sc-stage { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sc-stage-out { flex-direction: row; gap: ${space.s300}; }
+.sc-stage-out { flex-direction: row; gap: ${space.s150}; }
+/* "5 Jira issues + 1 banner": the plus sits on the numbers' row, like the arrows. */
+.sc-plus { font: ${fonts.heading}; color: ${colors.textSubtle}; display: inline-flex; align-items: center; height: 36px; }
+.sc-lbl-help { display: inline-flex; align-items: center; gap: ${space.s050}; }
 .sc-stage-out > .sc-stage { min-width: 80px; }
 .sc-strip-num { font: ${fonts.hero}; color: ${colors.text}; font-variant-numeric: tabular-nums; }
 .sc-strip-num.accent { color: var(${ACCENT_VAR}); }
@@ -205,7 +208,8 @@ export const PAGE_CSS = `${SHELL_CSS}
 @media (max-width: 480px) {
   .sc-hero { padding: ${space.s200}; }
   .sc-funnel { grid-template-columns: auto 1fr auto 1fr auto; column-gap: ${space.s050}; }
-  .sc-stage-out { gap: ${space.s200}; }
+  .sc-stage-out { gap: ${space.s100}; }
+  .sc-plus { height: 28px; }
   .sc-stage-out > .sc-stage { min-width: 0; }
   .sc-strip-num { font: ${fonts.heading}; }
   .sc-arrow { height: 28px; }

@@ -46,8 +46,8 @@ export function proofLines(evals: Overview['evals'], ai: Overview['ai']): string
   const { weekA, weekB } = evals;
   const wrong = (weekA?.wrongNotYours ?? 0) + (weekB?.wrongNotYours ?? 0);
   return [
-    `Tuning week (A): ${weekA ? plainScore(weekA) : 'Not scored yet.'}`,
-    `Hold-out week (B), never tuned on: ${weekB ? plainScore(weekB) : 'Not scored yet.'}`,
+    `Sample week (rules tuned on it): ${weekA ? plainScore(weekA) : 'Not scored yet.'}`,
+    `New week (rules never saw it): ${weekB ? plainScore(weekB) : 'Not scored yet.'}`,
     weekA || weekB ? `Wrong 'Not your change': ${wrong}.` : "Wrong 'Not your change': not scored yet.",
     `AI: ${ai.calls} calls, $${ai.costUsd.toFixed(3)}.`,
   ];
@@ -60,10 +60,10 @@ export function exactScore(view: EvalView): string {
 
 /**
  * The help button's lines: each scoring word with its number and its meaning. One scored week reads "Precision 1.00:
- * ..."; two read "Precision 1.00 (tuning week), 0.90 (hold-out week): ..."; none gives the meanings alone.
+ * ..."; two read "Precision 1.00 (sample week), 0.90 (new week): ..."; none gives the meanings alone.
  */
 export function scoreHelp(evals: Overview['evals']): string[] {
-  const weeks = [{ name: 'tuning week', view: evals.weekA }, { name: 'hold-out week', view: evals.weekB }]
+  const weeks = [{ name: 'sample week', view: evals.weekA }, { name: 'new week', view: evals.weekB }]
     .flatMap((w) => (w.view ? [{ name: w.name, view: w.view }] : []));
   if (weeks.length === 0) return [`Precision: ${PRECISION_MEANS}`, `Recall: ${RECALL_MEANS}`];
   const numbers = (pick: (v: EvalView) => number): string =>
@@ -82,11 +82,11 @@ export function scoreHelp(evals: Overview['evals']): string[] {
 export function holdOutWait(evals: Overview['evals']): string | null {
   if (evals.weekB) return null;
   return evals.weekA?.frozen
-    ? 'Load the hold-out week under Setup to score it on this site.'
+    ? 'Score it on this site with "Load hold-out week" under Setup.'
     : 'It is scored once, after the rules are frozen.';
 }
 
-/** A proof line as its label ("Tuning week (A):") and the rest, so the label can carry the weight. */
+/** A proof line as its label ("Sample week (rules tuned on it):") and the rest, so the label can carry the weight. */
 function Line({ text, week = false, children }: { text: string; week?: boolean; children?: React.ReactNode }) {
   const cut = text.indexOf(': ');
   const label = cut < 0 ? '' : text.slice(0, cut + 1);
@@ -171,8 +171,8 @@ export function ProofStrip({ evals, ai }: { evals: Overview['evals']; ai: Overvi
             <p className="sc-sub">{COUNT_HELP}</p>
             <p className="sc-sub">{SCORE_HELP}</p>
           </div>
-          {evals.weekA ? <PerCause title="Tuning week (A)" view={evals.weekA} /> : null}
-          {evals.weekB ? <PerCause title="Hold-out week (B)" view={evals.weekB} /> : null}
+          {evals.weekA ? <PerCause title="Sample week (rules tuned on it)" view={evals.weekA} /> : null}
+          {evals.weekB ? <PerCause title="New week (rules never saw it)" view={evals.weekB} /> : null}
           {!evals.weekA && !evals.weekB ? <p className="sc-sub">Nothing has been scored on this site yet.</p> : null}
         </div>
       ) : null}

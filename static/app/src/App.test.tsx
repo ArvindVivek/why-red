@@ -11,7 +11,7 @@ import { CONNECT_STEPS, CONNECT_TITLE } from './components/ConnectCard';
 import { sourceNote } from './components/CountStrip';
 import { SIMULATED_NOTE } from './components/OutageBanner';
 import { MAX_CARDS, measureLayout, readLayout, readSeen, writeLayout } from './layoutMemory';
-import { SetupPanel } from './components/SetupPanel';
+import { jiraLine, SetupPanel } from './components/SetupPanel';
 import { ADMIN_ONLY_TIP } from './components/SampleData';
 import { mockInvoke, resetMock, setMockJobMs, setMockLatency } from './mock/overview';
 import { PAGE_CSS } from './theme';
@@ -47,8 +47,16 @@ describe('App', () => {
     expect(screen.queryByTestId('page-skeleton')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).filter((h) => h.className === 'sc-cause-title')).toHaveLength(6);
     expect(screen.getByTestId('outage-banner').textContent).toContain('Simulated for the demo.');
-    expect(screen.getByTestId('proof-strip').textContent).toContain('Tuning week (A): Found 6 of 6 real causes, 0 wrong groupings.');
+    expect(screen.getByTestId('proof-strip').textContent).toContain('Sample week (rules tuned on it): Found 6 of 6 real causes, 0 wrong groupings.');
     expect(document.title).toBe('Why Red');
+  });
+
+  it('leaves the app name to Jira\'s header and names the page region instead', async () => {
+    resetMock('ready');
+    render(<App />);
+    await screen.findByTestId('count-strip');
+    expect(screen.queryByText('Why Red', { selector: 'h1, h2' })).toBeNull();
+    expect(screen.getByRole('main', { name: 'Why Red' })).toBeTruthy();
   });
 
   it('shows the empty state with both buttons and no numbers when there are no builds', async () => {
@@ -91,7 +99,9 @@ describe('App', () => {
     await screen.findByTestId('count-strip');
     const rail = screen.getByRole('complementary', { name: 'Tools' });
     expect(rail.firstElementChild?.getAttribute('data-testid')).toBe('connect-card');
-    expect(screen.getAllByText('Waiting for Connect').length).toBe(6);
+    // The Connect card says it once; the cards carry no per-card search state until connected.
+    expect(screen.queryByText('Waiting for Connect')).toBeNull();
+    expect(document.querySelectorAll('.sc-meta-search')).toHaveLength(0);
   });
 
   it('shows the AI limit notice when the daily limit is used up, and keeps the rest', async () => {
@@ -167,7 +177,7 @@ describe('App', () => {
       // A bar set in words is drawn as one stripe per row of text.
       expect(c.querySelector('.sc-p')?.classList.contains('sc-skel-lines')).toBe(true);
       expect(c.querySelector('.sc-p')?.textContent?.length).toBeGreaterThan(60);
-      expect(Array.from(c.querySelectorAll('.sc-meta > .sc-skel')).map((b) => b.textContent)).toEqual(['38 failures · 5 repos · 3 days', 'Searchable in Rovo · version 4']);
+      expect(Array.from(c.querySelectorAll('.sc-meta > .sc-skel')).map((b) => b.textContent)).toEqual(['38 failures · 5 repos · 3 days']);
     });
     expect(cards.slice(0, 4).map((c) => c.children[2]?.textContent)).toEqual(
       (['recurring_flaky', 'environment_change', 'outside_outage', 'code_regression'] as const).map((k) => KIND_COPY[k].meaning),
@@ -359,6 +369,13 @@ describe('SetupPanel', () => {
   const base: SetupView = { isAdmin: false, webtriggerUrl: '', secretMasked: '', hasSecret: true, projectKey: 'SHOP', issueTypeName: 'Bug', aiMode: 'ai' };
   let overview: Overview;
   beforeEach(async () => { overview = (await mockInvoke('getOverview', {})) as Overview; });
+
+  it('names the sample project in the Jira row while the site project is not set', () => {
+    expect(jiraLine({ projectKey: 'OPS', issueType: 'Bug' }, true)).toBe('OPS · Bug');
+    expect(jiraLine({ projectKey: '', issueType: '' }, false)).toBe('Not set yet');
+    render(<SetupPanel setup={{ ...base, projectKey: null, issueTypeName: null }} overview={{ ...overview, hasSampleData: true }} onChanged={() => undefined} />);
+    expect(screen.getByText('Sample issues go to SHOP. Yours: not set yet')).toBeTruthy();
+  });
 
   it('hides the address and secret from a non-admin and locks the settings', () => {
     render(<SetupPanel setup={base} overview={overview} onChanged={() => undefined} />);

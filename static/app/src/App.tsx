@@ -78,9 +78,10 @@ export function App() {
     // While loading: the shape seen at this window width, or failing that what the last page held at another width.
     const last = o === null ? readLayout(window.innerWidth) : null;
     const seen = o === null && !last ? readSeen() : null;
+    const expectConnected = !expectsPinned(last, seen);
     body = (
       <div className="sc-page">
-        {o === null ? <MainSkeleton layout={last} seen={seen} /> : (
+        {o === null ? <MainSkeleton layout={last} seen={seen} connected={expectConnected} /> : (
           <div className="sc-main" ref={mainRef}>
             {isEmpty(o) ? (
               <>
@@ -114,9 +115,13 @@ export function App() {
             data lands: it works while the rest loads, and text typed into it survives. */}
         <aside className="sc-rail" aria-label="Tools" ref={railRef}>
           {o === null ? <PinnedSkeleton layout={last} seen={seen} /> : o.connection.connected ? null : <ConnectCard connection={o.connection} />}
-          <PasteBox />
+          <PasteBox issueFor={(id) => {
+            // The card's link is already filtered to what this viewer may see; the log box shows no more than the card.
+            const jira = o?.causes.find((c) => c.id === id)?.jira;
+            return jira && 'key' in jira ? jira : null;
+          }} />
           {o === null ? <ProofSkeleton /> : <ProofStrip evals={o.evals} ai={o.ai} />}
-          {o === null ? <SetupSkeleton connected={!expectsPinned(last, seen)} /> : setup.status === 'ready' ? (
+          {o === null ? <SetupSkeleton connected={expectConnected} /> : setup.status === 'ready' ? (
             <SetupPanel setup={setup.data} overview={o} onChanged={refresh} showCi={!isEmpty(o)} aiCapped={capped}
               sampleLocked={sampleRunning} onSampleRunning={setSampleRunning} />
           ) : (
@@ -127,5 +132,6 @@ export function App() {
     );
   }
 
-  return <AppShell compact accent={accent} title={BRAND.displayName} padding={SHELL_PADDING}><style>{PAGE_CSS}</style>{body}</AppShell>;
+  // Jira's page header already shows the app's name, so the shell's own title would say it twice.
+  return <AppShell compact hideTitle accent={accent} title={BRAND.displayName} padding={SHELL_PADDING}><style>{PAGE_CSS}</style>{body}</AppShell>;
 }

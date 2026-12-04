@@ -37,6 +37,11 @@ function Arrow() {
   return <span className="sc-arrow" aria-hidden="true"><ArrowRight label="" /></span>;
 }
 
+/** A help button's room, held without the button: the placeholder has nothing to explain yet. */
+function HiddenHelp() {
+  return <span className="sc-help" style={{ visibility: 'hidden' }} aria-hidden="true"><HelpIcon label="" /></span>;
+}
+
 // What a first visit most often lands on: a new site's first data is the sample week, which puts its note in the
 // funnel's top row and one simulated outage notice under the funnel. These are that notice's words as the preview
 // shows them, so the slot is as tall as the notice at any window width.
@@ -69,7 +74,7 @@ const CARDS: ReadonlyArray<{ kind: CauseKind | null; title: string; evidence: st
 // The meaning line's words for a remembered card, whose kind the placeholder cannot know.
 const ANY_MEANING = KIND_COPY.outside_outage.meaning;
 const COUNTS = countsLine({ failureCount: 38, repoCount: 5, dayCount: 3 });
-const SEARCH = 'Searchable in Rovo · version 4';
+const SEARCH = 'In Rovo search';
 // The dot before the search words and the gap after it (.sc-dot, .sc-meta-search).
 const DOT = 14;
 
@@ -81,7 +86,7 @@ const sized = (h: number | undefined): CSSProperties | undefined =>
   (h === undefined ? undefined : { height: h, overflow: 'hidden', whiteSpace: h <= ONE_ROW ? 'nowrap' : undefined });
 
 /** One cause card: in stand-in words alone on a first visit, and with `parts` each part is as tall as it was last time. */
-function CardSkeleton({ words, parts }: { words: (typeof CARDS)[number]; parts?: CardParts }) {
+function CardSkeleton({ words, parts, connected }: { words: (typeof CARDS)[number]; parts?: CardParts; connected: boolean }) {
   const [head, title, meaning, evidence, foot] = parts ?? [];
   const oneRow: CSSProperties | undefined = foot !== undefined && foot <= ONE_ROW ? { flexWrap: 'nowrap' } : undefined;
   // A remembered card has the meaning line it had; a stand-in card has it when its kind is new to the list.
@@ -93,7 +98,7 @@ function CardSkeleton({ words, parts }: { words: (typeof CARDS)[number]; parts?:
       {hasMeaning ? <Bar cls="sc-sub" style={sized(meaning)}>{words.kind ? KIND_COPY[words.kind].meaning : ANY_MEANING}</Bar> : null}
       <Bar cls="sc-p" style={sized(evidence)}>{words.evidence}</Bar>
       <div className="sc-cause-foot" style={{ ...sized(foot), ...oneRow }}>
-        <div className="sc-meta" style={oneRow}><Bar>{COUNTS}</Bar><Bar style={{ paddingLeft: DOT }}>{SEARCH}</Bar></div>
+        <div className="sc-meta" style={oneRow}><Bar>{COUNTS}</Bar>{connected ? <Bar style={{ paddingLeft: DOT }}>{SEARCH}</Bar> : null}</div>
         <Bar cls="sc-toggle" width={172} />
       </div>
     </li>
@@ -106,7 +111,7 @@ function CardSkeleton({ words, parts }: { words: (typeof CARDS)[number]; parts?:
  * unknown parts are set in words: `seen` says which of them the last page held at another width, and with nothing
  * remembered the page takes the sample week's shape (its note, its notice and six cards).
  */
-export function MainSkeleton({ layout = null, seen = null }: { layout?: PageLayout | null; seen?: PageSeen | null }) {
+export function MainSkeleton({ layout = null, seen = null, connected = true }: { layout?: PageLayout | null; seen?: PageSeen | null; connected?: boolean }) {
   const note = !layout && (seen ? seen.note : true);
   const notice = layout ? layout.notices > 0 : seen ? seen.notice : true;
   const cards: ReadonlyArray<CardParts | undefined> = layout && layout.cards.length > 0 ? layout.cards : CARDS.map(() => undefined);
@@ -122,11 +127,18 @@ export function MainSkeleton({ layout = null, seen = null }: { layout?: PageLayo
           <Arrow />
           <Stage num={24} label="causes" />
           <Arrow />
-          <span className="sc-stage sc-stage-out"><Stage num={24} label="Jira issues" /><Stage num={24} label="banner" /></span>
+          <span className="sc-stage sc-stage-out">
+            <Stage num={24} label="Jira issues" />
+            <span className="sc-plus" aria-hidden="true">+</span>
+            <span className="sc-stage">
+              <Bar cls="sc-strip-num" width={24} />
+              <span className="sc-strip-lbl sc-lbl-help"><Bar>banner</Bar><HiddenHelp /></span>
+            </span>
+          </span>
         </div>
         <div className="sc-hero-foot">
           <Bar>{PER_TEST_LEAD}</Bar>
-          <span className="sc-help" style={{ visibility: 'hidden' }} aria-hidden="true"><HelpIcon label="" /></span>
+          <HiddenHelp />
           <Bar>{`${PER_TEST_TAIL} 00.`}</Bar>
         </div>
       </div>
@@ -137,7 +149,7 @@ export function MainSkeleton({ layout = null, seen = null }: { layout?: PageLayo
         <ul style={{ margin: 0, padding: 0 }}>
           {cards.map((parts, i) => {
             const words = CARDS[i % CARDS.length];
-            return words ? <CardSkeleton key={i} words={words} parts={parts} /> : null;
+            return words ? <CardSkeleton key={i} words={words} parts={parts} connected={connected} /> : null;
           })}
         </ul>
       </div>

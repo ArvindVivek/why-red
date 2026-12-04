@@ -33,8 +33,25 @@ describe('PasteBox', () => {
     expect(check).toHaveBeenCalledWith('sh: 1: tsc: command not found');
     expect(result.textContent).toContain('sh: 1: tsc: command not found');
     expect(result.textContent).toContain('Kind of error: Missing tool');
-    expect(result.textContent).toContain('a91c04e7d2b83f10');
     expect(result.textContent).toContain('Matches: tsc: command not found in 5 repos');
+    // The fingerprint waits behind Details, collapsed.
+    expect(result.textContent).not.toContain('a91c04e7d2b83f10');
+    const details = screen.getByRole('button', { name: 'Details' });
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(result.textContent).toContain('a91c04e7d2b83f10');
+  });
+
+  it('names the Jira issue a matched cause is already filed as, when the page shows it', async () => {
+    const issueFor = vi.fn(() => ({ key: 'SHOP-12', url: 'https://example.atlassian.net/browse/SHOP-12' }));
+    render(<PasteBox check={async () => hit} issueFor={issueFor} />);
+    type('sh: 1: tsc: command not found');
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    const line = await screen.findByTestId('check-issue');
+    expect(issueFor).toHaveBeenCalledWith('c1');
+    expect(line.textContent).toBe('Already filed as Jira issue SHOP-12');
+    expect(screen.getByRole('link', { name: 'SHOP-12' })).toBeTruthy();
   });
 
   it('says "New cause" and shows the AI title when the answer has one', async () => {

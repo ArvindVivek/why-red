@@ -3,7 +3,9 @@ import Button from '@atlaskit/button/new';
 import TextArea from '@atlaskit/textarea';
 import type { PatternClass } from '../../../../src/contracts';
 import type { CheckLogResult } from '../../../../src/resolverContracts';
-import { invoke, reportError } from '../api';
+import ChevronDown from '@atlaskit/icon/core/chevron-down';
+import ChevronRight from '@atlaskit/icon/core/chevron-right';
+import { invoke, openLink, reportError } from '../api';
 import { InlineCode } from './CauseCard';
 
 /** Design 1.2: the paste cap. The resolver enforces it too; this keeps a too-big paste from being sent at all. */
@@ -31,12 +33,16 @@ export function sizeLabel(bytes: number): string {
   return `${kb < 10 ? (Math.floor(kb * 10) / 10).toFixed(1) : Math.floor(kb)} KB of 64 KB`;
 }
 
+/** A matched cause's Jira issue, as the viewer may see it on the page; null when it has none or they may not. */
+export type IssueFor = (causeId: string) => { key: string; url: string } | null;
+
 export interface PasteBoxProps {
   /** Replaceable in tests; the default calls the resolver. */
   check?: (text: string) => Promise<CheckLogResult>;
+  issueFor?: IssueFor;
 }
 
-export function PasteBox({ check = (text) => invoke<CheckLogResult>('checkLog', { text }) }: PasteBoxProps) {
+export function PasteBox({ check = (text) => invoke<CheckLogResult>('checkLog', { text }), issueFor = () => null }: PasteBoxProps) {
   const id = useId();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,13 +87,15 @@ export function PasteBox({ check = (text) => invoke<CheckLogResult>('checkLog', 
       </div>
       {tooBig ? <p className="sc-note warn" style={{ marginTop: 8 }}>That log is over 64 KB. Paste the last part of it, where the error is.</p> : null}
       {failed ? <p className="sc-note warn" style={{ marginTop: 8 }} role="alert">We could not check that log. Try again.</p> : null}
-      {result ? <Result r={result} /> : null}
+      {result ? <Result r={result} issue={result.match ? issueFor(result.match.causeId) : null} /> : null}
     </section>
   );
 }
 
 /** The answer first (a known cause or a new one), then the evidence it rests on. */
-function Result({ r }: { r: CheckLogResult }) {
+function Result({ r, issue }: { r: CheckLogResult; issue: { key: string; url: string } | null }) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
   if (!r.errorLine) return <p className="sc-note" style={{ marginTop: 8 }} role="status">{r.note}</p>;
   // The resolver's note for a new cause opens with "New cause." too; the headline already says it, so say it once.
   const repeat = `${NEW_CAUSE}. `;
@@ -95,14 +103,27 @@ function Result({ r }: { r: CheckLogResult }) {
   return (
     <div className="sc-result" role="status" data-testid="check-result">
       <p className="sc-result-head">{r.match ? <>Matches: <InlineCode text={r.match.title} /></> : NEW_CAUSE}</p>
+      {issue ? (
+        <p className="sc-p" data-testid="check-issue">
+          Already filed as Jira issue{' '}
+          <a className="sc-link" href={issue.url} onClick={(e) => { e.preventDefault(); openLink(issue.url); }}>{issue.key}</a>
+        </p>
+      ) : null}
       {r.aiTitle ? <p className="sc-p">Suggested title: {r.aiTitle}</p> : null}
       <div className="sc-field">
         <span className="sc-label">Error line</span>
         <pre className="sc-pre">{r.errorLine}</pre>
       </div>
       <p className="sc-sub">Kind of error: {CLASS_NAMES[r.patternClass]}</p>
-      <p className="sc-sub">Signature (the error&apos;s fingerprint): <span className="sc-code">{r.signatureHash}</span></p>
       <p className="sc-sub">{note}</p>
+      {/* The fingerprint is for people comparing runs by hand; most readers never need the hex. */}
+      <button type="button" className="sc-toggle" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true" style={{ display: 'inline-flex' }}>{open ? <ChevronDown label="" /> : <ChevronRight label="" />}</span>
+        Details
+      </button>
+      {open ? (
+        <p id={detailsId} className="sc-sub">Signature (the error&apos;s fingerprint): <span className="sc-code">{r.signatureHash}</span></p>
+      ) : null}
     </div>
   );
 }
