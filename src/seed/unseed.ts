@@ -44,6 +44,13 @@ export async function runUnseed(store: Store, kv: SettingsKvs): Promise<{ remove
     // over 1 build). Count again from the builds that remain.
     const failures = (await Promise.all(c.signatureHashes.map((h) => store.failures({ signatureHash: h })))).flat();
     const failing = failingRunsOfCause(runs, failures);
+    if (failing.length === 0) {
+      // Diagnostic (2026-12-04): a kept cause showed "0 failures" live after a Remove. Counts and statuses only.
+      const byId = new Map(runs.map((r) => [r.id, r]));
+      const statuses = failures.map((f) => byId.get(f.runId)?.status ?? 'missing');
+      const sources = failures.map((f) => byId.get(f.runId)?.source ?? f.runId.split(':')[0]);
+      console.warn(`[sc.unseed] kept cause with no failing runs: failures=${failures.length} statuses=${statuses.join(',')} sources=${sources.join(',')}`);
+    }
     const counts = {
       failureCount: failing.length,
       repoCount: new Set(failing.map((r) => r.repo)).size,
