@@ -120,6 +120,6 @@ describe('graph documents', () => {
     const c = cause({ id: 'c1', version: 7 });
     expect(toDocument({ ...base, cause: c, epoch: 2 }).updateSequenceNumber).toBe(2 * EPOCH_STEP + 7);
     expect(toDocument({ ...base, cause: c, epoch: 1 }).updateSequenceNumber).toBeGreaterThan(7);
-    expect(DOCUMENT_FORMAT).toBeGreaterThanOrEqual(2);
+    expect(DOCUMENT_FORMAT).toBeGreaterThanOrEqual(3);
   });
 });

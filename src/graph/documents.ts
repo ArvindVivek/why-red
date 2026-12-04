@@ -56,8 +56,9 @@ export interface DocumentInput {
 /**
  * Bump whenever the rules for what a Document may hold change: the next sync then re-sends every cause, so Documents
  * written under the older rules are overwritten (sync.ts). 2: error lines need an open source work item (2026-12-04).
+ * 3: a team-managed project whose issue security scheme has no levels counts as open (openProjects.ts).
  */
-export const DOCUMENT_FORMAT = 2;
+export const DOCUMENT_FORMAT = 3;
 /** Cause versions stay far below this, so epoch * EPOCH_STEP + version always beats an older epoch's number. */
 export const EPOCH_STEP = 1_000_000_000;
 
