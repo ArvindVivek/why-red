@@ -27,9 +27,13 @@ async function isOpen(get: JiraGet, projectKey: string): Promise<boolean> {
   const grants = await get(`/rest/api/3/permissionscheme/${encodeURIComponent(String(id))}/permission`);
   const list = grants.ok ? (grants.body as { permissions?: unknown }).permissions : undefined;
   if (!Array.isArray(list) || !list.some((g) => grantsEveryone(g as Grant))) return false;
-  // The project exists (step 1 answered), so a 404 here means it has no issue security scheme.
+  // The project exists (step 1 answered), so a 404 here means it has no issue security scheme. A team-managed
+  // project always has one; with no levels (live SHOP, 2026-12-04: `"levels":[]`) no issue can be given a level, so
+  // nothing is hidden. Any level, or an answer without a levels list, means not open. The hourly sweep re-checks.
   const security = await get(`/rest/api/3/project/${key}/issuesecuritylevelscheme`);
-  return !security.ok && security.status === 404;
+  if (!security.ok) return security.status === 404;
+  const levels = (security.body as { levels?: unknown }).levels;
+  return Array.isArray(levels) && levels.length === 0;
 }
 
 /** The subset of these project keys proven open to everyone. One failure never fails the rest. */

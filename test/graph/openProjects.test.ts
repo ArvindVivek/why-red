@@ -30,6 +30,17 @@ describe('openProjects', () => {
     expect(await openProjects(get, ['SHOP', 'PUB', 'HR', 'ROLE', 'SEC', 'ODD', 'GONE'])).toEqual(new Set(['SHOP', 'PUB']));
   });
 
+  it('counts an issue security scheme as closed when it has any level or no levels list, open with zero levels', async () => {
+    const sec = (body: unknown): Answer => ({ ok: true, body });
+    const get = jira({
+      ...project('TEAM', 1, [grant('applicationRole')], sec({ id: 10017, name: 'TEAM: Simplified Issue Security Scheme', levels: [] })),
+      ...project('LVL', 1, [grant('applicationRole')], sec({ id: 9, levels: [{ id: '1', name: 'Staff only' }] })),
+      ...project('NOLIST', 1, [grant('applicationRole')], sec({ id: 9 })),
+      ...project('ODDLIST', 1, [grant('applicationRole')], sec({ id: 9, levels: 'none' })),
+    });
+    expect(await openProjects(get, ['TEAM', 'LVL', 'NOLIST', 'ODDLIST'])).toEqual(new Set(['TEAM']));
+  });
+
   it('treats a thrown call as closed and still checks the rest', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const routes = project('SHOP', 1, [grant('applicationRole')]);
