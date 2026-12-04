@@ -1,110 +1,71 @@
 # Why Red manifest (design 3.1; lead-owned). Display names here mirror src/brand.ts, because Forge cannot
 # import TypeScript. Keys marked "verify" are settled by spike SC1 (spikes/sc1-graph) before the Dec 8 deploy.
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000 # replaced by `forge register` (owner unlock)
+  id: ari:cloud:ecosystem::app/ed386fb7-b798-4cbd-924a-a26af1f93145
   runtime:
     name: nodejs22.x
     memoryMB: 512
     architecture: arm64
-  # app.rovo metadata: required from Jan 5, 2027. Copy the kit's manifest fragment verbatim (kit design 10).
 modules:
   webtrigger:
     - key: ingest
       function: ingest-fn
       response:
         type: dynamic
-  # kit fragment, copied verbatim from the kit README at tag v0.1.0 on Dec 1: the kit-jobs queue consumer
-  # (kitJobConsumer), the fiveMinute reaper (kitReaper), the installed/upgraded trigger (kitInstall), the sql
-  # module and the llm module. Do not hand-write these.
+  # kit block (kit design section 10, tag v0.1.1): the kit-jobs queue consumer, the reaper (inside the
+  # one five-minute trigger below), the installed/upgraded trigger and the sql and llm modules. Their functions are under `function:` below.
+  llm:
+    - key: llm-app
+      model:
+        - claude
+  sql:
+    - key: main
+      engine: mysql
+  consumer:
+    - key: kit-jobs-consumer
+      queue: kit-jobs
+      function: kit-job
+  trigger:
+    - key: kit-install-trigger # module keys are unique across modules; the function below is `kit-install`
+      function: kit-install
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
   scheduledTrigger:
-    - key: flush-comments
-      function: flush-fn
+    # Forge allows one fiveMinute trigger per app: it runs the kit reaper, then the comment flush
+    # (src/jobs/fiveMinute.ts).
+    - key: five-minute
+      function: five-minute-fn
       interval: fiveMinute
     - key: retention
       function: retention-fn
       interval: day
-  jira:issueContext:
-    - key: verdict
-      title: Why Red
-      label: Build check
-      resource: verdict-ui
-      render: native
-      resolver:
-        function: verdict-resolver
-      dynamicProperties:
-        function: verdict-dynamic
+  # Not deployed until their code lands (design 3.1 holds the full list): jira:issueContext `verdict` (WP-F5),
+  # graph:connector `why-red-causes` (WP-F3, shape proven by spikes/sc1-graph), rovo:agent and its action.
+  # forge lint rejects a manifest whose resources or prompt files do not exist yet.
   jira:globalPage:
     - key: why-red
       title: Why Red
       resource: app-ui
       resolver:
         function: app-resolver
-  graph:connector:
-    - key: why-red-causes
-      name: Why Red
-      icons:
-        light: https://example.invalid/why-red-light.svg # verify in SC1: https URL or resource:
-        dark: https://example.invalid/why-red-dark.svg
-      objectTypes:
-        - atlassian:document
-      datasource:
-        onConnectionChange:
-          function: connection-fn
-      capabilities:
-        replicatesPermissions: false
-        syncFidelity: upsert
-        supportsIncrementalSync: true
-  rovo:agent:
-    - key: why-red-agent
-      name: Why Red
-      description: Tells you whether a red build on a Jira work item is your change, and shows the evidence.
-      prompt: resource:agent;prompt.md
-      conversationStarters:
-        - Why is the build red on this work item?
-        - What is breaking our builds this week?
-      actions:
-        - why-is-my-build-red
-  action: # verify in SC1: `action` or `rovo:action`
-    - key: why-is-my-build-red
-      name: Why is my build red
-      function: why-red-fn
-      actionVerb: GET
-      description: Returns the stored build verdict and its evidence for a Jira work item key or a CI run link.
-      inputs:
-        issueKey:
-          title: Work item key
-          type: string
-          required: false
-          description: A Jira work item key, for example SHOP-142.
-        runUrl:
-          title: CI run link
-          type: string
-          required: false
-          description: The link to a CI run that Why Red has seen.
   function:
+    - key: kit-job
+      handler: index.kitJobConsumer
+      timeoutSeconds: 300
+    - key: kit-install
+      handler: index.kitInstall
     - key: ingest-fn
       handler: index.ingest
-    - key: flush-fn
-      handler: index.flushComments
+    - key: five-minute-fn
+      handler: index.fiveMinute
     - key: retention-fn
       handler: index.retention
-    - key: verdict-resolver
-      handler: index.verdictResolver
-    - key: verdict-dynamic
-      handler: index.verdictDynamic
     - key: app-resolver
       handler: index.appResolver
-    - key: connection-fn
-      handler: index.onConnectionChange
-    - key: why-red-fn
-      handler: index.whyRed
 resources:
-  - key: verdict-ui
-    path: src/frontend/verdict.tsx
   - key: app-ui
     path: static/app/dist
-  - key: agent
-    path: resources/agent
 permissions:
   scopes:
     - read:jira-work
@@ -121,4 +82,6 @@ permissions:
   external:
     fetch:
       backend:
+        # forge lint (CLI 16) allows only `category: analytics`, so the kit block's `category: ai` and
+        # `inScopeEUD` are left off; a bare string is deprecated.
         - address: api.anthropic.com
