@@ -50,6 +50,11 @@ export interface CauseCardProps {
   showMeaning?: boolean;
 }
 
+/** Text without case or a closing period, to compare two copy lines. */
+function bare(s: string): string {
+  return s.trim().replace(/\.$/, '').toLowerCase();
+}
+
 export function CauseCard({ card, connected, showMeaning = false }: CauseCardProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -77,7 +82,8 @@ export function CauseCard({ card, connected, showMeaning = false }: CauseCardPro
         </span>
       </div>
       <h3 className="sc-cause-title"><InlineCode text={card.title} /></h3>
-      {showMeaning ? <p className="sc-sub">{card.kindMeaning}</p> : null}
+      {/* An unsorted cause's evidence is its meaning ("No rule matched yet"), so the line would say it twice. */}
+      {showMeaning && bare(card.kindMeaning) !== bare(card.kindEvidence) ? <p className="sc-sub">{card.kindMeaning}</p> : null}
       <p className="sc-p"><InlineCode text={card.kindEvidence} /></p>
       <div className="sc-cause-foot">
         <div className="sc-meta">

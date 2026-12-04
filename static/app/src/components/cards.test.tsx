@@ -108,6 +108,13 @@ describe('OutageBanner', () => {
 });
 
 describe('CauseCard', () => {
+  // Live 2026-12-04: an unsorted card read "No rule matched yet." and then "No rule matched yet".
+  it('says the meaning once when the evidence is the same words', () => {
+    const c = { ...card('cause-tsc'), kind: 'unsure' as const, kindLabel: KIND_COPY.unsure.label, kindMeaning: KIND_COPY.unsure.meaning, kindEvidence: 'No rule matched yet' };
+    render(<ul><CauseCard card={c} connected showMeaning /></ul>);
+    expect(screen.getAllByText(/No rule matched yet/)).toHaveLength(1);
+  });
+
   it('shows the counts line, the Jira key, the search state and the evidence', () => {
     render(<ul><CauseCard card={card('cause-tsc')} connected /></ul>);
     const li = screen.getByText('Build machine changed').closest('li');
