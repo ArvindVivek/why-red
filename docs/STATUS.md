@@ -4,7 +4,7 @@
 `npm run gate` exits 0 (2026-12-04):
 - **typecheck:** 0 errors (`tsconfig.json` and `tsconfig.ui.json`).
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
-- **test:** vitest 719 passed and 1 skipped (720 tests) in 45 files (721 before kit v0.2.2; the `enqueueSeed` workaround tests went with the workaround, and two seed-scope comment tests came in). The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
+- **test:** vitest 721 passed and 1 skipped in 45 files (719 after kit v0.2.2; the live screens pass added two). The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
 - **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.2.2`, commit a0ffece).
 - **forge lint:** No issues found. It also warns: "Could not perform some linting actions for PermissionLinter due to unhandled error 'Unknown product'". That warning is a CLI message; it is not one of our issues.
@@ -12,7 +12,7 @@
 ## Live bring-up (2026-12-04)
 **The app:**
 - App id `ed386fb7-b798-4cbd-924a-a26af1f93145`, development environment.
-- Version 3.2.0 is deployed and installed (both installs up to date) on cg26-build.atlassian.net and on the demo site `https://one-atlas-jjei.atlassian.net` (from `forge site provision`, Rovo Search and Ask Rovo on, expires 2027-03-04).
+- Version 3.4.0 is deployed (development; minor versions upgrade installs on their own) and installed on cg26-build.atlassian.net and on the demo site `https://one-atlas-jjei.atlassian.net` (from `forge site provision`, Rovo Search and Ask Rovo on, expires 2027-03-04).
 - 3.1.0 vendored kit v0.2.2; 3.2.0 fixed the seed-scope comment bug (bug 5 below).
 
 **Spikes** (`spikes/RESULTS.md`):
@@ -21,7 +21,7 @@
 - SC3 **passes**: 600 of 600 rows, post to row p95 411 ms.
 
 **Flows checked live:**
-- "Load sample week" fills the app page: 135 red builds, 8 causes, 5 Jira issues and 1 banner.
+- "Load sample week" fills the app page: 135 red builds, 6 causes, 5 Jira issues and 1 banner (8 causes before 3.3.0, which left merged causes off).
 - The seed creates the SHOP project with 10 sample work items, plus 5 Bugs (SHOP-11 to SHOP-15) with 1 comment each.
 - "Send one more failure" moves the count to 136.
 - None of these runs logged an error.
@@ -59,6 +59,25 @@
 | One-issue-per-test baseline | 39 issues | same |
 
 Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. The Claude run (rerun on kit v0.1.0) used the real kit `getLlm()` in plain Node through the kit node runtime, with `--max-usd 0.10`; it logged no "cap record failed".
+
+## Live screens (2026-12-04, version 3.4.0)
+Captured on one-atlas-jjei at devicePixelRatio 2 (2800x2000), light theme, in `docs/screens/live/` (01 to 12): the loading placeholder, the loaded page and two scrolls, the Sample data controls, two "Check a log" results, the SHOP-12 Bug and its comment, and the Rovo search hit. Gate after the fixes: vitest 721 passed + 1 skipped in 45 files, typecheck and lint clean, build ok, kit check clean; the mock screens run flagged nothing and no loading capture moved.
+
+**Fixed in 3.3.0 to 3.4.0:**
+- Merged causes showed as cards with 0 failures and counted in the funnel (8 causes). They are left off now: 135 → 6 causes → 5 issues + 1 banner.
+- An unsorted cause card said its meaning twice.
+- On a first visit the log box jumped down by the Connect card's height when the data landed. The placeholder now holds a Connect-shaped card, and Setup's placeholder drops the search row when not connected.
+
+**Left (judged, not fixed):**
+- Two "Why Red" headings: Jira's page title and the kit `AppShell` title (a kit request).
+- "Waiting for Connect" on every card is noisy until graph sync (WP-F3) ships.
+- Setup says "Jira project and issue type: Not set yet" while SHOP issues exist (the sample uses its own project).
+- Check a log says "New cause" for `sh: 1: tsc: command not found`: the stored signature comes from `scripts/build.sh: line 6: …`. Honest, but the demo must paste the stored line to show a match.
+- The Jira comment says "since 10:51" with no date or time zone, and the Bug shows the label `sc-cause-c-…`.
+- "Tuning week (A)" and the fingerprint hex are mild jargon.
+- Rovo shows only the SC1 spike document (WP-F3 not built); there is no issue panel (WP-F5 not built).
+- Live dark mode, empty and error states are not capturable without changing the owner's theme or removing data; the mock captures cover them and pass 4.5:1.
+- Contrast is fine in every live shot; only the disabled Check button is low (disabled controls are exempt).
 
 ## Work packages done (one local commit each, no remote)
 | WP | What | Tests at commit |

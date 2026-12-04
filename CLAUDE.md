@@ -17,12 +17,13 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **2026-11-28, kit v0.1.1** (d6faeef): adopted `getInstallId`, `LimitsLine atLimit="line"`, `AppShell compact`, `ErrorState align="left"` and `kitUiVitePreset({ cjsInterop: true })`; the app's own `unwrapDefault`, header CSS override and limit text are deleted. Screenshots retaken, 34/34 pass 4.5:1. See "Kit v0.1.1" in `docs/STATUS.md` for gate numbers.
 - **2026-11-29, second app page polish pass** (`128afb8` to `baf42c4`): the Proof strip leads with plain counts ("Found 6 of 6 real causes, 0 wrong groupings."), with precision and recall on the help button and in "How we measured"; the loading placeholder holds its place on a first visit and on a phone; one-word code chips stay whole; the log box turns dark with the page. `gate:local` is green: vitest 711 passed + 1 skipped in 43 files, typecheck 0 errors, lint 0 warnings, build ok, kit check clean; 40/40 screenshots (20 states, light and dark) pass 4.5:1 and the 8 loading captures do not move. What still looks weak is listed under "second pass" in `docs/STATUS.md`.
 - **2026-12-04, live bring-up:**
-  - App id `ed386fb7-b798-4cbd-924a-a26af1f93145`. Version 3.2.0 is deployed (development environment) and installed on cg26-build.atlassian.net and on the demo site `https://one-atlas-jjei.atlassian.net` (made with `forge site provision`, Rovo on, expires 2027-03-04, SC1 project WRS).
+  - App id `ed386fb7-b798-4cbd-924a-a26af1f93145`. Version 3.4.0 is deployed (development environment) and installed on cg26-build.atlassian.net and on the demo site `https://one-atlas-jjei.atlassian.net` (made with `forge site provision`, Rovo on, expires 2027-03-04, SC1 project WRS).
   - SC1 admin half **passes** on one-atlas-jjei: indexed in about 2 minutes, found by word and title, click opens WRS-1. The non-admin check is **PENDING (needs a second user)**; the lead adds one for all apps. cg26-build has no Rovo. SC2 **passes** (option A). SC3 **passes**.
   - Kit `v0.2.2` vendored: the lead travels in the seed payload, and the TODO(kit) workarounds are gone.
-  - Seed, app page and "Send one more failure" work live (135 builds, 8 causes, 5 issues, SHOP-11 to SHOP-15).
+  - Seed, app page and "Send one more failure" work live (135 builds, 6 causes, 5 issues plus 1 banner, SHOP-11 to SHOP-15).
   - Five live bugs are fixed, with tests (the fifth: sample-cause comments from the scheduled flush).
-  - Gate: vitest 719 + 1 skipped in 45 files, forge lint no issues.
+  - 3.4.0 (live screens pass): merged causes leave the page (8 cards became 6), an unsorted card says its meaning once, and the first-visit placeholder holds the Connect card's place. Live captures are in `docs/screens/live/`; what is left is in `docs/STATUS.md` ("Live screens").
+  - Gate: vitest 721 + 1 skipped in 45 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
   - Details are in `docs/STATUS.md` ("Live bring-up") and `spikes/RESULTS.md`.
 - **Next:**
   - WP-F5 (sidebar, option A).
@@ -211,4 +212,6 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **On a site, admin and Quickstart modals can sit over the page and block clicks.** Dismiss them before scripted clicks (`scripts/live/walk.mjs`). The app iframe matches `iframe[src*='atlassian-dev.net']`.
 - **Right after a deploy, the kit queue may answer 400 once.** A redeploy cleared it.
 - **A new Custom UI deploy takes about a minute to reach the CDN.** Load the page once before judging a fix.
+- **Jira ignores the browser's `prefers-color-scheme`;** it follows the account's theme setting. A live dark capture needs the owner's theme changed, so dark mode is checked with the mock captures in `docs/screens/`.
+- **`static/app/scripts/screens.mjs` needs `NODE_PATH="/Users/arvind/Documents/Kitchen Labs/kitchenlabs/node_modules"`** to find playwright, which this repo does not install.
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.
