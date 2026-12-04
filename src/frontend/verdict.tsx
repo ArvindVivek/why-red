@@ -64,10 +64,11 @@ function CauseBlock({ cause, showEvidence }: { cause: Cause; showEvidence: boole
   return (
     <Stack space="space.050">
       <Text weight="semibold">{cause.title}</Text>
-      <Inline space="space.100" alignBlock="center">
+      {/* The chip sits on its own line: beside the meaning, the narrow panel cut it to "Build machi…". */}
+      <Inline>
         <KindChip label={cause.kindLabel} />
-        <Text>{cause.kindMeaning}</Text>
       </Inline>
+      <Text>{cause.kindMeaning}</Text>
       {showEvidence ? <Text>{cause.evidenceText}</Text> : null}
       {cause.jiraKey && cause.jiraUrl ? (
         <Text>
