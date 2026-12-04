@@ -16,11 +16,23 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **2026-11-28, later:** moved to kit `v0.1.0` (3d4614f): issue keys from `ensureIssue`, job owners plus an admin `canViewJob`, eval view rebuilt from the kit eval row (no KVS copy), eval shims replaced by the kit node runtime. Gate and both Week A evals unchanged (see "Kit v0.1.0" in `docs/STATUS.md`).
 - **2026-11-28, kit v0.1.1** (d6faeef): adopted `getInstallId`, `LimitsLine atLimit="line"`, `AppShell compact`, `ErrorState align="left"` and `kitUiVitePreset({ cjsInterop: true })`; the app's own `unwrapDefault`, header CSS override and limit text are deleted. Screenshots retaken, 34/34 pass 4.5:1. See "Kit v0.1.1" in `docs/STATUS.md` for gate numbers.
 - **2026-11-29, second app page polish pass** (`128afb8` to `baf42c4`): the Proof strip leads with plain counts ("Found 6 of 6 real causes, 0 wrong groupings."), with precision and recall on the help button and in "How we measured"; the loading placeholder holds its place on a first visit and on a phone; one-word code chips stay whole; the log box turns dark with the page. `gate:local` is green: vitest 711 passed + 1 skipped in 43 files, typecheck 0 errors, lint 0 warnings, build ok, kit check clean; 40/40 screenshots (20 states, light and dark) pass 4.5:1 and the 8 loading captures do not move. What still looks weak is listed under "second pass" in `docs/STATUS.md`.
-- **Next:** the spikes as soon as the owner unlocks, then WP-F3 and WP-F5; WP-D3 after the Dec 6 freeze.
+- **2026-12-04, live bring-up:**
+  - App id `ed386fb7-b798-4cbd-924a-a26af1f93145`. Version 3.2.0 is deployed (development environment) and installed on cg26-build.atlassian.net and on the demo site `https://one-atlas-jjei.atlassian.net` (made with `forge site provision`, Rovo on, expires 2027-03-04, SC1 project WRS).
+  - SC1 admin half **passes** on one-atlas-jjei: indexed in about 2 minutes, found by word and title, click opens WRS-1. The non-admin check is **PENDING (needs a second user)**; the lead adds one for all apps. cg26-build has no Rovo. SC2 **passes** (option A). SC3 **passes**.
+  - Kit `v0.2.2` vendored: the lead travels in the seed payload, and the TODO(kit) workarounds are gone.
+  - Seed, app page and "Send one more failure" work live (135 builds, 8 causes, 5 issues, SHOP-11 to SHOP-15).
+  - Five live bugs are fixed, with tests (the fifth: sample-cause comments from the scheduled flush).
+  - Gate: vitest 719 + 1 skipped in 45 files, forge lint no issues.
+  - Details are in `docs/STATUS.md` ("Live bring-up") and `spikes/RESULTS.md`.
+- **Next:**
+  - WP-F5 (sidebar, option A).
+  - WP-F3 (SC1 admin half passed); the SC1 non-admin check once the second user exists.
+  - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
   - Why Red is the portfolio's first cut at the Dec 11 checkpoint.
-- **Blocked on the owner unlock:** all cloud steps (build-plan section 11). **Unlock deadline: Dec 1, 18:00.** If it is missed, G1 slips day for day, and the entry stops if SC1 has not passed by Dec 6.
+- **Cloud steps are unlocked:** deploy, install, variables, commits and pushes. Public posts, sign-ups and other repos are still forbidden.
+- **Blocked on the owner:** one non-admin user for the SC1 search check (Rovo is on at one-atlas-jjei).
 - **Week B:** captured Dec 6 18:00 to Dec 7; scored once on Dec 8 morning, before the deploy.
 - **Advisor review applied 2026-11-28** (build-plan section 13): honest data wording, hold-out disclosure, early Rovo shot, graph depth plus an optional read (design 6.7, WP-F9), plum accent.
 
@@ -144,9 +156,9 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - Never print secrets or read `.secrets.env`.
 
 ## Secrets
-- The Claude key lives in `/Users/arvind/Documents/Hackathons/Codegeist 2026/.secrets.env` (Console workspace `codegeist-2026`).
-  - Never print it or `cat` it.
-  - It is set only as an encrypted Forge variable, after the owner unlock.
+- The Claude key exists only as the encrypted Forge variable `ANTHROPIC_API_KEY` (development environment). It is not in any local file.
+  - Never read, print or type it.
+  - A local `npm run eval -- --ai claude` needs the key in the owner's own shell, so it is an owner action.
 - The per-install ingest secret is generated in the app and stored with `kvs.setSecret`. It is never a Forge variable shared across sites.
 
 ## Known gotchas (add new ones with their root cause)
@@ -178,4 +190,25 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **An empty placeholder bar holds a no-break space** (`NBSP = String.fromCharCode(0xa0)` in `PageSkeleton.tsx`). A plain space collapses, the bar gets no line box, and every empty bar loses its height (the funnel placeholder went from 58px to 36px). Editors and the Read tool show the two characters alike, and the Edit and Write tools turn a typed escape into the character itself, so it is built from its code and never typed.
 - **The loading placeholder must not move the page.** A bar given words wraps like those words; the first visit draws the sample week's shape; `why-red.layout` (`layoutMemory.ts`) holds px heights for one window width. After any change to the funnel, a notice, a cause card or the rail, run the screens script: each loading capture fails the run if a block moves more than 1px when the data lands. happy-dom has no layout, so unit tests cannot catch this.
 - **The theme lands after the first paint** (the kit's `AppShell` enables it in an effect). Anything on screen before that with a CSS transition on its colors fades from light to dark; the log box's Atlaskit textarea did, which is why `.sc-paste textarea` has `transition: none`.
+- **Forge commands go through the wrapper:** `codegeist-2026/scripts/forge.sh "<app dir>" <args>`.
+  - Never call `forge` directly, and never run `forge login`.
+  - `register` takes the app name as a positional argument.
+  - A change of scope needs `deploy --approve MAJOR_VERSION_RULE`, then `install --upgrade`. Before that deploy, the upgrade says "already at latest".
+  - Reading a variable's value needs `--read-secret-value`. Never use it for the Claude key.
+- **Custom UI needs `permissions.content.styles: [unsafe-inline]`.** Atlaskit and the kit UI set inline styles. Without the permission, the CSP blocks them and the app page renders unstyled. The console shows the cause: "Applying inline style violates ... style-src".
+- **Creating or deleting a Jira project needs the `manage:jira-configuration` scope.**
+  - This covers POST and DELETE `/rest/api/3/project`.
+  - With `manage:jira-project` the call gets "401 Unauthorized; scope does not match".
+  - The Jira v3 OpenAPI spec (`x-atlassian-oauth2-scopes`) is the place to check a route's scope.
+- **No `asUser()` inside a queue consumer (a kit job step).** It gets "401 - AUTH_TYPE_UNAVAILABLE", and the kit logs only `PROXY_ERR`.
+  - Anything that needs the clicker is read in the resolver before `enqueue` and travels in the job payload.
+  - That is why `SeedPayload` carries `lead` (the account id `startSeed` reads) for kit v0.2 `ensureProject`.
+- **Seed scope covers comments too.** The kit records seeded issues under `BRAND.seedTag` and `ensureComment` finds a parent only under the current tag. The scheduled flush passes no seeded flag, so `applyComment` treats a cause with any sample-week run as seeded (`src/jira/comments.ts`). The fake kit (`test/jira/fakeStore.ts`) scopes parents by tag the same way.
+- **The build site has no Rovo.**
+  - Graph writes succeed, and `getObjectByExternalId` returns the object.
+  - The index status stays NOT_INDEXED, so SC1 runs on one-atlas-jjei instead.
+- **Live scripts on a new site:** `scripts/live/api.mjs` (with `LIVE_SITE`) loads `/jira` first so single sign-on runs; a straight REST call gets 401. A click that opens a new tab needs `"popup": true` in a `walk.mjs` step.
+- **On a site, admin and Quickstart modals can sit over the page and block clicks.** Dismiss them before scripted clicks (`scripts/live/walk.mjs`). The app iframe matches `iframe[src*='atlassian-dev.net']`.
+- **Right after a deploy, the kit queue may answer 400 once.** A redeploy cleared it.
+- **A new Custom UI deploy takes about a minute to reach the CDN.** Load the page once before judging a fix.
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.

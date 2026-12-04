@@ -1,13 +1,47 @@
-# Status (2026-11-29, after the second app page polish pass)
+# Status (2026-12-04, after the live bring-up and kit v0.2.2)
 
 ## Gate
-`npm run gate:local` (with `/opt/homebrew/bin/node`) exits 0:
+`npm run gate` exits 0 (2026-12-04):
 - **typecheck:** 0 errors (`tsconfig.json` and `tsconfig.ui.json`).
 - **lint:** `eslint . --max-warnings 0` passes with 0 warnings.
-- **test:** vitest 711 passed and 1 skipped (712 tests) in 43 of 43 files; 43 test files are on disk. The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
+- **test:** vitest 719 passed and 1 skipped (720 tests) in 45 files (721 before kit v0.2.2; the `enqueueSeed` workaround tests went with the workaround, and two seed-scope comment tests came in). The skip is the post-freeze branch of `test/frozen.test.ts`, because `seed/FROZEN.json` does not exist yet.
 - **build:** `static/app` builds. Vite warns about chunk size, which is not an error.
-- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.1.1`, commit d6faeef).
-- **forge lint:** pending unlock.
+- **kit check:** clean (`scripts/sync-kit.mjs --check`, kit `v0.2.2`, commit a0ffece).
+- **forge lint:** No issues found. It also warns: "Could not perform some linting actions for PermissionLinter due to unhandled error 'Unknown product'". That warning is a CLI message; it is not one of our issues.
+
+## Live bring-up (2026-12-04)
+**The app:**
+- App id `ed386fb7-b798-4cbd-924a-a26af1f93145`, development environment.
+- Version 3.2.0 is deployed and installed (both installs up to date) on cg26-build.atlassian.net and on the demo site `https://one-atlas-jjei.atlassian.net` (from `forge site provision`, Rovo Search and Ask Rovo on, expires 2027-03-04).
+- 3.1.0 vendored kit v0.2.2; 3.2.0 fixed the seed-scope comment bug (bug 5 below).
+
+**Spikes** (`spikes/RESULTS.md`):
+- SC1 on one-atlas-jjei: admin half **passes**. Written 08:22:48Z, `INDEXED` by 08:25:01Z; found by word and by title; the click opens WRS-1. The non-admin check is **PENDING (needs a second user)**. On cg26-build (no Rovo) it stayed `NOT_INDEXED` through 08:30:38Z.
+- SC2 **passes** with option A.
+- SC3 **passes**: 600 of 600 rows, post to row p95 411 ms.
+
+**Flows checked live:**
+- "Load sample week" fills the app page: 135 red builds, 8 causes, 5 Jira issues and 1 banner.
+- The seed creates the SHOP project with 10 sample work items, plus 5 Bugs (SHOP-11 to SHOP-15) with 1 comment each.
+- "Send one more failure" moves the count to 136.
+- None of these runs logged an error.
+- The work item sidebar is WP-F5. It is not built and not in the manifest yet, so it was not checked.
+
+**Bugs found live and fixed:**
+1. **The app page rendered unstyled.** The Custom UI CSP blocked inline styles. The fix is `permissions.content.styles: [unsafe-inline]`, pinned in `test/scaffold.test.ts`.
+2. **The seed failed at step 1.** The kit's `ensureProject` called `asUser` inside a queue consumer, which gets 401 AUTH_TYPE_UNAVAILABLE. Fixed first in the app, now by kit v0.2.0: `ensureProject` takes the lead's account id, which `startSeed` reads and `SeedPayload.lead` carries (`src/wiring.ts`, `src/seed/seedJob.ts`, `test/seed/seedStart.test.ts`).
+3. **A failed seed could never start again.** Its idempotency key stuck, and the kit's duplicate check missed Forge SQL's error shape. Kit v0.2.x fixes both (finished or failed keys retire; `isDuplicateKeyError` reads `context.debug`), so the app's `enqueueSeed`, `sc:seed:last` and `seed2:` workaround is removed.
+4. **Project create returned 401 "scope does not match".** POST and DELETE `/rest/api/3/project` need `manage:jira-configuration`, not `manage:jira-project`. The manifest is fixed and the scope is pinned in `test/scaffold.test.ts`.
+5. **"Send one more failure" never got its Jira comment.** From 08:21Z the scheduled flush logged `seed: ensureComment parent "sc-cause-…" is not a recorded issue or request` every 5 minutes. `makeFlushComments` (`src/jobs/flushComments.ts:47`) passes no seeded flag, so `applyComment` called `ensureComment` outside the seed tag, where the seeded parent issue is not recorded. Now a cause with any sample-week run counts as seeded (`src/jira/comments.ts`). The fake kit scopes parents by tag like the kit, which made `test/seed/oneMore.test.ts` fail before the fix; two unit tests in `test/jira/comments.test.ts` pin both sides.
+
+**Kit bugs reported to the lead** (the first two are fixed in kit v0.2.x; the TypeError's cause is still unproven and was not rechecked after v0.2.2's log hardening). The kit was not edited.
+- `asUser` in `ensureProject` fails inside a job.
+- `isDuplicateKeyError` (`src/kit/internal/sql.ts:5-11`) misses the duplicate details, which sit at `context.debug.code: 'ER_DUP_ENTRY'`.
+- Each job retry also logs a wrapper TypeError ("byteLength ... undefined"). Its cause is unproven.
+
+**Eval:**
+- The Week A rules eval is unchanged.
+- `--ai claude` was not re-run. The key lives only as the encrypted Forge variable `ANTHROPIC_API_KEY`, and this session may not read it. The owner can run the eval locally with the key in their shell; the 2026-11-28 Claude result above still stands.
 
 **Week A eval** (rules_hash `72d4eacf2f53373b`, 135 red builds):
 
@@ -65,12 +99,12 @@ Results: `eval/results/weekA.rules.json` and `eval/results/weekA.claude.json`. T
 - The kit's own resolvers (`kit.limits`, job progress) are kit-owned and were not changed.
 
 ## Blocked
-- **Owner unlock (build-plan section 11):** running spikes SC1 (graph, the kill gate), SC2 (lozenge) and SC3 (ingest); `forge lint`, deploy, install and the Forge variable for the Claude key; a live Jira check of WP-F2; a deployed check of the seeder and on-site eval. No Atlassian account exists yet, so nothing has deployed.
-- **WP-F3** (graph connector and sync) and **WP-F5** (sidebar and Rovo) wait on SC1 and SC2. The seeder's graph steps wait on WP-F3.
+- **SC1 non-admin check:** PENDING (needs a second user). The lead is adding one test user for all apps as one owner action; then search for the Document as that user on one-atlas-jjei. This also settles `ATLASSIAN_WORKSPACE` versus `EVERYONE`.
+- **WP-F3** (graph connector and sync) can start: SC1's admin half passed. **WP-F5** (sidebar) can start, because SC2 chose option A. The seeder's graph steps wait on WP-F3.
 - **Week B** is not bundled; it is captured Dec 6 to 7 by WP-D3 after `npm run freeze`.
 
 ## Next
-1. Once the owner unlocks: run SC1, SC2 and SC3, then WP-F3 and WP-F5.
+1. WP-F5 (sidebar, option A) and WP-F3. The SC1 non-admin check once the second user exists.
 2. WP-D3 (Week B, an isolated agent, after the Dec 6 freeze), WP-F7 (hero polish), WP-F9 (optional), WP-J1.
 3. App page, what still looks weak (see "App page polish" below). `static/app/shots/` is the old WP-F6 set and is superseded.
 
