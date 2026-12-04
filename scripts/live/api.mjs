@@ -1,13 +1,17 @@
-// Live-site helper (build site only): calls the Jira REST API as the signed-in admin, from inside a page on
-// the site, so the browser's session cookie authenticates it. Prints status and the JSON body (cut).
+// Live-site helper: calls the Jira REST API as the signed-in admin, from inside a page on the site, so the
+// browser's session cookie authenticates it. Prints status and the JSON body (cut). The build site by default;
+// LIVE_SITE=https://one-atlas-jjei.atlassian.net targets the Rovo demo site.
 // Usage: node scripts/live/api.mjs <METHOD> <path> [jsonBody] [maxChars]
 import { openCopy, BUILD_SITE } from '/Users/arvind/Documents/Hackathons/Codegeist 2026/codegeist-2026/tools/browser/profile.mjs';
 
 const [method, path, body, maxChars = '3000'] = process.argv.slice(2);
+const site = process.env.LIVE_SITE || BUILD_SITE;
 const ctx = await openCopy({ headless: true });
 try {
   const page = await ctx.newPage();
-  await page.goto(`${BUILD_SITE}/rest/api/3/myself`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  // A page first, not a REST URL: only a page load runs single sign-on, which a newly provisioned site needs.
+  await page.goto(`${site}/jira`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForURL((u) => u.href.startsWith(`${site}/jira`), { timeout: 60000 });
   const res = await page.evaluate(async ({ method, path, body }) => {
     const r = await fetch(path, {
       method,
