@@ -4,14 +4,17 @@
 //             | {"fill": selector, "value": text} | {"press": key} | {"wait": ms} | {"text": chars}
 //             | {"frame": iframeSelector} with click/fill, | {"frameText": chars} (the frame's text after the step)
 //             | "popup": true with click: the click opens a new tab, and later steps run in that tab
-// Usage: node scripts/live/walk.mjs <steps.json> <shotPrefix> [headless=1]   (env WALK_CONSOLE=<regex>, see below)
+//             | {"scroll": px} wheels the page under the mouse at the center (Jira scrolls an inner pane)
+//             | "shot": false skips that step's screenshot
+// Usage: node scripts/live/walk.mjs <steps.json> <shotPrefix> [headless=1]   (env WALK_CONSOLE=<regex>, see below;
+//        WALK_SCHEME=dark renders in dark mode). Shots are 2x (devicePixelRatio 2).
 // Never point it at Delete or Uninstall controls on anything this app did not create.
 import { readFileSync } from 'node:fs';
 import { openCopy } from '/Users/arvind/Documents/Hackathons/Codegeist 2026/codegeist-2026/tools/browser/profile.mjs';
 
 const [stepsFile, prefix, headless = '1'] = process.argv.slice(2);
 const steps = JSON.parse(readFileSync(stepsFile, 'utf8'));
-const ctx = await openCopy({ headless: headless === '1' });
+const ctx = await openCopy({ headless: headless === '1', colorScheme: process.env.WALK_SCHEME === 'dark' ? 'dark' : 'light' });
 const started = Date.now();
 try {
   let page = await ctx.newPage();
@@ -46,8 +49,9 @@ try {
       console.log('    [frame]', t.replace(/\s*\n+\s*/g, ' | ').slice(0, s.frameText));
     }
     if (s.press) await page.keyboard.press(s.press);
+    if (s.scroll) { await page.mouse.move(700, 600); await page.mouse.wheel(0, s.scroll); }
     await page.waitForTimeout(s.wait ?? 3000);
-    await page.screenshot({ path: `${prefix}-${i}.png` });
+    if (s.shot !== false) await page.screenshot({ path: `${prefix}-${i}.png` });
     const text = await page.locator('body').innerText();
     console.log(`#${i} +${Math.round((Date.now() - started) / 1000)}s ${page.url()}`);
     if (s.text !== 0) console.log('   ', text.replace(/\s*\n+\s*/g, ' | ').slice(0, s.text ?? 600));
