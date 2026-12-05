@@ -43,6 +43,11 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
     - Live status: the page shows "Connect to turn on search". The admin Connect and the Rovo Search check have not run yet.
     - Both installs run development v4 and are Up-to-date. Prod is 2.4.0.
   - Gate: vitest 824 passed + 1 skipped in 56 files, typecheck and lint clean, build ok, kit check clean, forge lint no issues.
+- **2026-12-05, 4.9.0 / prod 2.5.0 and the clean-site install** (deployed `DOCUMENT_FORMAT` 3; docs ab35326 to e7dcb99):
+  - Gate before the deploy: vitest 844 passed + 1 skipped in 58 files; typecheck, lint, build, kit check and forge lint clean.
+  - Fresh install on cg26-clean (no Rovo) from the judge link: Get app → choose site → Install works. Load sample week took about 13 minutes (01:10 to 01:23 UTC) and gave 135 → 6 → 5 + 1, would file 39, SHOP-12 tsc (41 · 3 · 3). SHOP-1 shows "Not your change", SHOP-5 "Possibly yours", in the "Why Red" panel below Details, Development and Automation.
+  - The judge guide, README, video script (424 words, 2:54) and submission form are final; only `<INSTALL_LINK>`, `<YOUTUBE_URL>` and the Dec 8 hold-out score stay open.
+  - Not run on cg26-clean, to save quota: Send one more failure, Check a log, Load hold-out week, Remove sample data.
 - **2026-12-04, 4.8.0: issue security levels, Connect copy, spike cleanup** (2386229, 5b23866; deployed dev 4.8.0, no reinstall):
   - Live SHOP (team-managed) has "SHOP: Simplified Issue Security Scheme" with `levels: []`. Under 4.7.0's 404-only rule SHOP counted as closed, so the live Documents carried no keys or error lines. Now a scheme with zero levels counts as open; any level, or no levels list, does not.
   - `CONNECT_STEPS` names Atlassian Administration → Connectors → Add connector → Why Red causes → Connect.
@@ -64,7 +69,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **Demo note:** the demo opens the Rovo agent from Rovo > Agents > All agents > Why Red, not from the SHOP-1 Agents picker (that picker's search does not surface it; platform behavior).
 - **Next:**
   - Rovo agent: prove one chat answer by hand from Agents > All agents > Why Red.
-  - Next batched deploy ships `DOCUMENT_FORMAT` 3 (re-sends every cause).
+  - "Load hold-out week" throws until Week B is bundled (`loadWeek('B')` returns null, `src/wiring.ts:145`); the judge guide and form already describe it, so WP-D3 must ship before judging.
   - The SC1 non-admin search check once the second user exists.
   - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
@@ -265,3 +270,5 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 - **The Connect path moved:** admin.atlassian.com > Connectors > Add connector. In a scripted walk, dismiss the "Not now" quiz modal, pick the org with `text="Select"`, and click Connect with `nth: -1` (an SCIM "Connect" button matches first). Forge logs show nothing for a successful `onConnectionChange`; the admin Connectors list shows the object count.
 - **`walk.mjs` `frameText` can read the loading placeholder,** which holds the words "Connect to turn on search". Judge the app page from the screenshot, not from the frame text.
 - **`ensureIssue` returns `{ id, key }`.** Store and link the `key` ("SHOP-12"); the numeric `id` never reaches users.
+- **Connectors need Rovo.** On a site without Rovo (cg26-clean), Add connector lists the site as "Not available" and Next stays off, so search cannot be turned on. The app page keeps "Connect to turn on search"; everything else works. The judge guide says so.
+- **cg26-clean sends `/jira/for-you` and `/jira/projects` to the JSM "Welcome to Service Collection" onboarding.** Open the app page URL (`/jira/apps/<app id>/<env id>`) or `/browse/SHOP-n` directly in walks. In Custom UI walks, the frame selector that works is `iframe[src*='atlassian-dev.net']`; `iframe[id*=forge]` times out.
