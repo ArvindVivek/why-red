@@ -1,6 +1,6 @@
 # Why Red demo film: read-aloud script
 
-12 short paragraphs, about 420 words (about 150 words a minute), under 2:58 on screen at a natural pace.
+12 short paragraphs, about 430 words (about 150 words a minute), under 2:58 on screen at a natural pace.
 Each paragraph is one scene, and the film stretches each scene to fit your recording, so there is no clock to chase.
 
 **Voice:** the owner records one voice file for the whole film (hackathon-kit `templates/video/`). No system or synthetic voice, and no music. Captions are made from this script and match it word for word.
@@ -8,13 +8,10 @@ Each paragraph is one scene, and the film stretches each scene to fit your recor
 **Rules:**
 - Open on the pain: a red build and the question of whose change broke it. The product never names or blames a person, and neither does the film.
 - "Flaky" is never said. The kind is "fails at random".
-- Every number is real and matches the screen. The numbers below were read from one-atlas-jjei on 2026-12-04 (version 3.4.0); check them again on the video site before recording.
+- Every number is real and matches the screen. The numbers below were read from a fresh install on cg26-clean on 2026-12-05 (production 2.5.0) and match one-atlas-jjei: 135 red builds, 6 causes, 5 Jira issues + 1 banner, 39 for one issue per test, and 41 failures · 3 repos · 3 days for the tsc cause (SHOP-12).
 - Sample data is "real failure logs from eight sample repos, replayed as one week". Never "real builds".
 - The Docker Hub cause shows its "Simulated" note whenever it is on screen.
-
-**Shots that need unbuilt work** (marked **[needs WP-F5]** or **[needs WP-F3]** below):
-- WP-F5, the work item sidebar: paragraphs 3 and 4.
-- WP-F3, the Why Red connector: paragraph 9. Today's Rovo footage is the SC1 spike document "SC1 spike document quillmarrow" (`docs/screens/live/11-rovo-search-hit.png`), which is a fallback only. The final shot must be a Why Red cause.
+- Footage is captured after the recording (Dec 15 to 17): Jira scenes on one-atlas-jjei (Rovo on), the Rovo scenes there too. Close the Quickstart panel before work item shots. Rovo shots must not show other apps' chats.
 
 ## How to record
 
@@ -44,39 +41,40 @@ The build reads the numbered lines below. Lines starting with `>` are delivery a
 
 **3.** This work item's pull request just failed. Jira already says: not your change. The same failure hit main at nine fifty-eight, before this pull request existed. The build machine changed, and it is already tracked in one issue.
 > Delivery (17 s): Calm. Pause after "existed".
-> Shot **[needs WP-F5]**: a SHOP work item. The right sidebar shows "Not your change". Zoom on the evidence line, "Also failed on main at 09:58 … before your PR was opened", then the cause line "Build machine changed · SHOP-12".
+> Shot: SHOP-1 "Coupon field". The Why Red panel in the right column (below Details, Development and Automation) shows "Not your change". Expand it and zoom on the evidence line ("Also failed on main at 09:58 … before your PR was opened"), then the cause line "Build machine changed · SHOP-12".
 
 **4.** When there is no proof, it says possibly yours, and points at the commit to look at first. That is a rule, not a guess. AI never decides it.
 > Delivery (11 s): Firm. No drama on "possibly yours".
-> Shot **[needs WP-F5]**: another work item whose sidebar reads "Possibly yours" with its first commit. Hover "How we decide".
+> Shot: SHOP-5 "Tax rounding", whose panel reads "Possibly yours" with its first commit. Open "How we decide" ("AI never makes this call").
 
 **5.** Behind every answer is the real cause. These are real failure logs from eight sample repos, replayed as one week: a hundred and thirty-five red builds. Why Red finds six causes and files five Jira issues. A tool that filed one issue per failing test would have filed thirty-nine.
 > Delivery (22 s): The heart of the film. Let each number land.
-> Shot: the app page (`docs/screens/live/03-app-loaded-top.png`). The funnel: "135 red builds → 6 causes → 5 Jira issues, 1 banner", and "A tool that files one issue per test would file 39."
+> Shot: the Why Red page, top. The count line "135 red builds → 6 causes → 5 Jira issues + 1 banner", then "A tool that files one issue per test would file 39."
 
 **6.** Each cause says what kind of problem it is, with the evidence. Here, the build machine changed and the TypeScript compiler went missing: forty-one failures, across three repos, in three days. Every one of those builds was told the same thing: not your change, and here is the one issue that tracks it.
 > Delivery (20 s): Explaining, unhurried.
-> Shot: the cause card "tsc command not found", kind "Build machine changed", "41 failures · 3 repos · 3 days", linked to SHOP-12.
+> Shot: the first card, kind "Build machine changed", "Build fails: TypeScript compiler (tsc) not found in build script", the line "runner changed from ubuntu-24.04 to ubuntu-26.04", "41 failures · 3 repos · 3 days", Jira issue SHOP-12. Open "How these were grouped".
 
 **7.** When the same failure comes back, nobody gets a new ticket. Thirty-eight more failures from this cause became one comment on the issue you already have.
 > Delivery (11 s): A small smile on "nobody gets a new ticket".
-> Shot: SHOP-12 in Jira (`docs/screens/live/10-jira-bug-SHOP-12-comment.png`): the Bug, then its comment "38 more failures from this cause since Dec 4, 10:51 UTC …". The issue count on the app page stays at 5.
+> Shot: SHOP-12 in Jira: the Bug, then its comment "38 more failures from this cause since …". Back on the Why Red page the issue count stays at 5. Read the comment's count on screen before recording; if it differs, change the number in this paragraph.
 
 **8.** An outside service going down gets a banner, not a ticket. But real bugs are never hidden. When a change broke main, that got its own issue.
 > Delivery (12 s): Even, then serious on "never hidden".
-> Shot: the banner and the Docker Hub card, "Banner only" with its "Simulated" note. Then the "tax rounding" card, kind "Broke on main", and its issue SHOP-14.
+> Shot: the banner and the Docker Hub card, "Banner only" with its "Simulated" note. Then the tax rounding card, kind "Broke on main", and its Jira issue (read the key on screen).
 
-**9.** Every cause is written into Atlassian's Teamwork Graph, linked to its work items. So anyone on your team can find it in Rovo search, without ever opening Why Red. Ask what is breaking the build, and the answer is already there.
-> Delivery (17 s): Confident. Slow down on "Teamwork Graph".
-> Shot **[needs WP-F3]**: Rovo Search. Type "tsc"; the Why Red cause Document is the top result, linked to its work item. Click it. Fallback until WP-F3 ships: the live SC1 take (`docs/screens/live/11-rovo-search-hit.png`), a Document indexed by the same connector path and linked to WRS-1.
+**9.** Every cause is written into Atlassian's Teamwork Graph, linked to its work items. So anyone on your team can find it in Rovo search, without ever opening Why Red. Ask the Why Red agent in Rovo what is breaking the build, and the answer is already there.
+> Delivery (18 s): Confident. Slow down on "Teamwork Graph".
+> Shot 1: Rovo Search on one-atlas-jjei. Type "tsc command not found"; the Why Red cause is a top result with its key SHOP-12. Click it.
+> Shot 2: open the agent from **Rovo → Agents → All agents → Why Red** (not the work item's Agents picker, whose search does not list it). Use the starter "What is breaking our builds this week?" or ask "Why is the build red on SHOP-1?", and show the answer with its proof.
 
 **10.** You can paste any failed log and see what it finds. AI only names causes and merges near duplicates. Turn it off, and everything still works.
 > Delivery (11 s): Reassuring. Weight on "still works".
-> Shot: "Check a log" in the rail. Paste the stored tsc line (the line `scripts/build.sh: line 6: tsc: command not found`, so it matches the existing cause; a different line gives "New cause"). Then Setup, "AI titles and merging", switched to rules only.
+> Shot: "Check a log" on the right. Paste `sh: 1: tsc: command not found`; it matches the existing cause (SHOP-12). Then Setup, "AI titles and merging", switched to rules only.
 
-**11.** Does it group failures correctly? On the sample week it found six of six real causes, with zero wrong groupings, and it never once wrongly said not your change. Then we froze the rules and scored a second set of real failure logs, with causes the rules had never seen.
+**11.** Does it group failures correctly? On the sample week it found six of six real causes, with zero wrong groupings, and it never once wrongly said not your change. Then the rules were frozen and scored on a second set of real failure logs, with causes the rules had never seen.
 > Delivery (20 s): Honest and steady. Pause after the question.
-> Shot: the Proof card, "Found 6 of 6 real causes, 0 wrong groupings." Then the hold-out week's line as it came out on Dec 8, whatever it says.
+> Shot: the Proof card, "Found 6 of 6 real causes, 0 wrong groupings." and "Wrong 'Not your change': 0." Then the "New week (rules never saw it)" line as it came out on Dec 8, whatever it says.
 
 **12.** Your build is red. Why Red tells you, in one line, whether it is your change.
 > Delivery (8 s): Closing. Slow on the last six words, then stop. About 3 seconds of silence on the end card.
@@ -87,11 +85,11 @@ The build reads the numbered lines below. Lines starting with `>` are delivery a
 | Line | Source |
 |---|---|
 | 2 | [Atlassian Engineering, "Taming test flakiness"](https://www.atlassian.com/blog/atlassian-engineering/taming-test-flakiness-how-we-built-a-scalable-tool-to-detect-and-manage-flaky-tests). The card says "lost to reruns" and never uses the title's word. |
-| 3, 4 | The sidebar verdicts from the sample scenarios (`demo/scenarios.ts`), shown once WP-F5 ships |
-| 5 | The live app page on one-atlas-jjei (3.4.0) and `eval/results/weekA.rules.json` (the one-issue-per-test baseline, 39) |
-| 6 | The live "tsc command not found" card: 41 failures, 3 repos, 3 days |
+| 3, 4 | The sidebar verdicts from the sample scenarios (`demo/scenarios.ts`), seen live on SHOP-1 and SHOP-5 on cg26-clean |
+| 5 | The live Why Red page on cg26-clean and one-atlas-jjei, and `eval/results/weekA.rules.json` (the one-issue-per-test baseline, 39) |
+| 6 | The live tsc card: 41 failures, 3 repos, 3 days, SHOP-12 |
 | 7 | The live SHOP-12 comment and the 30-minute comment rule (`src/engine/issueRules.ts`) |
 | 8 | The banner rule (outside service, three separate days), design 4; the live Docker Hub and tax rounding cards |
-| 9 | Design 6 (cause Documents in the Teamwork Graph), and `spikes/RESULTS.md` SC1 (indexed in about 2 minutes) |
+| 9 | Design 6 (cause Documents in the Teamwork Graph), `spikes/RESULTS.md` SC1 (indexed in about 2 minutes), the live Rovo search hit for SHOP-12, and the `why-red-agent` Rovo agent in `manifest.yml` |
 | 10 | The live "Check a log" box and the "AI titles and merging" setting |
 | 11 | `eval/results/weekA.*.json` (6 of 6, 0 wrong groupings, wrong "Not yours" 0) and the hold-out result scored Dec 8 (`eval/results/history.json`) |
