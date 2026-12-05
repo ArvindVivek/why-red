@@ -1,0 +1,11 @@
+runner started 2026-12-05T01:44:52Z
+==> Python 3.13.18, memory limit 100663296 bytes
+==> make integration
+loading fixtures
+loaded fixture shard 1/40 (16 MB each)
+loaded fixture shard 2/40 (16 MB each)
+loaded fixture shard 3/40 (16 MB each)
+loaded fixture shard 4/40 (16 MB each)
+loaded fixture shard 5/40 (16 MB each)
+/src/infra/test.sh: line 7:    11 Killed                  python /src/infra/load_fixtures.py
+integration fixtures failed with exit code 137

@@ -1,0 +1,16 @@
+runner started 2026-12-05T01:45:03Z
+==> go version go1.24.13 linux/arm64
+==> go vet ./...
+==> go test ./...
+--- FAIL: TestBackoffCapped (0.00s)
+    --- FAIL: TestBackoffCapped/attempt_5 (0.00s)
+        backoff_test.go:21: Backoff(5) = 32s, want the 30s cap
+    --- FAIL: TestBackoffCapped/attempt_6 (0.00s)
+        backoff_test.go:21: Backoff(6) = 1m4s, want the 30s cap
+    --- FAIL: TestBackoffCapped/attempt_10 (0.00s)
+        backoff_test.go:21: Backoff(10) = 17m4s, want the 30s cap
+--- FAIL: TestShouldRetryRateLimit (0.00s)
+    backoff_test.go:48: ShouldRetry(429) = false, want true: a rate limit is worth another try
+FAIL
+FAIL	example.com/infra-tools/retry	0.005s
+FAIL

@@ -1,0 +1,8 @@
+{
+  "trueCauseId": "dns-dead-host",
+  "job": "test",
+  "script": "pytest",
+  "image": "python:3.12-slim",
+  "exitCode": 1,
+  "capturedAt": "2026-12-05T01:46:12Z"
+}

@@ -1,0 +1,8 @@
+{
+  "trueCauseId": "dns-dead-host",
+  "job": "build",
+  "script": "build",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "capturedAt": "2026-12-05T01:46:09Z"
+}

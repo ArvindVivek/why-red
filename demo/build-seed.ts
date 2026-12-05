@@ -6,7 +6,7 @@
 //   npm --prefix <repo> run seed:build -- --week A
 //
 // Week A's timeline is demo/schedule.ts. Any other week reads demo/raw/week<X>/schedule.json (the
-// Timeline shape, run ids optional). Each failed run is paired, in time order, with the next unused
+// Timeline shape, run ids optional, plus "expected": { causes, issues, banners }). Each failed run is paired, in time order, with the next unused
 // captured log of the same cause and job. Log text is copied as captured, never edited.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -153,7 +153,13 @@ function main(argv: string[]): number {
     console.error(`Week ${week} has no timeline yet (demo/raw/week${week}/schedule.json). Nothing was written.`);
     return 1;
   }
-  const { payloads, oneMore, truth, passStubs, passWithoutStub } = buildSeed(week, timeline);
+  // Later weeks state their own expected outcome in schedule.json, written before the first scoring run.
+  const stated = (timeline as Timeline & { expected?: Truth['expected'] }).expected;
+  if (week !== 'A' && !stated) {
+    console.error(`demo/raw/week${week}/schedule.json has no "expected" ({ causes, issues, banners }). Nothing was written.`);
+    return 1;
+  }
+  const { payloads, oneMore, truth, passStubs, passWithoutStub } = buildSeed(week, timeline, stated ?? WEEK_A_EXPECTED);
   const seedDir = path.join(ROOT, 'seed', `week${week}`);
   mkdirSync(seedDir, { recursive: true });
   writeFileSync(path.join(seedDir, 'payloads.json'), `${JSON.stringify(payloads, null, 2)}\n`);

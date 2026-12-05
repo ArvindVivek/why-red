@@ -1,0 +1,16 @@
+{
+  "name": "shop-service",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test:unit": "node parallel-tests.mjs",
+    "build": "tsc -p ."
+  },
+  "dependencies": {
+    "express": "4.19.2",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "typescript": "5.5.4"
+  }
+}

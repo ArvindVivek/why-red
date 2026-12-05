@@ -1,0 +1,8 @@
+{
+  "trueCauseId": null,
+  "job": "go-test",
+  "script": "pull-base-images",
+  "image": "golang:1.24-bookworm",
+  "exitCode": 0,
+  "capturedAt": "2026-12-05T01:44:28Z"
+}

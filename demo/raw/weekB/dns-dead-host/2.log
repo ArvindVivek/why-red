@@ -1,0 +1,18 @@
+runner started 2026-12-05T01:45:47.224Z
+==> node v24.23.0
+==> fetching base image manifest from https://artifacts.corp-mirror.invalid/v2/base/manifests/latest
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+[TypeError: fetch failed] {
+  [cause]: Error: getaddrinfo ENOTFOUND artifacts.corp-mirror.invalid
+      at GetAddrInfoReqWrap.onlookupall [as oncomplete] (node:dns:123:26) {
+    errno: -3008,
+    code: 'ENOTFOUND',
+    syscall: 'getaddrinfo',
+    hostname: 'artifacts.corp-mirror.invalid'
+  }
+}
+
+Node.js v24.23.0

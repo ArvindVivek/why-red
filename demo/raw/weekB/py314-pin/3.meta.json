@@ -1,0 +1,8 @@
+{
+  "trueCauseId": "py314-pin",
+  "job": "test",
+  "script": "pytest",
+  "image": "python:3.14-slim",
+  "exitCode": 1,
+  "capturedAt": "2026-12-05T01:46:43Z"
+}

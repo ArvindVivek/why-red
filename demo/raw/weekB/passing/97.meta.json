@@ -1,0 +1,8 @@
+{
+  "trueCauseId": null,
+  "job": "image",
+  "script": "pull-base-images",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 0,
+  "capturedAt": "2026-12-05T01:45:00Z"
+}

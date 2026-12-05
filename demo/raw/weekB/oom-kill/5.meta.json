@@ -1,0 +1,8 @@
+{
+  "trueCauseId": "oom-kill",
+  "job": "test",
+  "script": "pull-base-images",
+  "image": "python:3.13-slim",
+  "exitCode": 137,
+  "capturedAt": "2026-12-05T01:44:54Z"
+}

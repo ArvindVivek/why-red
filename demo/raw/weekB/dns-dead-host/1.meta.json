@@ -1,0 +1,8 @@
+{
+  "trueCauseId": "dns-dead-host",
+  "job": "image",
+  "script": "pull-base-images",
+  "image": "node:24-bookworm-slim",
+  "exitCode": 1,
+  "capturedAt": "2026-12-05T01:45:47Z"
+}

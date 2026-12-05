@@ -1,0 +1,12 @@
+runner started 2026-12-05T01:45:47Z
+==> node v24.23.0, npm 11.21.3
+==> npm install   (registry http://registry.npm-mirror.invalid/)
+npm error code ENOTFOUND
+npm error syscall getaddrinfo
+npm error errno ENOTFOUND
+npm error network request to http://registry.npm-mirror.invalid/express failed, reason: getaddrinfo ENOTFOUND registry.npm-mirror.invalid
+npm error network This is a problem related to network connectivity.
+npm error network In most cases you are behind a proxy or have bad network settings.
+npm error network
+npm error network If you are behind a proxy, please make sure that the 'proxy' config is set properly.  See: 'npm help config'
+npm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-05T01_45_47_924Z-debug-0.log

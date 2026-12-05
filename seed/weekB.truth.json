@@ -1,0 +1,268 @@
+{
+  "week": "B",
+  "failures": {
+    "5001": "port-collision",
+    "5003": "port-collision",
+    "5009": "oom-kill",
+    "5010": "port-collision",
+    "5017": "oom-kill",
+    "5020": "oom-kill",
+    "5022": "port-collision",
+    "5025": "oom-kill",
+    "5029": "port-collision",
+    "5035": "port-collision",
+    "5039": "port-collision",
+    "5041": "go-regression",
+    "5042": "oom-kill",
+    "5043": "port-collision",
+    "5046": "go-regression",
+    "5051": "oom-kill",
+    "5054": "dns-dead-host",
+    "5055": "dns-dead-host",
+    "5056": "dns-dead-host",
+    "5057": "dns-dead-host",
+    "5058": "dns-dead-host",
+    "5059": "dns-dead-host",
+    "5060": "go-regression",
+    "5062": "dns-dead-host",
+    "5063": "dns-dead-host",
+    "5064": "dns-dead-host",
+    "5065": "dns-dead-host",
+    "5066": "go-regression",
+    "5067": "dns-dead-host",
+    "5068": "dns-dead-host",
+    "5069": "dns-dead-host",
+    "5070": "dns-dead-host",
+    "5071": "dns-dead-host",
+    "5072": "dns-dead-host",
+    "5076": "port-collision",
+    "5086": "py314-pin",
+    "5089": "go-regression",
+    "5090": "oom-kill",
+    "5091": "py314-pin",
+    "5094": "go-regression",
+    "5096": "oom-kill",
+    "5100": "py314-pin",
+    "5101": "py314-pin",
+    "5103": "oom-kill",
+    "5104": "port-collision",
+    "5106": "py314-pin",
+    "5107": "port-collision",
+    "5112": "py314-pin",
+    "5113": "port-collision",
+    "5115": "go-regression",
+    "5116": "oom-kill",
+    "5117": "py314-pin",
+    "5118": "go-regression",
+    "5119": "port-collision",
+    "5122": "port-collision",
+    "5124": "py314-pin",
+    "5125": "port-collision",
+    "5129": "oom-kill",
+    "5130": "port-collision",
+    "5132": "py314-pin",
+    "5137": "py314-pin",
+    "5138": "port-collision",
+    "5140": "port-collision",
+    "5142": "py314-pin",
+    "5145": "py314-pin",
+    "5147": "oom-kill",
+    "5150": "py314-pin",
+    "5153": "oom-kill",
+    "5158": "py314-pin",
+    "5159": "port-collision",
+    "5166": "py314-pin",
+    "5169": "py314-pin",
+    "5172": "port-collision",
+    "5174": "py314-pin",
+    "5178": "oom-kill",
+    "5179": "py314-pin"
+  },
+  "runs": {
+    "5017": {
+      "introducedByBranch": {
+        "oom-kill": false
+      }
+    },
+    "5022": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5025": {
+      "introducedByBranch": {
+        "oom-kill": false
+      }
+    },
+    "5041": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5042": {
+      "introducedByBranch": {
+        "oom-kill": false
+      }
+    },
+    "5043": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5046": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5060": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5066": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5067": {
+      "introducedByBranch": {
+        "dns-dead-host": false
+      }
+    },
+    "5068": {
+      "introducedByBranch": {
+        "dns-dead-host": false
+      }
+    },
+    "5071": {
+      "introducedByBranch": {
+        "dns-dead-host": false
+      }
+    },
+    "5072": {
+      "introducedByBranch": {
+        "dns-dead-host": false
+      }
+    },
+    "5089": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5090": {
+      "introducedByBranch": {
+        "oom-kill": false
+      }
+    },
+    "5094": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5101": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    },
+    "5103": {
+      "introducedByBranch": {
+        "oom-kill": false
+      }
+    },
+    "5104": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5106": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    },
+    "5107": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5113": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5115": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5116": {
+      "introducedByBranch": {
+        "oom-kill": false
+      }
+    },
+    "5117": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    },
+    "5118": {
+      "introducedByBranch": {
+        "go-regression": true
+      }
+    },
+    "5119": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5125": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5129": {
+      "introducedByBranch": {
+        "oom-kill": false
+      }
+    },
+    "5138": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5140": {
+      "introducedByBranch": {
+        "port-collision": false
+      }
+    },
+    "5142": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    },
+    "5145": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    },
+    "5150": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    },
+    "5169": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    },
+    "5179": {
+      "introducedByBranch": {
+        "py314-pin": false
+      }
+    }
+  },
+  "expected": {
+    "causes": 5,
+    "issues": 4,
+    "banners": 1
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "trueCauseId": "go-regression",
+  "job": "go-test",
+  "script": "pull-base-images",
+  "image": "golang:1.24-bookworm",
+  "exitCode": 1,
+  "capturedAt": "2026-12-05T01:45:46Z"
+}
