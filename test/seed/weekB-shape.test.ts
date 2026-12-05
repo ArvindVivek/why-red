@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { IngestPayload } from '../../src/contracts';
 import type { CaptureMeta, Truth } from '../../demo/build-seed';
+import { loadWeek } from '../../src/seed/weeks';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const readJson = <T>(rel: string): T => JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8')) as T;
@@ -100,5 +101,18 @@ describe('Week B captures', () => {
       const log = path.join(rawDir, m.dir, m.file.replace('.meta.json', '.log'));
       expect(existsSync(log), `${m.dir}/${m.file}`).toBe(m.dir !== 'passing');
     }
+  });
+
+  it('is bundled, so "Load hold-out week" loads it instead of failing', () => {
+    const week = loadWeek('B');
+    expect(week?.source).toBe('weekB');
+    expect(week?.payloads).toHaveLength(payloads.length);
+    expect(week?.truth.expected).toEqual({ causes: 5, issues: 4, banners: 1 });
+  });
+
+  it('ships a score made with the frozen rules', () => {
+    const frozen = readJson<{ rulesHash: string }>('seed/FROZEN.json');
+    const result = readJson<{ week: string; rulesHash: string; frozen: boolean }>('eval/results/weekB.rules.json');
+    expect(result).toMatchObject({ week: 'B', rulesHash: frozen.rulesHash });
   });
 });

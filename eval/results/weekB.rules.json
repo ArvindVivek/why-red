@@ -1,0 +1,76 @@
+{
+  "week": "B",
+  "metrics": {
+    "precision": 1,
+    "recall": 0.9323809523809524,
+    "causesFound": 4,
+    "causesTotal": 5,
+    "groups": 8,
+    "redBuilds": 76,
+    "issues": 3,
+    "banners": 2,
+    "perTest": 15,
+    "wrongNotYours": 0,
+    "notYoursCoverage": 1,
+    "aiCalls": 0,
+    "aiCostUsd": 0
+  },
+  "expected": {
+    "causes": 5,
+    "issues": 4,
+    "banners": 1
+  },
+  "baselines": {
+    "exactSignature": {
+      "precision": 1,
+      "recall": 0.5666666666666667,
+      "causesFound": 3,
+      "causesTotal": 5,
+      "groups": 11
+    },
+    "perTest": {
+      "precision": 0.8663101604278075,
+      "recall": 0.30857142857142855,
+      "causesFound": 1,
+      "causesTotal": 5,
+      "groups": 15
+    }
+  },
+  "perCause": [
+    {
+      "trueCause": "dns-dead-host",
+      "predicted": "c-2a9dfc10897c4270",
+      "failures": 16,
+      "purity": 1
+    },
+    {
+      "trueCause": "go-regression",
+      "predicted": "c-002e8cf30cd1fac9",
+      "failures": 32,
+      "purity": 1
+    },
+    {
+      "trueCause": "oom-kill",
+      "predicted": "c-f3c1a77991e71ded",
+      "failures": 14,
+      "purity": 1
+    },
+    {
+      "trueCause": "port-collision",
+      "predicted": "c-eb0a516817000b3c",
+      "failures": 20,
+      "purity": 1
+    },
+    {
+      "trueCause": "py314-pin",
+      "predicted": "c-ab147cfa1829b7c1",
+      "failures": 18,
+      "purity": 1
+    }
+  ],
+  "wrongNotYoursRuns": [],
+  "ai": "rules",
+  "rulesHash": "a64a45dc91d7d976",
+  "frozen": true,
+  "ranAt": "2026-12-05T01:49:20.717Z"
+}

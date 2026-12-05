@@ -96,7 +96,7 @@ describe('sc.evalOnSite', () => {
   it('fails plainly for a week that is not bundled yet, and records nothing', async () => {
     const k = fakeEvalKit();
     setKitRuntime(k.runtime);
-    await expect(runEvalOnSite('B', { frozen: () => false })).rejects.toThrow(/week B/);
+    await expect(runEvalOnSite('B', { frozen: () => false, loadWeek: () => null })).rejects.toThrow(/week B/);
     expect(k.calls).toHaveLength(0);
   });
 

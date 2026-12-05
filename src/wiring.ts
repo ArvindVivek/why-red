@@ -25,6 +25,7 @@ import { loadWeek, type Week } from './seed/weeks';
 import { causeAiFor, forgeSettingsKvs, loadSettings, saveSettings } from './settings';
 import { sqlStore, type SqlStore } from './store/sqlStore';
 import weekARules from '../eval/results/weekA.rules.json';
+import weekBRules from '../eval/results/weekB.rules.json';
 
 /** Manifest `webtrigger` key for ingest (design 3.1). */
 export const INGEST_TRIGGER_KEY = 'ingest';
@@ -70,9 +71,9 @@ async function setupInput(isAdmin: boolean): Promise<SetupInput> {
   return { ...base, isAdmin, webtriggerUrl: await webTrigger.getUrl(INGEST_TRIGGER_KEY), secret, hasSecret: true };
 }
 
-/** The committed `npm run eval` result, shown until this site scores Week A itself. */
-function bundledWeekA(): EvalView {
-  const r = weekARules as unknown as EvalScore & { rulesHash: string; frozen: boolean; ranAt: string };
+/** The committed `npm run eval` result for a week, shown until this site scores that week itself. */
+function bundled(result: unknown): EvalView {
+  const r = result as EvalScore & { rulesHash: string; frozen: boolean; ranAt: string };
   return toEvalView(r, { rulesHash: r.rulesHash, frozen: r.frozen, ranAt: r.ranAt, onSite: false });
 }
 
@@ -125,8 +126,8 @@ async function overviewContext(): Promise<OverviewCtx> {
     jiraBase: await jiraBaseUrl(),
     connection: search.connection,
     searchErrorIds: search.errorIds,
-    // Week B has no bundled result until it is scored on Dec 8.
-    evals: { weekA: (await onSiteEval('A')) ?? bundledWeekA(), weekB: await onSiteEval('B') },
+    // Week B's bundled result was scored once with the frozen rules (seed/FROZEN.json), after its truth was committed.
+    evals: { weekA: (await onSiteEval('A')) ?? bundled(weekARules), weekB: (await onSiteEval('B')) ?? bundled(weekBRules) },
     ai: { mode: s.aiMode, calls: 0, costUsd: 0 },
   };
 }

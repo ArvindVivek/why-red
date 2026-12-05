@@ -87,7 +87,7 @@ describe('sc.seed', () => {
   });
 
   it('fails plainly for a week that is not bundled, before touching Jira', async () => {
-    const { jira, projects, seed } = seedHarness();
+    const { jira, projects, seed } = seedHarness({ loadWeek: () => null });
     await expect(seed('B')).rejects.toThrow(/week B is not bundled/);
     expect(projects).toEqual([]);
     expect(jira.kitState.issues.size).toBe(0);
