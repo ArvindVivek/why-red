@@ -16,29 +16,20 @@
 | Demo video | `<YOUTUBE_URL>` (placeholder; under 4:30) |
 | Sample data | **Apps → Why Red → Load sample week**: real failure logs from eight sample repos, replayed as one week, plus 10 sample work items in project SHOP. **Remove sample data** deletes only what it created |
 | Hold-out proof | **Load hold-out week** shows the score on a second set of real failure logs, with causes the rules had never seen. We chose the hold-out causes; the rules were frozen before any of its logs existed. **Paste a failed log** tries your own |
-| Turn on search | An org admin goes to Atlassian Administration → Apps → Site → Connected apps → Why Red → Connections → Connect, once. The [judge guide](docs/judge-guide.md) walks through the app step by step |
+| Turn on search | Needs Rovo on the site. An org admin goes to Atlassian Administration → Connectors → Add connector → choose the site → Why Red causes → Connect, once. Without Rovo the site shows "Not available" there, and everything except search still works. The [judge guide](docs/judge-guide.md) walks through the app step by step |
 | Data sent to Anthropic | Only when AI is on, and only for borderline groups and cause titles. What is sent: the **redacted** cleaned error line, top 3 stack frames and at most two log excerpts of 2 KB or less. No Jira content, no names or emails. "Rules only" mode sends nothing |
 | One simulated cause | The Docker Hub 429 is produced by a local stub and labeled "Simulated for the demo". Every other log is real tool output |
 
 ## Status
 - [x] Research, design and build plan written (2026-11-28): [docs/research.md](docs/research.md), [docs/design.md](docs/design.md), [docs/build-plan.md](docs/build-plan.md)
 - [x] Video script and submission text drafted: [docs/video-script.md](docs/video-script.md), [docs/submission-form.md](docs/submission-form.md)
-- [ ] Wave 0 scaffold and frozen contracts (Nov 29)
-- [ ] Week A real-log capture (Nov 29–Dec 2)
-- [ ] Engine: extract, group, kinds, verdict, pipeline (Nov 29–Dec 3)
-- [ ] Owner unlock (deadline Dec 1, 18:00; if late, SC1 slips day for day)
-- [ ] **Kill gate SC1:** a graph Document appears in Rovo Search on a fresh site (by Dec 3; the entry stops if it has not passed by Dec 6)
-- [ ] Spikes SC2 (sidebar lozenge) and SC3 (ingest rate)
-- [ ] Week A tuned; rules frozen (Dec 6)
-- [ ] Week B hold-out captured (Dec 6 evening to Dec 7) and scored once (Dec 8 morning)
-- [ ] Rival re-read (Dec 7); **go/no-go** (Dec 8, after the Week B score)
-- [ ] Forge app deployed and seeded on the build site (Dec 8 afternoon)
-- [ ] Acceptance checks 1–13 passing (Dec 10)
-- [ ] Dec 11 checkpoint: end to end on a brand-new site
-- [ ] Fresh-site installs from the judge guide (Dec 12–13)
-- [ ] Production deploy and install link (Dec 14)
-- [ ] Video (Dec 15–19)
-- [ ] Devpost submission (Dec 20–21)
+- [x] Scaffold, frozen contracts, engine (extract, group, kinds, verdict, pipeline) and Week A real-log capture
+- [x] Kill gate SC1 (a graph Document appears in Rovo Search) passed for an admin; the non-admin check waits on a second user
+- [x] Spikes SC2 (sidebar verdict) and SC3 (ingest rate) passed; Week A tuned (6 of 6 causes, 0 wrong groupings)
+- [x] Deployed: production install link, sample data, sidebar verdict, Rovo Search connector and Rovo agent
+- [x] Fresh-site install from the judge guide (cg26-clean, no Rovo, 2026-12-05)
+- [ ] Week B hold-out captured (Dec 6 to 7) and scored once (Dec 8)
+- [ ] Video (footage Dec 15 to 17) and Devpost submission
 
 ## Development
 See [CLAUDE.md](CLAUDE.md) for the stack, commands and the full gate.
