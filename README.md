@@ -28,7 +28,7 @@
 - [x] Spikes SC2 (sidebar verdict) and SC3 (ingest rate) passed; Week A tuned (6 of 6 causes, 0 wrong groupings)
 - [x] Deployed: production install link, sample data, sidebar verdict, Rovo Search connector and Rovo agent
 - [x] Fresh-site install from the judge guide (cg26-clean, no Rovo, 2026-12-05)
-- [ ] Week B hold-out captured (Dec 6 to 7) and scored once (Dec 8)
+- [x] Week B hold-out captured after the freeze and scored once: 4 of 5 causes, 0 wrong groupings
 - [ ] Video (footage Dec 15 to 17) and Devpost submission
 
 ## Development

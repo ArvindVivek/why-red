@@ -27,7 +27,7 @@ A walk through Why Red on your own Jira site. It takes about 10 minutes of your 
 ## 5. Try it yourself
 - **Check a log:** paste any CI failure log into the box on the right of the Why Red page. Why Red shows the error line it picked and the cause it matches, without writing anything to Jira.
 - **Send one more failure** (Setup → Sample data) sends one new red build. Within a few minutes it shows as a comment on its cause's issue, not a new issue.
-- **Load hold-out week** (Setup → Sample data) scores the rules on a second set of real failure logs, with causes the rules had never seen. The result shows in Proof under "New week".
+- **Load hold-out week** (Setup → Sample data) scores the rules on a second set of real failure logs, with causes the rules had never seen. The result shows in Proof under "New week": 4 of 5 real causes found, 0 wrong groupings. It replaces the sample week's data and takes about 10 minutes.
 - **Clean up:** Setup → Sample data → **Remove sample data**, then **Remove**, deletes the SHOP project, its issues and comments, and the sample rows. Builds your own CI sent stay.
 
 ## 6. Search with Rovo (Rovo sites only)

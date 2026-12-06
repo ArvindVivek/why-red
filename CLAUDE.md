@@ -46,8 +46,8 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **2026-12-05, 4.9.0 / prod 2.5.0 and the clean-site install** (deployed `DOCUMENT_FORMAT` 3; docs ab35326 to e7dcb99):
   - Gate before the deploy: vitest 844 passed + 1 skipped in 58 files; typecheck, lint, build, kit check and forge lint clean.
   - Fresh install on cg26-clean (no Rovo) from the judge link: Get app → choose site → Install works. Load sample week took about 13 minutes (01:10 to 01:23 UTC) and gave 135 → 6 → 5 + 1, would file 39, SHOP-12 tsc (41 · 3 · 3). SHOP-1 shows "Not your change", SHOP-5 "Possibly yours", in the "Why Red" panel below Details, Development and Automation.
-  - The judge guide, README, video script (424 words, 2:54) and submission form are final; only `<INSTALL_LINK>`, `<YOUTUBE_URL>` and the Dec 8 hold-out score stay open.
-  - Not run on cg26-clean, to save quota: Send one more failure, Check a log, Load hold-out week, Remove sample data.
+  - The judge guide, README, video script (about 435 words, 2:57) and submission form are final; only `<INSTALL_LINK>` and `<YOUTUBE_URL>` stay open.
+  - Not run on cg26-clean, to save quota: Send one more failure, Check a log, Remove sample data.
 - **2026-12-04, 4.8.0: issue security levels, Connect copy, spike cleanup** (2386229, 5b23866; deployed dev 4.8.0, no reinstall):
   - Live SHOP (team-managed) has "SHOP: Simplified Issue Security Scheme" with `levels: []`. Under 4.7.0's 404-only rule SHOP counted as closed, so the live Documents carried no keys or error lines. Now a scheme with zero levels counts as open; any level, or no levels list, does not.
   - `CONNECT_STEPS` names Atlassian Administration → Connectors → Add connector → Why Red causes → Connect.
@@ -69,7 +69,6 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **Demo note:** the demo opens the Rovo agent from Rovo > Agents > All agents > Why Red, not from the SHOP-1 Agents picker (that picker's search does not surface it; platform behavior).
 - **Next:**
   - Rovo agent: prove one chat answer by hand from Agents > All agents > Why Red.
-  - "Load hold-out week" throws until Week B is bundled (`loadWeek('B')` returns null, `src/wiring.ts:145`); the judge guide and form already describe it, so WP-D3 must ship before judging.
   - The SC1 non-admin search check once the second user exists.
   - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
@@ -77,7 +76,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
   - Why Red is the portfolio's first cut at the Dec 11 checkpoint.
 - **Cloud steps are unlocked:** deploy, install, variables, commits and pushes. Public posts, sign-ups and other repos are still forbidden.
 - **Blocked on the owner:** one non-admin user for the SC1 search check (Rovo is on at one-atlas-jjei).
-- **Week B:** captured Dec 6 18:00 to Dec 7; scored once on Dec 8 morning, before the deploy.
+- **Week B (done 2026-12-05, prod 2.6.0):** rules frozen first (`seed/FROZEN.json`, rules_hash a64a45dc91d7d976, 01:31 UTC), then 181 runs (76 failed, 5 causes) captured in Docker by an agent that never opened `src/`, truth committed, scored once: precision 1.000, recall 0.932, 4 of 5 causes, 3 issues (expected 4), 2 banners (expected 1), wrong "Not yours" 0. Never tune on it: `test/frozen.test.ts` pins the hash, the capture times, and that no engine or AI file names Week B. The truth file was committed by Claude, not the owner.
 - **Advisor review applied 2026-11-28** (build-plan section 13): honest data wording, hold-out disclosure, early Rovo shot, graph depth plus an optional read (design 6.7, WP-F9), plum accent.
 
 ## Stack

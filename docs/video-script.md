@@ -72,9 +72,9 @@ The build reads the numbered lines below. Lines starting with `>` are delivery a
 > Delivery (11 s): Reassuring. Weight on "still works".
 > Shot: "Check a log" on the right. Paste `sh: 1: tsc: command not found`; it matches the existing cause (SHOP-12). Then Setup, "AI titles and merging", switched to rules only.
 
-**11.** Does it group failures correctly? On the sample week it found six of six real causes, with zero wrong groupings, and it never once wrongly said not your change. Then the rules were frozen and scored on a second set of real failure logs, with causes the rules had never seen.
-> Delivery (20 s): Honest and steady. Pause after the question.
-> Shot: the Proof card, "Found 6 of 6 real causes, 0 wrong groupings." and "Wrong 'Not your change': 0." Then the "New week (rules never saw it)" line as it came out on Dec 8, whatever it says.
+**11.** Does it group failures correctly? On the sample week it found six of six real causes, with zero wrong groupings, and it never once wrongly said not your change. Then the rules were frozen and scored on a second set of real failure logs, with causes the rules had never seen. It found four of the five, still with zero wrong groupings.
+> Delivery (23 s): Honest and steady. Pause after the question. Say "four of the five" plainly; it is the honest number.
+> Shot: the Proof card, "Found 6 of 6 real causes, 0 wrong groupings." and "Wrong 'Not your change': 0." Then "New week (rules never saw it): Found 4 of 5 real causes, 0 wrong groupings."
 
 **12.** Your build is red. Why Red tells you, in one line, whether it is your change.
 > Delivery (8 s): Closing. Slow on the last six words, then stop. About 3 seconds of silence on the end card.
@@ -92,4 +92,4 @@ The build reads the numbered lines below. Lines starting with `>` are delivery a
 | 8 | The banner rule (outside service, three separate days), design 4; the live Docker Hub and tax rounding cards |
 | 9 | Design 6 (cause Documents in the Teamwork Graph), `spikes/RESULTS.md` SC1 (indexed in about 2 minutes), the live Rovo search hit for SHOP-12, and the `why-red-agent` Rovo agent in `manifest.yml` |
 | 10 | The live "Check a log" box and the "AI titles and merging" setting |
-| 11 | `eval/results/weekA.*.json` (6 of 6, 0 wrong groupings, wrong "Not yours" 0) and the hold-out result scored Dec 8 (`eval/results/history.json`) |
+| 11 | `eval/results/weekA.*.json` (6 of 6, 0 wrong groupings, wrong "Not yours" 0) and `eval/results/weekB.rules.json` (4 of 5, 0 wrong groupings, wrong "Not yours" 0; scored once with the frozen rules_hash a64a45dc91d7d976) |

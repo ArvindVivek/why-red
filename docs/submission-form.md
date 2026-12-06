@@ -3,7 +3,6 @@
 **How to use this file:** every section below is one Devpost field, in form order. Paste the text under each heading. Only these placeholders remain:
 - `<INSTALL_LINK>`: the judge install link. It is kept out of this public repo; the owner pastes it from the private planning repo (`codegeist-2026/docs/install-links/why-red.txt`).
 - `<YOUTUBE_URL>`: the film, after the footage (Dec 15 to 17).
-- `[P]`, `[R]`, `[n]`: the hold-out week score, read from the Proof card after Week B is scored once (Dec 8). Never round up.
 - Eligibility and Submit are the owner's.
 
 **Rivals (research.md section c):** Déjà-vu CI, ShipProof and FlakeLens also group CI failures. This text never claims Why Red is the only tool that groups failures, or the first.
@@ -46,7 +45,7 @@ At Atlassian, flaky tests caused up to 21% of Jira Frontend master build failure
 - **The sample week:** 135 red builds became 6 causes, 5 Jira issues and 1 banner. A tool that files one issue per failing test would have filed 39.
 - **Proof you can check:**
   - Sample week: 6 of 6 real causes found, 0 wrong groupings.
-  - A hold-out week the rules were never tuned on: precision [P], recall [R].
+  - A hold-out week the rules were never tuned on: 4 of 5 real causes found, 0 wrong groupings (precision 1.00, recall 0.93).
   - Wrong "Not your change": 0.
   - A "Check a log" box for your own logs, which writes nothing to Jira.
   - A rules-only mode with AI off.
@@ -94,7 +93,7 @@ At Atlassian, flaky tests caused up to 21% of Jira Frontend master build failure
 - **Honest demo data.** Building repos that fail for real took longer than writing fake logs, and it is why the hold-out score means something.
 
 ### Accomplishments that we're proud of
-- Hold-out week: precision [P], recall [R], [n] of 5 causes found, and **zero wrong "Not your change" verdicts**.
+- Hold-out week: precision 1.00, recall 0.93, 4 of 5 causes found, and **zero wrong "Not your change" verdicts**.
 - 5 Jira issues instead of 39 for the same week, without hiding the real regression.
 - Rovo Search finds our causes with no agent of ours involved.
 - One `curl` step works for both GitHub Actions and Bitbucket Pipelines.
