@@ -18,7 +18,7 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **2026-11-29, second app page polish pass** (`128afb8` to `baf42c4`): the Proof strip leads with plain counts ("Found 6 of 6 real causes, 0 wrong groupings."), with precision and recall on the help button and in "How we measured"; the loading placeholder holds its place on a first visit and on a phone; one-word code chips stay whole; the log box turns dark with the page. `gate:local` is green: vitest 711 passed + 1 skipped in 43 files, typecheck 0 errors, lint 0 warnings, build ok, kit check clean; 40/40 screenshots (20 states, light and dark) pass 4.5:1 and the 8 loading captures do not move. What still looks weak is listed under "second pass" in `docs/STATUS.md`.
 - **2026-12-04, live bring-up:**
   - App id `ed386fb7-b798-4cbd-924a-a26af1f93145`. Version 3.4.0 is deployed (development environment) and installed on cg26-build.atlassian.net and on the demo site `https://one-atlas-jjei.atlassian.net` (made with `forge site provision`, Rovo on, expires 2027-03-04, SC1 project WRS).
-  - SC1 admin half **passes** on one-atlas-jjei: indexed in about 2 minutes, found by word and title, click opens WRS-1. The non-admin check is **PENDING (needs a second user)**; the lead adds one for all apps. cg26-build has no Rovo. SC2 **passes** (option A). SC3 **passes**.
+  - SC1 admin half **passes** on one-atlas-jjei: indexed in about 2 minutes, found by word and title, click opens WRS-1. The non-admin half **passed** on 2026-12-05 (see below). cg26-build has no Rovo. SC2 **passes** (option A). SC3 **passes**.
   - Kit `v0.2.2` vendored: the lead travels in the seed payload, and the TODO(kit) workarounds are gone.
   - Seed, app page and "Send one more failure" work live (135 builds, 6 causes, 5 issues plus 1 banner, SHOP-11 to SHOP-15).
   - Five live bugs are fixed, with tests (the fifth: sample-cause comments from the scheduled flush).
@@ -69,13 +69,15 @@ Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integra
 - **Demo note:** the demo opens the Rovo agent from Rovo > Agents > All agents > Why Red, not from the SHOP-1 Agents picker (that picker's search does not surface it; platform behavior).
 - **Next:**
   - Rovo agent: prove one chat answer by hand from Agents > All agents > Why Red.
-  - The SC1 non-admin search check once the second user exists.
-  - WP-D3 after the Dec 6 freeze.
 - **Go rule:**
   - Default go. The entry stops only if kill gate SC1 fails by Dec 3, or the Dec 7 rival re-read fails (build-plan, top).
   - Why Red is the portfolio's first cut at the Dec 11 checkpoint.
 - **Cloud steps are unlocked:** deploy, install, variables, commits and pushes. Public posts, sign-ups and other repos are still forbidden.
-- **Blocked on the owner:** one non-admin user for the SC1 search check (Rovo is on at one-atlas-jjei).
+- **Blocked on the owner:** nothing.
+- **2026-12-05, last live checks** (no deploy, no reseed; details in `docs/STATUS.md`, "Last live checks"):
+  - Hold-out load on cg26-clean **passes**: 76 → 7 → 3 + 2 (SHOP-16 to SHOP-18); Proof "New week: Found 4 of 5 real causes, 0 wrong groupings", wrong "Not your change" 0. Capture `docs/screens/live/holdout-proof.png`.
+  - Owner Rovo search for "tsc" finds the SHOP-12 cause Document; its excerpt ends before the "Jira: SHOP-12" line, and its link is `/browse/SHOP-12`.
+  - SC1 non-admin ("Arvind Dev") **passes**: the same search finds the Document and opens SHOP-12. Setup shows "Secret: Set", no secret, no web trigger address; the four sample-data buttons show disabled, not hidden. ONDEMO and TALLY are closed to that user, but hold no Why Red causes, so a leak was not testable. Captures `docs/screens/live/sc1-nonadmin-*.png`.
 - **Week B (done 2026-12-05, prod 2.6.0):** rules frozen first (`seed/FROZEN.json`, rules_hash a64a45dc91d7d976, 01:31 UTC), then 181 runs (76 failed, 5 causes) captured in Docker by an agent that never opened `src/`, truth committed, scored once: precision 1.000, recall 0.932, 4 of 5 causes, 3 issues (expected 4), 2 banners (expected 1), wrong "Not yours" 0. Never tune on it: `test/frozen.test.ts` pins the hash, the capture times, and that no engine or AI file names Week B. The truth file was committed by Claude, not the owner.
 - **Advisor review applied 2026-11-28** (build-plan section 13): honest data wording, hold-out disclosure, early Rovo shot, graph depth plus an optional read (design 6.7, WP-F9), plum accent.
 
@@ -207,7 +209,7 @@ node "/Users/arvind/Documents/Hackathons/Codegeist 2026/why-red/scripts/sync-kit
 ## Known gotchas (add new ones with their root cause)
 - **The `issueContext` lozenge.** Per the module docs, `dynamicProperties` "are fetched on first render, which happens when the issue context panel is first expanded". A per-issue lozenge may need one expand. SC2 decides between options A, B and C (design 1.1).
 - **ECO-1679.** "Forge Rovo Connector Indexing Stuck at 0 Objects" is open with no workaround (checked 2026-11-28). SC1 is the kill gate. Pre-index the video site on Dec 13.
-- **The principal type.** The `setObjects` docs use `ATLASSIAN_WORKSPACE`; Atlassian's reference connector uses `EVERYONE`. SC1 decides, tested with a non-admin user.
+- **The principal type.** The `setObjects` docs use `ATLASSIAN_WORKSPACE`; Atlassian's reference connector uses `EVERYONE`. We use `ATLASSIAN_WORKSPACE`, and a non-admin found the Document with it (2026-12-05).
 - **The Teamwork Graph API is a preview.**
   - The design may change, with one month's notice before GA.
   - Graph scopes need an org admin to install.

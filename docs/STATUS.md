@@ -10,6 +10,17 @@
 - **mock screens:** 40/40 pass 4.5:1; no loading capture moves.
 - **forge lint:** No issues found. It also warns: "Could not perform some linting actions for PermissionLinter due to unhandled error 'Unknown product'". That warning is a CLI message; it is not one of our issues.
 
+## Last live checks (2026-12-05, no deploy, no reseed)
+1. **Hold-out load on cg26-clean: PASS.** The "Load hold-out week" started by the cut-off session had finished. The page (owner, light) shows "Hold-out week": 76 red builds → 7 causes → 3 Jira issues + 2 banners (SHOP-16 to SHOP-18), "would file 15". Proof: sample week "Found 6 of 6 real causes, 0 wrong groupings"; new week "Found 4 of 5 real causes, 0 wrong groupings"; wrong "Not your change" 0; AI 0 calls, $0.000. This matches the judge guide (section 5) and `eval/results/weekB.rules.json` (3 issues, 2 banners). No logs were needed. Capture: `docs/screens/live/holdout-proof.png`.
+2. **Rovo search as the owner on one-atlas-jjei: PASS, with a note.** One search for "tsc" lists the Document "Build fails: tsc command not found in build script" second, after WRS-1. Its excerpt stops at "Seen: 41 failures in 3 repos on 3 days, first 2026-11-18…", before the "Jira: SHOP-12" line, so the key is not visible in the result itself. The result links to `/browse/SHOP-12` (read from the same Document in check 3). The owner's capture stays out of the repo: its sidebar shows other apps' chats.
+3. **SC1 non-admin check as "Arvind Dev" (`/rest/api/3/myself`), one-atlas-jjei: PASS, with a note.**
+   - One search for "tsc" lists the Why Red Document (a "Why Red causes" filter chip shows too). Its link is `/browse/SHOP-12`; clicking it lands on SHOP-12. So principal `ATLASSIAN_WORKSPACE` reaches a non-admin, and the SC1 kill gate passes in full.
+   - The old SC1 spike Document on WRS is gone (its app was uninstalled, 4.8.0), so the check used the SHOP-12 cause Document.
+   - Hidden projects: the owner sees DEAL, ONDEMO, SEC, SECFIX, SHOP, TALLY, WRS; the test user sees DEAL, SEC, SECFIX, SHOP, WRS. ONDEMO and TALLY are closed to them, but no Why Red cause comes from either, so a leak could not be tested without new builds (SQL quota). By design such a cause would still be found (title, kind, counts are visible to every site user), but without issue keys, links or the error line; `test/graph/documents.test.ts` and `openProjects.test.ts` cover that.
+   - Setup: "Secret: Set" with no value, and the snippet shows only `${{ secrets.WHY_RED_URL }}` and `${{ secrets.WHY_RED_SECRET }}`, with "Only a Jira admin can see the address and secret." No web trigger address is in the frame text.
+   - Note: the four sample-data buttons (Load sample week, Load hold-out week, Send one more failure, Remove sample data) are shown but disabled (`disabled` = true, checked in the DOM), with "Only a Jira admin can load or remove sample data." They are not hidden. Copy snippet stays enabled.
+   - Captures: `docs/screens/live/sc1-nonadmin-search.png`, `sc1-nonadmin-open-SHOP-12.png`, `sc1-nonadmin-setup-ci.png`, `sc1-nonadmin-setup-sample-data.png` (a tooltip covers part of the last two buttons).
+
 ## Live bring-up (2026-12-04)
 **The app:**
 - App id `ed386fb7-b798-4cbd-924a-a26af1f93145`, development environment.
@@ -17,7 +28,7 @@
 - 3.1.0 vendored kit v0.2.2; 3.2.0 fixed the seed-scope comment bug (bug 5 below).
 
 **Spikes** (`spikes/RESULTS.md`):
-- SC1 on one-atlas-jjei: admin half **passes**. Written 08:22:48Z, `INDEXED` by 08:25:01Z; found by word and by title; the click opens WRS-1. The non-admin check is **PENDING (needs a second user)**. On cg26-build (no Rovo) it stayed `NOT_INDEXED` through 08:30:38Z.
+- SC1 on one-atlas-jjei: admin half **passes**. Written 08:22:48Z, `INDEXED` by 08:25:01Z; found by word and by title; the click opens WRS-1. The non-admin check **passed** on 2026-12-05 (see "Last live checks"). On cg26-build (no Rovo) it stayed `NOT_INDEXED` through 08:30:38Z.
 - SC2 **passes** with option A.
 - SC3 **passes**: 600 of 600 rows, post to row p95 411 ms.
 
@@ -158,12 +169,10 @@ Captured on one-atlas-jjei at devicePixelRatio 2 (2800x2000), light theme, in `d
 - The kit's own resolvers (`kit.limits`, job progress) are kit-owned and were not changed.
 
 ## Blocked
-- **SC1 non-admin check:** PENDING (needs a second user). The lead is adding one test user for all apps as one owner action; then search for the Document as that user on one-atlas-jjei. This also settles `ATLASSIAN_WORKSPACE` versus `EVERYONE`.
-- **WP-F3** (graph connector and sync) can start: SC1's admin half passed. **WP-F5** (sidebar) can start, because SC2 chose option A. The seeder's graph steps wait on WP-F3.
-- **Week B** is not bundled; it is captured Dec 6 to 7 by WP-D3 after `npm run freeze`.
+- Nothing on the owner. (Earlier: the SC1 non-admin check waited on a second user; it ran on 2026-12-05, see "Last live checks".)
 
 ## Next
-1. WP-F5 (sidebar, option A) and WP-F3. The SC1 non-admin check once the second user exists.
+1. WP-F5 (sidebar, option A) and WP-F3 are done. Left: one Rovo agent chat proven by hand.
 2. WP-D3 (Week B, an isolated agent, after the Dec 6 freeze), WP-F7 (hero polish), WP-F9 (optional), WP-J1.
 3. App page, what still looks weak (see "App page polish" below). `static/app/shots/` is the old WP-F6 set and is superseded.
 
