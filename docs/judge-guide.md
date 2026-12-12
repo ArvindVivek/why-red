@@ -1,6 +1,6 @@
 # Why Red: judge guide
 
-A walk through Why Red on your own Jira site. It takes about 10 minutes of your time plus about 15 minutes of waiting while the sample loads. You need to be a Jira admin to load the sample data. Steps 1 to 5 work on any Jira Cloud site. Step 6 needs Rovo (Atlassian's AI search and chat) on your site; without Rovo, everything else still works.
+A walk through Why Red on your own Jira site. It takes about 10 minutes of your time plus about 15 minutes of waiting while the sample loads. You need to be a Jira admin to load the sample data. Steps 1 to 5 work on any Jira Cloud site. Step 6 needs Rovo (Atlassian's AI search and chat) on your site; without Rovo, everything else still works. Rovo may not be on a regular Atlassian Cloud trial; for step 6, use the free Rovo-enabled Codegeist development site: run `forge site provision` (setup steps at codegeist2026.devpost.com/resources).
 
 ## 1. Install
 1. Open the install link from the Devpost submission and press **Get app**.
