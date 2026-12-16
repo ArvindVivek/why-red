@@ -10,3 +10,6 @@ coverage/
 spikes/*/node_modules/
 static/app/node_modules/
 static/app/dist/
+
+# Demo film: uploaded to YouTube, kept out of git
+submission/*.mp4

@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- Why Red: Devpost and YouTube images. One slide per URL hash. Render with render.mjs.
+     Every number comes from docs/submission-form.md; screens come from docs/screens/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Why Red submission images</title>
+<style>
+@font-face{font-family:"Space Grotesk";font-weight:500;src:url(fonts/space-grotesk-500.woff2)}
+@font-face{font-family:"Space Grotesk";font-weight:600;src:url(fonts/space-grotesk-600.woff2)}
+@font-face{font-family:"Space Grotesk";font-weight:700;src:url(fonts/space-grotesk-700.woff2)}
+@font-face{font-family:"JetBrains Mono";font-weight:500;src:url(fonts/jetbrains-mono-500.woff2)}
+@font-face{font-family:"JetBrains Mono";font-weight:700;src:url(fonts/jetbrains-mono-700.woff2)}
+*{box-sizing:border-box;margin:0}
+html,body{background:#fff;overflow:hidden}
+#stage{position:relative;overflow:hidden}
+.abs{position:absolute}
+.shot{position:relative;overflow:hidden}
+.shot img{position:absolute;max-width:none;display:block}
+:root{--plum:#8B3A7E;--ink:#2B0F27;--soft:#654660;--bg:#FFF7FC;--pink:#F6DCF0;--red:#FF5A67}
+#stage{background:var(--bg);color:var(--ink);font-family:"Space Grotesk";font-weight:500}
+h1{font-weight:700;letter-spacing:-.06em;line-height:.84;white-space:nowrap}
+h2{font-weight:700;letter-spacing:-.04em;line-height:1.04;font-size:112px}
+.mono{font-family:"JetBrains Mono";font-weight:700}
+.txt{font-size:40px;line-height:1.36;color:var(--soft)}
+.t{font-size:54px;font-weight:700;line-height:1.12;letter-spacing:-.025em}
+.built{font-family:"JetBrains Mono";font-weight:700;white-space:nowrap}
+.shot{background:#fff;border-radius:18px;box-shadow:0 0 0 3px #D9B3D1,0 36px 90px -26px rgba(60,10,50,.55)}
+.sq{display:grid}
+.sq i{border-radius:18%;background:var(--red)}
+.term{background:var(--ink);color:#F8E7F4;border-radius:20px;font-family:"JetBrains Mono";font-weight:500}
+.step{border-radius:20px;background:#fff;border:4px solid #DDB9D6;padding:32px 36px}
+.step .txt{font-size:37px;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+// Shows the rectangle (x,y,w,h) of a screenshot srcW pixels wide, drawn dw pixels wide.
+const crop = (src, srcW, x, y, w, h, dw, style = "") => {
+  const k = dw / w;
+  return `<div class="shot" style="width:${dw}px;height:${Math.round(h * k)}px;${style}"><img src="img/${src}" style="width:${srcW * k}px;left:${-x * k}px;top:${-y * k}px"></div>`;
+};
+const APP = "app-ready-light.png";
+const FUN = (dw, style = "") => crop(APP, 2560, 36, 20, 1680, 355, dw, style);
+// One square per red build in the sample week: 135 of them, 15 across by 9 down.
+const squares = (s, g, style = "") => `<div class="sq" style="grid-template-columns:repeat(15,${s}px);grid-auto-rows:${s}px;gap:${g}px;${style}">${"<i></i>".repeat(135)}</div>`;
+const step = (x, y, w, h, t, d, style = "") => `<div class="step abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${style}"><div class="t" style="font-size:46px">${t}</div><div class="txt">${d}</div></div>`;
+const arrow = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8B3A7E" stroke-width="8" marker-end="url(#a)"/>`;
+const dots = (n, of) => `<div style="display:flex;gap:20px">${Array.from({ length: of }, (_, i) => `<span style="width:78px;height:78px;border-radius:16px;${i < n ? "background:#8B3A7E" : "border:6px dashed #8B3A7E"}"></span>`).join("")}</div>`;
+
+const S = {
+  "gallery-01": () => `
+    <div class="abs" style="left:0;top:0;width:2400px;height:1010px;background:var(--plum)"></div>
+    <div class="abs" style="left:130px;top:130px;width:1290px;color:#fff">
+      <h1 style="font-size:330px;margin-left:-12px">Why Red</h1>
+      <p style="font-size:96px;font-weight:700;line-height:1.1;letter-spacing:-.03em;margin-top:60px">Your build is red.<br>Is it your change?</p>
+      <p style="font-size:46px;line-height:1.35;margin-top:36px">Groups failed builds by their real cause, so your team fixes each one once.</p>
+    </div>
+    <div class="abs" style="left:1450px;top:130px"><div style="background:var(--ink);border-radius:24px;padding:36px">${squares(37, 13)}</div><p class="mono" style="color:#fff;font-size:40px;margin-top:26px">135 red builds, 6 causes</p></div>
+    <div class="abs" style="left:130px;top:880px">${FUN(2140)}</div>
+    <div class="built abs" style="left:130px;bottom:90px;font-size:40px;padding:24px 38px;border-radius:14px;background:var(--ink);color:#fff">Built with Atlassian Forge, Rovo and Claude</div>`,
+
+  "devpost-thumbnail": () => `
+    <div class="abs" style="left:0;top:0;width:2400px;height:1140px;background:var(--plum)"></div>
+    <div class="abs" style="left:120px;top:150px;color:#fff">
+      <h1 style="font-size:550px;margin-left:-20px">Why Red</h1>
+      <p style="font-size:128px;font-weight:700;letter-spacing:-.035em;margin-top:82px;white-space:nowrap">Your build is red. Is it your change?</p>
+    </div>
+    <div class="abs" style="left:130px;top:930px">${FUN(2140)}</div>
+    <div class="built abs" style="left:130px;bottom:72px;font-size:46px;padding:20px 38px;border-radius:14px;background:var(--ink);color:#fff">Built with Atlassian Forge, Rovo and Claude</div>`,
+
+  "youtube-thumbnail": () => `
+    <div class="abs" style="left:0;top:0;width:1280px;height:520px;background:var(--plum)"></div>
+    <div class="abs" style="left:58px;top:56px;color:#fff">
+      <h1 style="font-size:282px;margin-left:-10px">Why Red</h1>
+      <p style="font-size:67px;font-weight:700;letter-spacing:-.035em;margin-top:42px;white-space:nowrap">Your build is red. Is it your change?</p>
+    </div>
+    <div class="abs" style="left:64px;top:438px">${FUN(940, "border-radius:12px")}</div>
+    <div class="built abs" style="left:64px;bottom:18px;font-size:23px;padding:9px 20px;border-radius:8px;background:var(--ink);color:#fff">Built with Atlassian Forge, Rovo and Claude</div>`,
+
+  "gallery-02": () => `
+    <h2 class="abs" style="left:130px;top:110px">One cause to fix, one Jira issue</h2>
+    <div class="abs" style="left:130px;top:330px"><div style="background:#fff;border-radius:18px;padding:36px;box-shadow:0 0 0 3px #D9B3D1,0 36px 90px -26px rgba(60,10,50,.55)">${crop("jira-bug-crop.png", 1243, 0, 0, 1243, 868, 1218, "border-radius:0;box-shadow:none")}</div></div>
+    <div class="abs" style="left:1510px;top:320px;width:760px">
+      <div class="t">Filed with the proof</div><p class="txt" style="margin-top:12px">The cause, what changed, and links to the failed runs.</p>
+      <div class="t" style="margin-top:52px">“Not your change”</div><p class="txt" style="margin-top:12px">Said when there is proof. Otherwise it says “Possibly yours” and names the first failing commit.</p>
+      <div class="t" style="margin-top:52px">Ask Rovo</div><p class="txt" style="margin-top:12px">“Why is my build red?” Causes also show up in Rovo Search.</p>
+    </div>
+    <div class="term abs" style="left:130px;top:1310px;width:2140px;padding:44px 52px;font-size:46px;line-height:1.3"><b style="color:#F2A7E3">135</b> red builds became <b style="color:#F2A7E3">5</b> issues and <b style="color:#F2A7E3">1</b> banner. One per test: <b style="color:#F2A7E3">39</b>.</div>`,
+
+  "gallery-03": () => `
+    <h2 class="abs" style="left:130px;top:90px">Code makes the call. AI never does.</h2>
+    <p class="txt abs" style="left:130px;top:226px;font-size:44px">After the first step, the app runs on Atlassian Forge.</p>
+    <svg class="abs" style="left:0;top:0" width="2400" height="1600"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8B3A7E"/></marker></defs>
+      ${arrow(770, 455, 882, 455)}${arrow(1500, 455, 1612, 455)}${arrow(1940, 570, 1940, 642)}${arrow(1200, 1140, 1200, 1212)}${arrow(480, 1140, 480, 1212)}${arrow(1940, 1140, 1940, 1212)}</svg>
+    <div class="term abs" style="left:130px;top:340px;width:640px;height:230px;padding:32px 36px"><div style="font-size:42px;font-weight:700;color:#F2A7E3">$ curl</div><div style="font-size:33px;line-height:1.4;margin-top:12px">One step in GitHub Actions<br>or Bitbucket Pipelines</div></div>
+    ${step(890, 340, 610, 230, "Web trigger", "Checks the shared secret, takes the log")}
+    ${step(1620, 340, 650, 230, "Forge queue", "Handles each run in the background")}
+    <div class="abs" style="left:130px;top:650px;width:2140px;height:490px;border-radius:28px;background:var(--plum);color:#fff;padding:44px 52px">
+      <div style="font-size:66px;font-weight:700;letter-spacing:-.03em">Rules engine, in plain TypeScript</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:34px">
+        ${[["1. Signature", "Boils a log down to its key error"], ["2. Group", "Puts matching failures together"], ["3. Kind", "Code, machine or outside service"], ["4. Verdict", "Needs proof to say Not your change"]].map(([a, b]) => `<div style="background:#fff;color:var(--ink);border-radius:18px;padding:30px 32px;height:270px"><div class="t" style="font-size:46px">${a}</div><div class="txt" style="margin-top:12px;font-size:38px">${b}</div></div>`).join("")}
+      </div>
+    </div>
+    ${step(130, 1220, 680, 270, "Claude Haiku 5.5", "Settles close calls on grouping and writes titles. Can be turned off", "border:5px dashed #8B3A7E;background:var(--pink)")}
+    ${step(860, 1220, 680, 270, "Forge SQL", "Runs, failures, causes and verdicts. Settings sit in Forge storage")}
+    ${step(1590, 1220, 680, 270, "Jira and Rovo", "Issue panel, app page, Rovo agent, and causes in Teamwork Graph")}`,
+
+  "gallery-04": () => `
+    <h2 class="abs" style="left:130px;top:110px">“Not your change” was never wrong</h2>
+    <p class="txt abs" style="left:130px;top:246px;width:2140px;font-size:44px">Scored on two sets of real failure logs from sample repos.</p>
+    <div class="abs" style="left:130px;top:370px;width:1330px">
+      <div class="step" style="padding:44px 52px;height:500px"><div class="t" style="font-size:58px">Sample week</div><div style="margin:34px 0 30px">${dots(6, 6)}</div><div style="font-size:64px;font-weight:700;letter-spacing:-.03em">6 of 6 causes found</div><p class="txt" style="margin-top:8px">0 wrong groupings across 135 red builds</p></div>
+      <div class="step" style="padding:44px 52px;height:560px;margin-top:40px"><div class="t" style="font-size:58px">New week, new causes</div><div style="margin:34px 0 30px">${dots(4, 5)}</div><div style="font-size:64px;font-weight:700;letter-spacing:-.03em">4 of 5 causes found</div><p class="txt" style="margin-top:8px">0 wrong groupings. The rules were locked before any of these logs existed.</p></div>
+    </div>
+    <div class="abs" style="left:1520px;top:370px;width:750px;height:1100px;border-radius:24px;background:var(--plum);color:#fff;padding:56px 60px">
+      <div style="font-size:400px;font-weight:700;line-height:.86;letter-spacing:-.05em">0</div>
+      <div style="font-size:64px;font-weight:700;line-height:1.12;letter-spacing:-.03em;margin-top:40px">times it wrongly said “Not your change”</div>
+      <div style="border-top:4px solid #E3B5DA;margin-top:56px;padding-top:44px"><div class="mono" style="font-size:88px">844</div><p style="font-size:42px;line-height:1.36;margin-top:6px">automated tests pass. One outside outage is simulated, and labeled.</p></div>
+    </div>`,
+};
+
+window.SLIDES = Object.keys(S);
+window.SIZES = { "youtube-thumbnail": [1280, 720] };
+window.READY = false;
+(async () => {
+  const key = location.hash.slice(1) || SLIDES[0];
+  const [w, h] = SIZES[key] || [2400, 1600];
+  const stage = document.getElementById("stage");
+  stage.style.width = w + "px";
+  stage.style.height = h + "px";
+  stage.innerHTML = S[key]();
+  await Promise.all(['500 40px "Space Grotesk"','600 40px "Space Grotesk"','700 40px "Space Grotesk"','500 40px "JetBrains Mono"','700 40px "JetBrains Mono"'].map((f) => document.fonts.load(f)));
+  await Promise.all([...document.images].map((i) => i.decode()));
+  window.READY = true;
+})();
+</script>
+</body>
+</html>
