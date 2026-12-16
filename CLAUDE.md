@@ -1,6 +1,6 @@
 # Why Red: build manual
 
-Codegeist 2026 entry, category Software Teams, bonus Best Teamwork Graph Integration. A Forge app on Jira:
+Codegeist 2026 entry, category Apps for Software Teams, bonus Best Teamwork Graph Integration. A Forge app on Jira:
 - It tells a developer, on their own work item, whether a red CI build is their change, with proof.
 - It files one Jira issue per real cause.
 - It writes each cause into the Teamwork Graph.
@@ -118,7 +118,8 @@ eval/results/                eval outputs (weekA.rules.json …)
 ci/                          why-red-post.sh, github-actions.yml, bitbucket-pipelines.yml
 spikes/                      sc1-graph, sc2-lozenge, sc3-ingest, RESULTS.md
 test/                        mirrors src/; property tests in test/engine/verdict.property.test.ts
-docs/                        research, design, build-plan, video-script, submission-form, judge-guide (Dec 10)
+docs/                        research, design, build-plan, video-script, judge-guide (Dec 10)
+submission/                  SUBMISSION.md (YouTube and Devpost sheet) and the upload images
 ```
 
 ## Commands

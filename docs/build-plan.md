@@ -19,7 +19,7 @@
 | # | Review change (`research/review-flake-atlas.md` section 6, plus `10-final-ideas.md` section 1.4) | Applied in |
 |---|---|---|
 | 1 | Run the gate first; time the Connect step | SC1 is the first spike (section 3). It records the Connect time in `spikes/RESULTS.md` |
-| 2 | Narrow the claim | research.md (c); submission-form.md; README. We never say "no tool groups by cause" |
+| 2 | Narrow the claim | research.md (c); submission/SUBMISSION.md; README. We never say "no tool groups by cause" |
 | 3 | One sentence, one user | design.md, top; README; video 0:00 |
 | 4 | Real demo data; say which cause is simulated | WP-D1, WP-D3; design section 7; judge guide |
 | 5 | Hold-out week and paste box | WP-D3, WP-E5, WP-F6; acceptance checks 8 and 10 |
@@ -58,7 +58,7 @@
 | **Dec 13** | 5 | Fresh-site install test #2 (a second, non-admin user checks the Rovo Search result). Video site seeded and pre-indexed. Record the Rovo fallback clip | The video site is frozen from now on |
 | **Dec 14** | 5 | Final polish (fable). Production deploy and install link (owner unlock). Rival re-read #2. Gate | `npm run gate` green; install link works on a third site |
 | Dec 15–19 | video | Record per `docs/video-script.md`; owner approves | Under 4:30 |
-| Dec 20–21 | submit | Paste from `docs/submission-form.md` | Devpost confirmation saved |
+| Dec 20–21 | submit | Paste from `submission/SUBMISSION.md` | Devpost confirmation saved |
 
 **Why at-risk work starts before Dec 7:**
 - The owner said build capacity is not a limit (`10-final-ideas.md` 1.4, 2026-11-28).
@@ -405,9 +405,9 @@ Source: planning repo `docs/11-build-readiness-review.md`, section 6 (verdict: r
 | # | Change | Where it landed |
 |---|---|---|
 | 1 | Honest data wording: "real failure logs from eight sample repos, replayed as one week" and "a second set of real failure logs, with causes the rules had never seen" | video-script 0:52–1:20 and 3:00–3:25; design 7 (the fixed wording, used everywhere); judge guide item 10 (section 7); README sample-data row |
-| 2 | Hold-out disclosure: "We chose the hold-out causes; the rules were frozen before any of its logs existed." | design 8 (proof strip copy) and 1.2 rail item 2; video 3:00–3:25 shot; judge guide item 8; research "Why ours wins" item 4; submission-form Eval |
+| 2 | Hold-out disclosure: "We chose the hold-out causes; the rules were frozen before any of its logs existed." | design 8 (proof strip copy) and 1.2 rail item 2; video 3:00–3:25 shot; judge guide item 8; research "Why ours wins" item 4; submission/SUBMISSION.md Judge notes |
 | 3 | A 5-second Rovo Search shot before 1:00 | video-script 0:47–0:52 (the hover is now 0:40–0:47), caption "Every cause is in the Teamwork Graph."; the 3:45 beat is kept; design 6.5 item 10 |
-| 4 | Graph depth beyond "we write documents" | research "The Teamwork Graph bonus field" (Vouch writes `atlassian:document` through `graph:connector` and reads the graph, VERIFIED from its code); design 6 depth table (work item links, versioned updates with a "Status" line and "version {n}" on each card, removal with sample data); `CauseCard.searchVersion` (4.1); optional read in design 6.7 and WP-F9, decided Dec 3, with `Store.setPrOpenedAt` (design 11) and a WP-00 stub so no contract changes later. If it does not ship, the submission says "writes only" (submission-form) |
+| 4 | Graph depth beyond "we write documents" | research "The Teamwork Graph bonus field" (Vouch writes `atlassian:document` through `graph:connector` and reads the graph, VERIFIED from its code); design 6 depth table (work item links, versioned updates with a "Status" line and "version {n}" on each card, removal with sample data); `CauseCard.searchVersion` (4.1); optional read in design 6.7 and WP-F9, decided Dec 3, with `Store.setPrOpenedAt` (design 11) and a WP-00 stub so no contract changes later. If it does not ship, the submission says "writes only" (submission/SUBMISSION.md) |
 | 5 | ShipProof's verdict cell and headline | research feature table ("Partly …") and ShipProof teardown (headline, issue panel) |
 | 6 | `test/store/storeContract.ts` to WP-E5; exact WP-F8 test files | 4.2 (WP-E5, WP-F1, WP-F8) and 5.1 |
 | 7 | `kit:check` skipped until the Dec 1 sync; `scripts/sync-kit.mjs` is a thin wrapper added Dec 1 | Section 2 (Nov 29 and Dec 1 rows), WP-00, 5.3; CLAUDE.md commands and gate |
