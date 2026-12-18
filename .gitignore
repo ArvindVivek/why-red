@@ -13,3 +13,6 @@ static/app/dist/
 
 # Demo film: uploaded to YouTube, kept out of git
 submission/*.mp4
+
+# Local only: holds the private install link
+submission/SUBMISSION.md
